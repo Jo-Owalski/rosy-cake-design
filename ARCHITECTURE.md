@@ -10,6 +10,7 @@ UUID primary keys; timestamps UTC; local dates interpreted in America/Edmonton. 
 - orders (source, contact, fulfillment, requested date, status, currency, immutable price snapshot), order_items, order_media, quotes (version, expiry, totals, acceptance), reservations (expiry, slot, quantity).
 - payments (amount, method, state, external ID, verified_at), refunds, invoices (kind quote/invoice/receipt/final_invoice, unique number, immutable snapshot, payment/quote reference), reminder_jobs.
 - conversations (contact, provider, mode, last inbound, takeover reason), messages (direction, provider ID, origin, status, media), webhook_events (unique provider event key).
+- whatsapp_templates (key, locale, name, category, body, examples, status, rejected_reason, meta_template_id, submitted/checked times; admin-only RLS). Meta template API through the WhatsApp Business Account (`META_WABA_ID`, encrypted credential): POST and GET `/{WABA_ID}/message_templates`, implemented but only tested against the mock.
 - promotions, promotion_redemptions, campaigns, campaign_recipients, delivery_events, outbox_jobs, site_content.
 Use transactional RPC/SQL for capacity holds, redemption limits, invoice sequence, payment application and job claims. RLS deny by default; public catalogue read only for published data; private storage for customer media and invoices; short-lived signed URLs. Service role never browser-side. Admin invite-only, MFA recommended.
 ## Interfaces

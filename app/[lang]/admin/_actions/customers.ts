@@ -67,7 +67,8 @@ const campaignSchema = z.object({
 export async function saveCampaignAction(campaignId: string | null, form: FormData) {
   return runAdmin("/admin/campaigns", async (actor) => {
     const d = campaignSchema.parse(Object.fromEntries(form));
-    return saveCampaign(getStore(), { id: campaignId ?? undefined, name: d.name, channel: d.channel, subject: d.subject, body: d.body, templateName: d.templateName || null, segment: { tags: parseTags(d.tags) }, fr: { subject: String(form.get("subjectFr") ?? "").trim().slice(0, 150) || undefined, body: String(form.get("bodyFr") ?? "").trim().slice(0, 5000) || undefined } }, actor);
+    const tags = form.getAll("tags").map(String).join(",");
+    return saveCampaign(getStore(), { id: campaignId ?? undefined, name: d.name, channel: d.channel, subject: d.subject, body: d.body, templateName: d.channel === "whatsapp" ? d.templateName || null : null, segment: { tags: parseTags(tags) }, fr: { subject: String(form.get("subjectFr") ?? "").trim().slice(0, 150) || undefined, body: String(form.get("bodyFr") ?? "").trim().slice(0, 5000) || undefined } }, actor);
   }, "Draft saved");
 }
 

@@ -2,6 +2,7 @@ import type { DbState, BusinessSettings, Product, Order, Contact, Category } fro
 import { addDays, localDate } from "@/lib/domain/dates";
 import { computeTotals } from "@/lib/domain/pricing";
 import { hashToken } from "@/lib/domain/tokens";
+import { defaultTemplate } from "@/lib/domain/whatsapp-templates";
 
 /**
  * FICTIONAL demo data. Every contact, order and payment below is invented for the mock
@@ -402,5 +403,10 @@ export function seedState(now: Date = new Date()): DbState {
     redemptions: [],
     outbox: [],
     audit: [],
+    whatsappTemplates: [
+      defaultTemplate("paymentReminder", "payment_reminder_demo"),
+      defaultTemplate("orderUpdate", "order_update_demo"),
+      defaultTemplate("marketing", "seasonal_offer_demo"),
+    ],
   };
 }

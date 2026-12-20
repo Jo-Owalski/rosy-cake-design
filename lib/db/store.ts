@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "
 import path from "node:path";
 import type { DbState } from "./types";
 import { seedState } from "@/fixtures/seed";
+import { defaultTemplate, TEMPLATE_KEYS } from "@/lib/domain/whatsapp-templates";
 
 /**
  * Mock-mode data store. Mutations run one at a time (a serialized transaction queue),
@@ -88,5 +89,8 @@ export function addDemoFrench(data: DbState): DbState {
 export function addWhatsappNumbers(data: DbState): DbState {
   for (const c of data.contacts ?? []) if (c.whatsappE164 === undefined) c.whatsappE164 = c.phoneE164;
   if (data.settings && data.settings.whatsappBusinessE164 === undefined) data.settings.whatsappBusinessE164 = null;
+  // Template records from the names already in settings and the suggested texts (status draft).
+  if (data.whatsappTemplates === undefined && data.settings?.whatsappTemplates)
+    data.whatsappTemplates = TEMPLATE_KEYS.map((k) => defaultTemplate(k, data.settings.whatsappTemplates[k]));
   return data;
 }

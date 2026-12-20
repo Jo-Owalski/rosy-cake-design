@@ -356,4 +356,29 @@ export interface DbState {
   redemptions: { promotionId: string; orderId: string; at: string }[];
   outbox: OutboxMessage[];
   audit: AuditEvent[];
+  /** WhatsApp template definitions and their Meta review state. Optional for older data (filled on load). */
+  whatsappTemplates?: WhatsappTemplateRecord[];
+}
+
+export type WhatsappTemplateKey = "paymentReminder" | "orderUpdate" | "marketing";
+export type WhatsappTemplateStatus = "draft" | "pending" | "approved" | "rejected" | "paused" | "not_checked";
+
+export interface WhatsappTemplateLanguage {
+  /** Body with {{1}}, {{2}}… variables, as submitted to Meta. */
+  body: string;
+  /** One example value per variable (Meta requires them for review). */
+  examples: string[];
+  status: WhatsappTemplateStatus;
+  rejectedReason: string | null;
+  metaTemplateId: string | null;
+  submittedAt: string | null;
+  lastCheckedAt: string | null;
+}
+
+export interface WhatsappTemplateRecord {
+  key: WhatsappTemplateKey;
+  /** Same name in every language; settings.whatsappTemplates[key] is kept equal to it. */
+  name: string;
+  category: "UTILITY" | "MARKETING";
+  languages: Record<Locale, WhatsappTemplateLanguage>;
 }

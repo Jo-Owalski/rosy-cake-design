@@ -22,6 +22,13 @@ export function audience(s: Readonly<DbState>, c: Pick<Campaign, "channel" | "se
 export async function saveCampaign(store: Store, input: Omit<Campaign, "id" | "status" | "createdAt" | "queuedAt"> & { id?: string }, actor: string) {
   return store.tx((s) => {
     if (input.channel === "whatsapp" && !input.templateName) throw new DomainError("WhatsApp campaigns need an approved marketing template name.");
+    if (input.channel === "whatsapp") {
+      // Only a stored MARKETING template approved in both languages can be used.
+      const t = s.whatsappTemplates?.find((x) => x.name === input.templateName);
+      if (!t) throw new DomainError("That WhatsApp template does not exist. Choose one from the list.");
+      if (t.category !== "MARKETING") throw new DomainError("WhatsApp campaigns must use a MARKETING template.");
+      if (t.languages.en.status !== "approved" || t.languages.fr.status !== "approved") throw new DomainError("This template is not approved by Meta yet. Submit it in WhatsApp templates.");
+    }
     if (input.channel === "email" && !/unsubscribe|stop/i.test(input.body)) throw new DomainError("Email campaigns must tell people how to unsubscribe.");
     if (input.channel === "email" && input.fr?.body && !/désabonner|desabonner|unsubscribe|stop|arrêt/i.test(input.fr.body)) throw new DomainError("The French email must also say how to unsubscribe (se désabonner).");
     const existing = input.id ? s.campaigns.find((c) => c.id === input.id) : undefined;

@@ -5,7 +5,7 @@ import { audit } from "./common";
 export const CREDENTIAL_FIELDS = {
   stripe: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
   resend: ["RESEND_API_KEY", "EMAIL_FROM"],
-  meta: ["META_ACCESS_TOKEN", "META_PHONE_NUMBER_ID", "META_APP_SECRET", "META_VERIFY_TOKEN"],
+  meta: ["META_ACCESS_TOKEN", "META_PHONE_NUMBER_ID", "META_WABA_ID", "META_APP_SECRET", "META_VERIFY_TOKEN"],
   ai_gateway: ["AI_GATEWAY_API_KEY"],
 } as const satisfies Record<StoredCredential["provider"], readonly string[]>;
 

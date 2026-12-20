@@ -9,7 +9,8 @@ import { CREDENTIAL_FIELDS, setCredential } from "@/lib/services/credentials";
 import { aiSettingsSchema } from "@/lib/providers/ai";
 import { dollarsToCents } from "@/lib/domain/money";
 import { normalizePhone } from "@/lib/domain/phone";
-import { providerHealthChecks } from "@/lib/providers";
+import { getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
+import { refreshTemplateStatus, saveTemplate, submitTemplate } from "@/lib/services/whatsapp-templates";
 import { seedState } from "@/fixtures/seed";
 import type { NotificationEvent, StoredCredential } from "@/lib/db/types";
 
@@ -145,17 +146,29 @@ export async function saveNotificationsAction(form: FormData) {
 }
 
 const templateKeys = ["paymentReminder", "orderUpdate", "marketing"] as const;
-const templateNameSchema = z.object({ name: z.string().trim().min(1).max(80) });
+type TemplateKey = (typeof templateKeys)[number];
+const examples = (form: FormData, l: string) => [1, 2, 3, 4].map((n) => String(form.get(`${l}_ex${n}`) ?? "")).filter((v, i, all) => v.trim() || all.slice(i + 1).some((x) => x.trim()));
+const templateSchema = z.object({ name: z.string().trim().min(1).max(512), en_body: z.string().max(1024), fr_body: z.string().max(1024) });
+const checkKey = (key: string): TemplateKey => {
+  if (!(templateKeys as readonly string[]).includes(key)) throw new DomainError("Unknown template.");
+  return key as TemplateKey;
+};
 
-/** Single source for template names: settings.whatsappTemplates (also read by reminders, conversations). */
-export async function saveWhatsappTemplateAction(key: (typeof templateKeys)[number], form: FormData) {
+/** Name and EN/FR texts. The name is mirrored into settings.whatsappTemplates (read by the senders). */
+export async function saveWhatsappTemplateAction(key: TemplateKey, form: FormData) {
   return runAdmin("/admin/whatsapp-templates", async (actor) => {
-    if (!templateKeys.includes(key)) throw new DomainError("Unknown template.");
-    const { name } = templateNameSchema.parse(Object.fromEntries(form));
-    await save("whatsapp-templates", actor, (s) => {
-      s.settings.whatsappTemplates = { ...s.settings.whatsappTemplates, [key]: name };
-    });
-  }, "Template name saved");
+    const d = templateSchema.parse(Object.fromEntries(form));
+    await saveTemplate(getStore(), checkKey(key), { name: d.name, languages: { en: { body: d.en_body, examples: examples(form, "en") }, fr: { body: d.fr_body, examples: examples(form, "fr") } } }, actor);
+  }, "Template saved");
+}
+
+/** Explicit owner click only. In mock mode nothing leaves the app. */
+export async function submitWhatsappTemplateAction(key: TemplateKey) {
+  return runAdmin("/admin/whatsapp-templates", (actor) => submitTemplate(getStore(), getWhatsAppTemplateManager(), checkKey(key), actor), "Template submitted for review");
+}
+
+export async function refreshWhatsappTemplateAction(key: TemplateKey) {
+  return runAdmin("/admin/whatsapp-templates", (actor) => refreshTemplateStatus(getStore(), getWhatsAppTemplateManager(), checkKey(key), actor), "Template status updated");
 }
 
 export async function saveAiAction(form: FormData) {

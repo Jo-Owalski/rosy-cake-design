@@ -26,6 +26,53 @@ export interface WhatsAppProvider {
   healthCheck(): Promise<{ ok: boolean; detail: string }>;
 }
 
+/** A template as submitted for review (one language). */
+export interface TemplateSubmission {
+  name: string;
+  language: string;
+  category: "UTILITY" | "MARKETING";
+  bodyText: string;
+  examples: string[];
+}
+export type MetaTemplateStatus = "pending" | "approved" | "rejected" | "paused" | "not_checked";
+
+/** Template management on the WhatsApp Business Account (separate from sending). */
+export interface WhatsAppTemplateManager {
+  readonly name: "mock" | "meta";
+  submitTemplate(t: TemplateSubmission): Promise<{ id: string; status: MetaTemplateStatus }>;
+  getTemplateStatus(name: string): Promise<{ language: string; status: MetaTemplateStatus; id: string; rejectedReason: string | null }[]>;
+}
+
+/** Meta's status words → ours. */
+export function mapMetaTemplateStatus(raw: string | undefined): MetaTemplateStatus {
+  switch ((raw ?? "").toUpperCase()) {
+    case "APPROVED": return "approved";
+    case "REJECTED": return "rejected";
+    case "PAUSED": case "DISABLED": return "paused";
+    case "PENDING": case "IN_APPEAL": case "PENDING_DELETION": return "pending";
+    default: return "not_checked";
+  }
+}
+
+/**
+ * Mock template manager: nothing leaves the app. Submitting marks a language pending;
+ * checking the status of a submitted template returns approved (deterministic for tests and demos).
+ */
+export function mockTemplateManager(): WhatsAppTemplateManager {
+  const submitted = new Map<string, string>();
+  return {
+    name: "mock",
+    async submitTemplate(t) {
+      const id = `mock_tpl_${t.name}_${t.language}`;
+      submitted.set(`${t.name}:${t.language}`, id);
+      return { id, status: "pending" };
+    },
+    async getTemplateStatus(name) {
+      return ["en", "fr"].map((language) => ({ language, status: "approved" as const, id: submitted.get(`${name}:${language}`) ?? `mock_tpl_${name}_${language}`, rejectedReason: null }));
+    },
+  };
+}
+
 /** Meta signs the raw body with the app secret: X-Hub-Signature-256: sha256=<hex>. */
 export function verifyMetaSignature(rawBody: string, header: string | null, appSecret: string): boolean {
   if (!header?.startsWith("sha256=")) return false;

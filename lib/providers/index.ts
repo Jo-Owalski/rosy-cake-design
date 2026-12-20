@@ -7,8 +7,8 @@ import { mockPaymentProvider } from "./payments/mock";
 import { stripePaymentProvider } from "./payments/stripe";
 import type { PaymentProvider } from "./payments/types";
 import { mockEmailProvider, resendEmailProvider, type EmailProvider } from "./email";
-import { mockWhatsAppProvider, type WhatsAppProvider } from "./whatsapp";
-import { metaWhatsAppProvider } from "./whatsapp-meta";
+import { mockTemplateManager, mockWhatsAppProvider, type WhatsAppProvider, type WhatsAppTemplateManager } from "./whatsapp";
+import { metaTemplateManager, metaWhatsAppProvider } from "./whatsapp-meta";
 
 /**
  * Provider selection. A live adapter is used only when APP_MODE=live AND
@@ -112,3 +112,15 @@ export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gat
     }
   },
 };
+
+/**
+ * WhatsApp template management (submit for review, read status). Live only under the same
+ * rule as sending (APP_MODE=live + LIVE_SENDS_ENABLED + credentials, including META_WABA_ID);
+ * otherwise the mock, which contacts no one.
+ */
+export function getWhatsAppTemplateManager(): WhatsAppTemplateManager {
+  const token = credential("META_ACCESS_TOKEN");
+  const wabaId = credential("META_WABA_ID");
+  if (liveSendsAllowed() && token && wabaId) return metaTemplateManager({ accessToken: token, wabaId, graphVersion: META_GRAPH_VERSION });
+  return mockTemplateManager();
+}

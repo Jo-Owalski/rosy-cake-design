@@ -1,5 +1,5 @@
 import "server-only";
-import { normalizeMetaWebhook, type WhatsAppProvider } from "./whatsapp";
+import { mapMetaTemplateStatus, normalizeMetaWebhook, type WhatsAppProvider, type WhatsAppTemplateManager } from "./whatsapp";
 
 /**
  * Meta WhatsApp Cloud API adapter (direct HTTPS, no SDK).
@@ -48,6 +48,44 @@ export function metaWhatsAppProvider(cfg: { accessToken: string; phoneNumberId: 
       // Read-only: fetch the phone number's display info.
       const res = await fetch(`${base}/${cfg.phoneNumberId}?fields=display_phone_number,verified_name`, { headers: { Authorization: `Bearer ${cfg.accessToken}` }, signal: AbortSignal.timeout(10_000) });
       return { ok: res.ok, detail: res.ok ? "Phone number reachable" : `HTTP ${res.status}` };
+    },
+  };
+}
+
+/**
+ * Template management through the WhatsApp Business Account (WABA): create for review and read
+ * the review status. NOT tested against Meta; only the mock is tested. Called only from an owner
+ * click in the dashboard (server action, audited), never automatically.
+ */
+export function metaTemplateManager(cfg: { accessToken: string; wabaId: string; graphVersion: string }): WhatsAppTemplateManager {
+  const url = `https://graph.facebook.com/${cfg.graphVersion}/${cfg.wabaId}/message_templates`;
+  const auth = { Authorization: `Bearer ${cfg.accessToken}` };
+  const fail = (res: Response, json: { error?: { message?: string; code?: number } }) =>
+    new Error(`Meta template API error ${res.status}${json.error?.code ? ` (${json.error.code})` : ""}${json.error?.message ? `: ${json.error.message.slice(0, 200)}` : ""}`);
+  return {
+    name: "meta",
+    async submitTemplate(t) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: t.name,
+          language: t.language,
+          category: t.category,
+          components: [{ type: "BODY", text: t.bodyText, ...(t.examples.length ? { example: { body_text: [t.examples] } } : {}) }],
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const json = (await res.json().catch(() => ({}))) as { id?: string; status?: string; error?: { message?: string; code?: number } };
+      if (!res.ok || !json.id) throw fail(res, json);
+      return { id: json.id, status: mapMetaTemplateStatus(json.status ?? "PENDING") };
+    },
+    async getTemplateStatus(name) {
+      const q = new URLSearchParams({ name, fields: "name,language,status,category,rejected_reason,id" });
+      const res = await fetch(`${url}?${q}`, { headers: auth, signal: AbortSignal.timeout(15_000) });
+      const json = (await res.json().catch(() => ({}))) as { data?: { name: string; language: string; status: string; id: string; rejected_reason?: string }[]; error?: { message?: string; code?: number } };
+      if (!res.ok) throw fail(res, json);
+      return (json.data ?? []).filter((d) => d.name === name).map((d) => ({ language: d.language, status: mapMetaTemplateStatus(d.status), id: d.id, rejectedReason: d.rejected_reason && d.rejected_reason !== "NONE" ? d.rejected_reason : null }));
     },
   };
 }

@@ -53,5 +53,4 @@ export function MockNote({ children }: { children: React.ReactNode }) {
   return <p className="border-l-2 border-brass bg-brass/10 px-3 py-2 text-xs text-chocolate">{children}</p>;
 }
 
-export const selectClass =
-  "h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+export { selectClass } from "./select-class";

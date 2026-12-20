@@ -1,85 +1,158 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ConfirmForm } from "@/components/admin/confirm-form";
 import { FormDialog } from "@/components/admin/form-dialog";
-import { MockNote, PageHeader } from "@/components/admin/ui";
+import { PageHeader } from "@/components/admin/ui";
 import { readAdmin } from "@/lib/admin/run";
-import { addDays, localDate } from "@/lib/domain/dates";
-import { providerModes } from "@/lib/providers";
-import { locales } from "@/lib/i18n/config";
-import { fmt } from "@/lib/i18n/format";
-import { fillTemplate, whatsappTemplateLanguage, whatsappTemplateSample, whatsappTemplateSpecs, type WhatsappTemplateKey } from "@/lib/i18n/messages";
+import { TEMPLATE_KEYS, TEMPLATE_LOCALES, templateVariables } from "@/lib/domain/whatsapp-templates";
+import type { WhatsappTemplateRecord, WhatsappTemplateStatus } from "@/lib/db/types";
+import { templateRecord } from "@/lib/services/whatsapp-templates";
+import { fmt, formatInstantDate } from "@/lib/i18n/format";
+import { fillTemplate, whatsappTemplateLanguage, whatsappTemplateSpecs } from "@/lib/i18n/messages";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
-import { saveWhatsappTemplateAction } from "../_actions/settings";
+import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
+import { cn } from "@/lib/utils";
+import { refreshWhatsappTemplateAction, saveWhatsappTemplateAction, submitWhatsappTemplateAction } from "../_actions/settings";
 
 export async function generateMetadata() {
   return { title: (await getAdminDictionary()).templates.title };
 }
 
-const KEYS: WhatsappTemplateKey[] = ["paymentReminder", "orderUpdate", "marketing"];
+type T = AdminDictionary["templates"];
+
+/** Muted badges: one accent (approved), neutral for the rest, a quiet warning for rejected. */
+const TONE: Record<WhatsappTemplateStatus, string> = {
+  draft: "bg-muted text-muted-foreground",
+  not_checked: "bg-muted text-muted-foreground",
+  pending: "bg-candy-lemon/60 text-ink",
+  approved: "bg-sage-soft text-sage",
+  rejected: "bg-shell text-rose-deep",
+  paused: "bg-muted text-ink",
+};
+
+function StatusPill({ status, t }: { status: WhatsappTemplateStatus; t: T }) {
+  return <Badge variant="outline" className={cn("border-transparent font-medium", TONE[status])}>{t.statuses[status]}</Badge>;
+}
+
+function Preview({ r, t, a }: { r: WhatsappTemplateRecord; t: T; a: AdminDictionary }) {
+  return (
+    <div className="grid gap-4">
+      {TEMPLATE_LOCALES.map((l) => (
+        <div key={l} lang={l} className="grid gap-1.5">
+          <p className="text-xs font-semibold text-muted-foreground">{fmt(t.preview, { language: a.languages[l] })}</p>
+          <p className="max-w-sm rounded-2xl rounded-tl-sm border border-line bg-card px-3 py-2 text-sm leading-relaxed shadow-xs">{fillTemplate(r.languages[l].body, r.languages[l].examples)}</p>
+          <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">{r.languages[l].body}</p>
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">{t.parameters}: {whatsappTemplateSpecs[r.key].params.map((p, i) => `{{${i + 1}}} ${t.params[p]}`).join(" · ")}</p>
+    </div>
+  );
+}
+
+function EditForm({ r, t, a }: { r: WhatsappTemplateRecord; t: T; a: AdminDictionary }) {
+  const count = whatsappTemplateSpecs[r.key].params.length;
+  return (
+    <form action={saveWhatsappTemplateAction.bind(null, r.key)} className="grid gap-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${r.key}-name`}>{t.name}</Label>
+        <Input id={`${r.key}-name`} name="name" defaultValue={r.name} required maxLength={512} pattern="[a-z0-9_]+" className="font-mono" aria-describedby={`${r.key}-name-hint`} />
+        <p id={`${r.key}-name-hint`} className="text-xs text-muted-foreground">{t.nameHint}</p>
+      </div>
+      {TEMPLATE_LOCALES.map((l) => (
+        <fieldset key={l} className="grid gap-2 rounded-lg border border-line p-3" lang={l}>
+          <legend className="px-1 text-sm font-medium">{a.languages[l]} ({whatsappTemplateLanguage[l]})</legend>
+          <Label htmlFor={`${r.key}-${l}-body`}>{fmt(t.bodyLabel, { language: a.languages[l] })}</Label>
+          <Textarea id={`${r.key}-${l}-body`} name={`${l}_body`} defaultValue={r.languages[l].body} required maxLength={1024} className="min-h-24 font-mono text-sm" />
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Array.from({ length: Math.max(count, templateVariables(r.languages[l].body).length) }, (_, i) => (
+              <div key={i} className="grid gap-1">
+                <Label htmlFor={`${r.key}-${l}-ex${i + 1}`} className="text-xs">{fmt(t.exampleLabel, { n: i + 1, language: a.languages[l] })}</Label>
+                <Input id={`${r.key}-${l}-ex${i + 1}`} name={`${l}_ex${i + 1}`} defaultValue={r.languages[l].examples[i] ?? ""} maxLength={200} />
+              </div>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <p className="text-xs text-muted-foreground">{t.bodyHint}</p>
+      <div><Button>{a.common.save}</Button></div>
+    </form>
+  );
+}
 
 export default async function WhatsappTemplates() {
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
   const t = a.templates;
-  const names = await readAdmin((s) => s.settings.whatsappTemplates);
-  const live = providerModes().meta === "live";
-  const due = addDays(localDate(), 7);
+  const records = await readAdmin((s) => TEMPLATE_KEYS.map((k) => templateRecord(s, k)));
+  const date = (iso: string | null) => (iso ? formatInstantDate(iso, locale) : t.never);
   return (
     <>
-      <PageHeader title={t.title} description={t.description} />
-      <div className="mb-6"><MockNote>{t.metaNote}</MockNote></div>
-      <div className="grid gap-4">
-        {KEYS.map((key) => {
-          const spec = whatsappTemplateSpecs[key];
-          const item = t.items[key];
-          return (
-            <Card key={key}>
-              <CardHeader>
-                <CardTitle className="flex flex-wrap items-center gap-2">
-                  {item.label}
-                  <span className="text-sm font-normal text-muted-foreground">{spec.category === "utility" ? t.utility : t.marketing}</span>
-                </CardTitle>
-                <CardDescription>{item.usedFor}</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4 text-sm">
-                <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
-                  <dt className="text-muted-foreground">{t.name}</dt>
-                  <dd className="flex flex-wrap items-center gap-2">
-                    <code className="rounded bg-muted px-2 py-0.5 font-mono text-xs">{names[key]}</code>
-                    <FormDialog trigger={t.editName} title={fmt(t.editTitle, { label: item.label })} description={t.nameHint}>
-                      <form action={saveWhatsappTemplateAction.bind(null, key)} className="grid gap-3">
-                        <Label htmlFor={`tpl-${key}`}>{t.name}</Label>
-                        <Input id={`tpl-${key}`} name="name" defaultValue={names[key]} required maxLength={80} className="font-mono" />
-                        <div><Button>{a.common.save}</Button></div>
-                      </form>
-                    </FormDialog>
-                  </dd>
-                  <dt className="text-muted-foreground">{t.category}</dt>
-                  <dd>{spec.category === "utility" ? t.utility : t.marketing}</dd>
-                  <dt className="text-muted-foreground">{t.languagesLabel}</dt>
-                  <dd>{locales.map((l) => `${a.languages[l]} (${whatsappTemplateLanguage[l]})`).join(" · ")}</dd>
-                  <dt className="text-muted-foreground">{t.parameters}</dt>
-                  <dd><ol className="grid gap-0.5">{spec.params.map((p, i) => <li key={p}><code className="font-mono text-xs">{`{{${i + 1}}}`}</code> {t.params[p]}</li>)}</ol></dd>
-                  <dt className="text-muted-foreground">{t.approval}</dt>
-                  <dd>{live ? t.notCheckedLive : t.notCheckedMock}</dd>
-                </dl>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {locales.map((l) => (
-                    <div key={l} className="grid gap-2 rounded-lg border border-line bg-bone p-3" lang={l}>
-                      <p className="text-xs font-semibold text-muted-foreground">{fmt(t.suggested, { language: a.languages[l] })}</p>
-                      <p className="font-mono text-xs leading-relaxed">{spec.body[l]}</p>
-                      <p className="mt-1 text-xs font-semibold text-muted-foreground">{fmt(t.preview, { language: a.languages[l] })}</p>
-                      <p className="rounded-2xl rounded-tl-sm bg-candy-mint px-3 py-2 leading-relaxed text-ink">{fillTemplate(spec.body[l], whatsappTemplateSample(key, l, due))}</p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+      <PageHeader title={t.title} description={t.headerNote} />
+      <div className="overflow-x-auto rounded-lg border border-line bg-card">
+        <Table className="min-w-[860px]">
+          <TableHeader className="bg-muted/40">
+            <TableRow>
+              <TableHead>{t.colName}</TableHead>
+              <TableHead>{t.colUse}</TableHead>
+              <TableHead>{t.colCategory}</TableHead>
+              <TableHead>{t.colLanguage}</TableHead>
+              <TableHead>{t.colStatus}</TableHead>
+              <TableHead>{t.colSubmitted}</TableHead>
+              <TableHead className="text-right">{t.colActions}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {records.map((r) => {
+              const item = t.items[r.key];
+              const anySubmitted = TEMPLATE_LOCALES.some((l) => r.languages[l].submittedAt);
+              const canSubmit = TEMPLATE_LOCALES.some((l) => !["pending", "approved"].includes(r.languages[l].status));
+              return TEMPLATE_LOCALES.map((l, i) => (
+                <TableRow key={`${r.key}-${l}`} className={cn(i === 0 && "border-t-2 border-t-line")}>
+                  {i === 0 && (
+                    <>
+                      <TableCell rowSpan={2} className="align-top">
+                        <p className="font-medium">{item.label}</p>
+                        <code className="font-mono text-xs text-muted-foreground">{r.name}</code>
+                      </TableCell>
+                      <TableCell rowSpan={2} className="max-w-56 align-top text-xs whitespace-normal text-muted-foreground">{item.usedFor}</TableCell>
+                      <TableCell rowSpan={2} className="align-top text-xs">{r.category === "UTILITY" ? t.utility : t.marketing}</TableCell>
+                    </>
+                  )}
+                  <TableCell className="text-xs">{a.languages[l]} <span className="text-muted-foreground">({whatsappTemplateLanguage[l]})</span></TableCell>
+                  <TableCell>
+                    <StatusPill status={r.languages[l].status} t={t} />
+                    {r.languages[l].rejectedReason && <p className="mt-1 text-xs text-rose-deep">{fmt(t.reason, { reason: r.languages[l].rejectedReason! })}</p>}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{date(r.languages[l].submittedAt)}</TableCell>
+                  {i === 0 && (
+                    <TableCell rowSpan={2} className="align-top">
+                      <div className="flex flex-wrap justify-end gap-1.5" role="group" aria-label={fmt(t.actionsFor, { name: item.label })}>
+                        <FormDialog trigger={t.previewAction} title={fmt(t.previewTitle, { label: item.label })} triggerVariant="ghost">
+                          <Preview r={r} t={t} a={a} />
+                        </FormDialog>
+                        <FormDialog kind="sheet" trigger={t.editAction} title={fmt(t.editTemplateTitle, { label: item.label })} description={t.bodyHint} triggerVariant="ghost">
+                          <EditForm r={r} t={t} a={a} />
+                        </FormDialog>
+                        {canSubmit && (
+                          <ConfirmForm action={submitWhatsappTemplateAction.bind(null, r.key)} trigger={anySubmitted ? t.resubmitAction : t.submitAction} triggerVariant="outline" title={fmt(t.submitTitle, { name: r.name })} description={t.submitDescription} confirmLabel={t.submitConfirm} cancelLabel={a.common.cancel} />
+                        )}
+                        {anySubmitted && (
+                          <form action={refreshWhatsappTemplateAction.bind(null, r.key)}><Button size="sm" variant="ghost">{t.refreshAction}</Button></form>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ));
+            })}
+          </TableBody>
+        </Table>
       </div>
+      <p className="mt-4 max-w-3xl text-xs text-muted-foreground">{t.metaNote}</p>
     </>
   );
 }
