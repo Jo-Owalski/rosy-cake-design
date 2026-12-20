@@ -32,7 +32,7 @@ export default async function HomePage() {
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.1fr_0.9fr] md:pt-16">
         <div>
           <p className="eyebrow rise">{settings.hero.eyebrow}</p>
-          <h1 className="rise rise-2 mt-4 font-display text-[2.8rem] leading-[1.02] sm:text-6xl md:text-7xl">{settings.hero.title}</h1>
+          <h1 className="rise rise-2 mt-4 font-display text-[2.6rem] leading-[1.08] sm:text-6xl md:text-7xl">{settings.hero.title}</h1>
           <p className="rise rise-3 mt-6 max-w-md text-lg text-muted-foreground">{settings.hero.body}</p>
           <div className="rise rise-3 mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg" className="rounded-full"><Link href={L("/menu")}>{t.home.browse}</Link></Button>
@@ -53,7 +53,7 @@ export default async function HomePage() {
             <li key={c.id} className="flex-1 basis-1/2 md:basis-0">
               <Link href={L(c.service === "standard" ? `/menu?category=${c.slug}` : `/custom${c.service === "catering" ? "?type=catering" : ""}`)} className="group block px-4 py-6 transition-colors hover:bg-shell/60">
                 <span className="font-display text-2xl group-hover:text-rose">{c.name}</span>
-                <span className="mt-1 block text-xs uppercase tracking-[0.18em] text-muted-foreground">{c.service === "standard" ? t.home.orderOnline : t.home.byQuote}</span>
+                <span className="mt-1 block text-sm text-muted-foreground">{c.service === "standard" ? t.home.orderOnline : t.home.byQuote}</span>
               </Link>
             </li>
           ))}
@@ -77,7 +77,7 @@ export default async function HomePage() {
                   <h3 className="font-display text-2xl transition-colors group-hover:text-rose">{p.name}</h3>
                   <span className="whitespace-nowrap text-sm text-muted-foreground">{fmt(t.common.from, { price: formatMoney(Math.min(...p.variants.map((v) => v.priceCents)), locale) })}</span>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">{p.summary}</p>
+                <p className="mt-1 text-base text-muted-foreground">{p.summary}</p>
               </Link>
             ))}
           </div>
@@ -113,7 +113,7 @@ export default async function HomePage() {
             <li key={title} className="border-t border-ink/20 pt-4">
               <span className="font-display text-5xl text-rose">{String(i + 1).padStart(2, "0")}</span>
               <h3 className="mt-2 font-semibold">{title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+              <p className="mt-1 text-base text-muted-foreground">{body}</p>
             </li>
           ))}
         </ol>

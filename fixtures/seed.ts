@@ -20,7 +20,7 @@ export function defaultSettings(): BusinessSettings {
         shell: "#FBE7EA",
         ink: "#1F1B1A",
         bone: "#FFF9F5",
-        sage: "#4F7A68",
+        sage: "#436B5B",
         chocolate: "#3B2A25",
         brass: "#C49A50",
       },

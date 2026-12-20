@@ -17,7 +17,7 @@
   --ink: #1f1b1a;
   --bone: #fff9f5;
   --ivory: #fffdfb;
-  --sage: #4f7a68;
+  --sage: #436b5b;
   --sage-soft: #dfeae4;
   --chocolate: #3b2a25;
   --brass: #c49a50;
@@ -118,7 +118,11 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground; -webkit-font-smoothing: antialiased; line-height: 1.6; }
   :focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
-  h1, h2, h3, h4 { font-weight: 500; }
+  h1, h2, h3, h4 { font-weight: 500; text-wrap: balance; }
+  p, li, dd { text-wrap: pretty; }
+  ::selection { background: var(--shell); color: var(--rose-deep); }
+  input, textarea { caret-color: var(--rose); }
+  a { text-underline-offset: 0.2em; }
 }
 
 @layer components {
