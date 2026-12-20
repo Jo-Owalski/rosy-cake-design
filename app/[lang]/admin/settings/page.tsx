@@ -17,7 +17,9 @@ import {
   resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction,
 } from "../_actions/settings";
 import { fmt } from "@/lib/i18n/format";
-import { getAdminDictionary } from "@/lib/i18n/server";
+import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
+import { withLocale } from "@/lib/i18n/config";
+import Link from "next/link";
 
 export async function generateMetadata() {
   return { title: (await getAdminDictionary()).settings.title };
@@ -36,7 +38,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const modes = providerModes();
   const active = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "business";
   const masterKeySet = Boolean(env().ENCRYPTION_MASTER_KEY);
-  const a = await getAdminDictionary();
+  const locale = await getLocale();
+  const a = await getAdminDictionary(locale);
   const t = a.settings;
   return (
     <>
@@ -139,11 +142,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <div className="grid gap-4 md:grid-cols-2">
                 <F id="ownerNotifyEmail" label={t.notifyEmail}><Input id="ownerNotifyEmail" name="ownerNotifyEmail" type="email" defaultValue={s.ownerNotifyEmail} /></F>
                 <F id="googleReviewUrl" label={t.review}><Input id="googleReviewUrl" name="googleReviewUrl" defaultValue={s.googleReviewUrl} /></F>
-                <F id="paymentReminder" label={t.tplReminder}><Input id="paymentReminder" name="paymentReminder" defaultValue={s.whatsappTemplates.paymentReminder} /></F>
-                <F id="orderUpdate" label={t.tplUpdate}><Input id="orderUpdate" name="orderUpdate" defaultValue={s.whatsappTemplates.orderUpdate} /></F>
-                <F id="marketing" label={t.tplMarketing}><Input id="marketing" name="marketing" defaultValue={s.whatsappTemplates.marketing} /></F>
               </div>
-              <MockNote>{t.templatesNote}</MockNote>
+              <p className="text-sm"><Link href={withLocale(locale, "/admin/whatsapp-templates")} className="font-medium text-rose underline">{a.templates.title}</Link> · <span className="text-muted-foreground">{t.templatesNote}</span></p>
               <div><Button>{t.saveNotifications}</Button></div>
             </form>
           </CardContent></Card>

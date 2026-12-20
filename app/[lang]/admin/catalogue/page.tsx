@@ -1,11 +1,11 @@
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
+import { FormDialog, StickyFormFooter } from "@/components/admin/form-dialog";
 import { readAdmin } from "@/lib/admin/run";
 import type { Category, Product } from "@/lib/db/types";
 import { removeProductImageAction, saveCategoryAction, saveProductAction, uploadProductImageAction } from "../_actions/catalogue";
@@ -56,7 +56,46 @@ function ProductForm({ p, categories, t }: { p?: Product; categories: Category[]
           <div className="grid gap-2"><Label htmlFor={`${id}-flav-fr`}>{t.flavoursFr}</Label><Input id={`${id}-flav-fr`} name="flavoursFr" lang="fr" defaultValue={p?.fr?.flavours?.join(", ")} /></div>
         </div>
       </details>
-      <div><Button>{p ? t.save : t.create}</Button></div>
+      <StickyFormFooter><Button>{p ? t.save : t.create}</Button></StickyFormFooter>
+    </form>
+  );
+}
+
+function ProductPhotos({ p, t }: { p: Product; t: CatT }) {
+  return (
+    <div className="border-t border-line pt-4">
+      <p className="mb-2 text-sm font-medium">{t.photos}</p>
+      <div className="flex flex-wrap gap-3">
+        {p.images.map((img) => (
+          <div key={img.id} className="w-28 text-xs">
+            <div className="relative aspect-[4/5] overflow-hidden bg-shell"><Image src={img.src} alt={img.alt} fill sizes="112px" className="object-cover" /></div>
+            <form action={removeProductImageAction.bind(null, p.id, img.id)}><button className="mt-1 underline">{t.remove}</button></form>
+          </div>
+        ))}
+      </div>
+      <form action={uploadProductImageAction.bind(null, p.id)} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="grid gap-1"><Label htmlFor={`${p.id}-img`} className="text-xs">{t.photoLabel}</Label><Input id={`${p.id}-img`} name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></div>
+        <div className="grid gap-1"><Label htmlFor={`${p.id}-alt`} className="text-xs">{t.alt}</Label><Input id={`${p.id}-alt`} name="alt" required placeholder={t.altPlaceholder} /></div>
+        <Button size="sm" variant="outline">{t.upload}</Button>
+      </form>
+    </div>
+  );
+}
+
+function CategoryForm({ c, categories, t, a }: { c?: Category; categories: Category[]; t: CatT; a: AdminDictionary }) {
+  const id = c?.id ?? "nc";
+  return (
+    <form action={saveCategoryAction.bind(null, c?.id ?? null)} className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-1"><Label htmlFor={`${id}-n`}>{t.name}</Label><Input id={`${id}-n`} name="name" defaultValue={c?.name} required /></div>
+      <div className="grid gap-1"><Label htmlFor={`${id}-nfr`}>{t.name} (FR)</Label><Input id={`${id}-nfr`} name="nameFr" lang="fr" defaultValue={c?.fr?.name} /></div>
+      <div className="grid gap-1"><Label htmlFor={`${id}-d`}>{t.descriptionLabel}</Label><Input id={`${id}-d`} name="description" defaultValue={c?.description} /></div>
+      <div className="grid gap-1"><Label htmlFor={`${id}-dfr`}>{t.descriptionLabel} (FR)</Label><Input id={`${id}-dfr`} name="descriptionFr" lang="fr" defaultValue={c?.fr?.description} /></div>
+      <div className="grid gap-1"><Label htmlFor={`${id}-s`}>{t.soldAs}</Label>
+        <select id={`${id}-s`} name="service" defaultValue={c?.service ?? "standard"} className={selectClass}><option value="standard">{t.serviceStandard}</option><option value="custom">{t.serviceCustom}</option><option value="catering">{t.serviceCatering}</option></select>
+      </div>
+      <div className="grid gap-1"><Label htmlFor={`${id}-p`}>{t.position}</Label><Input id={`${id}-p`} name="position" type="number" min={0} defaultValue={c?.position ?? categories.length} /></div>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="published" defaultChecked={c?.published ?? true} />{t.visible}</label>
+      <div className="sm:col-span-2"><Button>{c ? a.common.save : t.add}</Button></div>
     </form>
   );
 }
@@ -69,66 +108,50 @@ export default async function Catalogue() {
   const { products, categories } = await readAdmin((s) => ({ products: s.products, categories: [...s.categories].sort((a, b) => a.position - b.position) }));
   return (
     <>
-      <PageHeader title={t.title} description={t.description} />
+      <PageHeader title={t.title} description={t.description}>
+        <div className="flex flex-wrap gap-2">
+          <FormDialog kind="sheet" trigger={t.newProduct} title={t.newProduct} triggerVariant="default" triggerSize="default">
+            <ProductForm categories={categories} t={t} />
+          </FormDialog>
+          <FormDialog trigger={t.newCategory} title={t.newCategory} triggerSize="default">
+            <CategoryForm categories={categories} t={t} a={a} />
+          </FormDialog>
+        </div>
+      </PageHeader>
       <Tabs defaultValue="products">
         <TabsList><TabsTrigger value="products">{fmt(t.products, { n: products.length })}</TabsTrigger><TabsTrigger value="categories">{fmt(t.categories, { n: categories.length })}</TabsTrigger></TabsList>
-        <TabsContent value="products" className="mt-4 grid gap-3">
+        <TabsContent value="products" className="mt-4 grid gap-2">
           {products.map((p) => (
-            <details key={p.id} className="group border border-line bg-card">
-              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3">
-                <span className="font-medium">{p.name}</span>
-                <span className="text-xs text-muted-foreground">{categories.find((c) => c.slug === p.category)?.name ?? p.category}</span>
-                {!p.fr?.name && <span className="text-xs text-rose-deep">{t.missingFr}</span>}
-                <span className="ml-auto flex items-center gap-2 text-sm">
-                  {p.pricing === "fixed" ? fmt(t.from, { price: formatCAD(Math.min(...p.variants.map((v) => v.priceCents))) }) : t.byQuote}
-                  <StatusBadge status={p.published ? "published" : "draft"} />
-                </span>
-              </summary>
-              <div className="grid gap-6 border-t border-line p-4">
-                <ProductForm p={p} categories={categories} t={t} />
-                <div>
-                  <p className="mb-2 text-sm font-medium">{t.photos}</p>
-                  <div className="flex flex-wrap gap-3">
-                    {p.images.map((img) => (
-                      <div key={img.id} className="w-28 text-xs">
-                        <div className="relative aspect-[4/5] overflow-hidden bg-shell"><Image src={img.src} alt={img.alt} fill sizes="112px" className="object-cover" /></div>
-                        <form action={removeProductImageAction.bind(null, p.id, img.id)}><button className="mt-1 underline">{t.remove}</button></form>
-                      </div>
-                    ))}
+            <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-card px-4 py-3">
+              <span className="font-medium">{p.name}</span>
+              <span className="text-xs text-muted-foreground">{categories.find((c) => c.slug === p.category)?.name ?? p.category}</span>
+              {!p.fr?.name && <span className="text-xs text-rose-deep">{t.missingFr}</span>}
+              <span className="ml-auto flex flex-wrap items-center gap-2 text-sm">
+                {p.pricing === "fixed" ? fmt(t.from, { price: formatCAD(Math.min(...p.variants.map((v) => v.priceCents))) }) : t.byQuote}
+                <StatusBadge status={p.published ? "published" : "draft"} />
+                <FormDialog kind="sheet" trigger={a.common.edit} title={p.name}>
+                  <div className="grid gap-6">
+                    <ProductForm p={p} categories={categories} t={t} />
+                    <ProductPhotos p={p} t={t} />
                   </div>
-                  <form action={uploadProductImageAction.bind(null, p.id)} className="mt-3 flex flex-wrap items-end gap-2">
-                    <div className="grid gap-1"><Label htmlFor={`${p.id}-img`} className="text-xs">{t.photoLabel}</Label><Input id={`${p.id}-img`} name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></div>
-                    <div className="grid gap-1"><Label htmlFor={`${p.id}-alt`} className="text-xs">{t.alt}</Label><Input id={`${p.id}-alt`} name="alt" required placeholder={t.altPlaceholder} /></div>
-                    <Button size="sm" variant="outline">{t.upload}</Button>
-                  </form>
-                </div>
-              </div>
-            </details>
+                </FormDialog>
+              </span>
+            </div>
           ))}
-          <Card className="mt-4">
-            <CardHeader><CardTitle>{t.newProduct}</CardTitle></CardHeader>
-            <CardContent><ProductForm categories={categories} t={t} /></CardContent>
-          </Card>
         </TabsContent>
-        <TabsContent value="categories" className="mt-4 grid gap-3">
-          {[...categories, null].map((c) => (
-            <Card key={c?.id ?? "new"} className="py-4">
-              <CardContent>
-                <form action={saveCategoryAction.bind(null, c?.id ?? null)} className="grid items-end gap-3 md:grid-cols-[1fr_1.5fr_10rem_5rem_auto_auto]">
-                  {/* French fields sit on a second row of the same form */}
-                  <div className="grid gap-1"><Label className="text-xs" htmlFor={`${c?.id ?? "nc"}-n`}>{c ? t.name : t.newCategory}</Label><Input id={`${c?.id ?? "nc"}-n`} name="name" defaultValue={c?.name} required /></div>
-                  <div className="grid gap-1"><Label className="text-xs" htmlFor={`${c?.id ?? "nc"}-d`}>{t.descriptionLabel}</Label><Input id={`${c?.id ?? "nc"}-d`} name="description" defaultValue={c?.description} /></div>
-                  <div className="grid gap-1"><Label className="text-xs" htmlFor={`${c?.id ?? "nc"}-s`}>{t.soldAs}</Label>
-                    <select id={`${c?.id ?? "nc"}-s`} name="service" defaultValue={c?.service ?? "standard"} className={selectClass}><option value="standard">{t.serviceStandard}</option><option value="custom">{t.serviceCustom}</option><option value="catering">{t.serviceCatering}</option></select>
-                  </div>
-                  <div className="grid gap-1"><Label className="text-xs" htmlFor={`${c?.id ?? "nc"}-p`}>{t.position}</Label><Input id={`${c?.id ?? "nc"}-p`} name="position" type="number" min={0} defaultValue={c?.position ?? categories.length} /></div>
-                  <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="published" defaultChecked={c?.published ?? true} />{t.visible}</label>
-                  <Button size="sm" variant={c ? "outline" : "default"}>{c ? a.common.save : t.add}</Button>
-                  <div className="grid gap-1"><Label className="text-xs" htmlFor={`${c?.id ?? "nc"}-nfr`}>{t.name} (FR)</Label><Input id={`${c?.id ?? "nc"}-nfr`} name="nameFr" lang="fr" defaultValue={c?.fr?.name} /></div>
-                  <div className="grid gap-1"><Label className="text-xs" htmlFor={`${c?.id ?? "nc"}-dfr`}>{t.descriptionLabel} (FR)</Label><Input id={`${c?.id ?? "nc"}-dfr`} name="descriptionFr" lang="fr" defaultValue={c?.fr?.description} /></div>
-                </form>
-              </CardContent>
-            </Card>
+        <TabsContent value="categories" className="mt-4 grid gap-2">
+          {categories.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-card px-4 py-3">
+              <span className="font-medium">{c.name}</span>
+              <span className="text-xs text-muted-foreground">{c.service === "standard" ? t.serviceStandard : c.service === "custom" ? t.serviceCustom : t.serviceCatering}</span>
+              {!c.fr?.name && <span className="text-xs text-rose-deep">{t.missingFr}</span>}
+              <span className="ml-auto flex items-center gap-2">
+                <StatusBadge status={c.published ? "published" : "draft"} />
+                <FormDialog trigger={a.common.edit} title={c.name}>
+                  <CategoryForm c={c} categories={categories} t={t} a={a} />
+                </FormDialog>
+              </span>
+            </div>
           ))}
         </TabsContent>
       </Tabs>

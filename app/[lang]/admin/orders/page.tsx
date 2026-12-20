@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Empty, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
+import { FormDialog } from "@/components/admin/form-dialog";
+import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 import { readAdmin } from "@/lib/admin/run";
 import { addDays, localDate } from "@/lib/domain/dates";
 import { ORDER_STATUSES } from "@/lib/domain/orders";
@@ -40,7 +41,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   return (
     <>
-      <PageHeader title={t.title} description={t.description} />
+      <PageHeader title={t.title} description={t.description}>
+        <FormDialog trigger={t.manualTitle} title={t.manualTitle} triggerVariant="default" triggerSize="default">
+          <ManualOrderForm t={t} a={a} locale={locale} />
+        </FormDialog>
+      </PageHeader>
       <div className="mb-6 overflow-x-auto">
         <ol className="flex gap-2 text-xs" aria-label={t.next14}>
           {days.map((d) => {
@@ -85,11 +90,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
           </Table>
         </div>
       ) : <Empty>{t.noMatch}</Empty>}
+    </>
+  );
+}
 
-      <Card className="mt-8">
-        <CardHeader><CardTitle>{t.manualTitle}</CardTitle></CardHeader>
-        <CardContent>
-          <form action={manualOrderAction} className="grid gap-4 md:grid-cols-2">
+function ManualOrderForm({ t, a, locale }: { t: AdminDictionary["orders"]; a: AdminDictionary; locale: string }) {
+  return (
+          <form action={manualOrderAction} className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2"><Label htmlFor="m-name">{t.customerName}</Label><Input id="m-name" name="name" required /></div>
             <div className="grid gap-2"><Label htmlFor="m-phone">{a.common.phone}</Label><Input id="m-phone" name="phone" /></div>
             <div className="grid gap-2"><Label htmlFor="m-email">{a.common.email}</Label><Input id="m-email" name="email" type="email" /></div>
@@ -97,11 +104,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
             <div className="grid gap-2"><Label htmlFor="m-kind">{a.common.type}</Label><select id="m-kind" name="kind" className={selectClass}><option value="custom">{t.customCake}</option><option value="catering">{t.catering}</option></select></div>
             <div className="grid gap-2"><Label htmlFor="m-source">{t.cameVia}</Label><select id="m-source" name="source" className={selectClass}><option value="manual">{t.phoneInPerson}</option><option value="whatsapp">{t.whatsapp}</option></select></div>
             <div className="grid gap-2"><Label htmlFor="m-locale">{t.language}</Label><select id="m-locale" name="locale" defaultValue={locale} className={selectClass}><option value="en">English</option><option value="fr">Français</option></select></div>
-            <div className="grid gap-2 md:col-span-2"><Label htmlFor="m-desc">{a.common.description}</Label><Textarea id="m-desc" name="description" required /></div>
-            <div><Button>{t.create}</Button></div>
+            <div className="grid gap-2 sm:col-span-2"><Label htmlFor="m-desc">{a.common.description}</Label><Textarea id="m-desc" name="description" required /></div>
+            <div className="sm:col-span-2"><Button>{t.create}</Button></div>
           </form>
-        </CardContent>
-      </Card>
-    </>
   );
 }

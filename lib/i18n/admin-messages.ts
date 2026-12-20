@@ -32,6 +32,8 @@ const fr: Record<string, string> = {
   "Message sent.": "Message envoyé.",
   "Move this category's products before changing how it is sold.": "Déplacez les produits de cette catégorie avant de changer son mode de vente.",
   "Notification settings saved": "Réglages des notifications enregistrés",
+  "Template name saved": "Nom du modèle enregistré",
+  "Unknown template.": "Modèle inconnu.",
   "Order and payment rules saved. They apply to new orders and quotes; issued documents keep their original figures.": "Règles de commande et de paiement enregistrées. Elles s'appliquent aux nouvelles commandes et soumissions; les documents émis gardent leurs montants d'origine.",
   "Order entered": "Commande saisie",
   "Outside the 24-hour window: sent as your approved template.": "Hors de la fenêtre de 24 heures : envoyé avec votre modèle approuvé.",

@@ -1,8 +1,8 @@
 /** Owner dashboard dictionary (English). French in admin-fr.ts must mirror every key. */
 const adminEn = {
   layout: { dashboard: "Dashboard", ownerDashboard: "Owner dashboard", live: "Live mode", mock: "Mock mode", modes: "Stripe {stripe} · email {resend} · WhatsApp {meta} · AI {ai}", logout: "Log out", viewShop: "View shop", language: "Language", switchLanguage: "Voir le tableau de bord en français" },
-  nav: { shop: "Shop", customers: "Customers", business: "Business", overview: "Overview", orders: "Orders & quotes", catalogue: "Catalogue", promotions: "Promotions", analytics: "Analytics", conversations: "Conversations", contacts: "Contacts", campaigns: "Campaigns", settings: "Settings" },
-  common: { cancel: "Cancel", save: "Save", search: "Search", status: "Status", filter: "Filter", email: "Email", phone: "Phone", date: "Date", type: "Type", description: "Description", name: "Name", none: "–", demoData: "demo data", via: "via {source}", due: "{amount} due" },
+  nav: { shop: "Shop", customers: "Customers", business: "Business", overview: "Overview", orders: "Orders & quotes", catalogue: "Catalogue", promotions: "Promotions", analytics: "Analytics", conversations: "Conversations", contacts: "Contacts", campaigns: "Campaigns", settings: "Settings", templates: "WhatsApp templates" },
+  common: { cancel: "Cancel", save: "Save", edit: "Edit", close: "Close", search: "Search", status: "Status", filter: "Filter", email: "Email", phone: "Phone", date: "Date", type: "Type", description: "Description", name: "Name", none: "–", demoData: "demo data", via: "via {source}", due: "{amount} due" },
   status: {
     requested: "Requested", quoted: "Quote sent", awaiting_deposit: "Awaiting deposit", confirmed: "Confirmed", in_production: "In production", ready: "Ready", fulfilled: "Fulfilled", cancelled: "Cancelled",
     unpaid: "Unpaid", partial: "Partially paid", paid: "Paid", refunded: "Refunded", disputed: "Disputed",
@@ -347,10 +347,7 @@ const adminEn = {
     whatsappTemplate: "WhatsApp (approved template)",
     notifyEmail: "Your notification email",
     review: "Google review link (optional)",
-    tplReminder: "WhatsApp template: payment reminder (utility)",
-    tplUpdate: "WhatsApp template: order update (utility)",
-    tplMarketing: "WhatsApp template: marketing",
-    templatesNote: "Template names must match templates approved in your Meta WhatsApp Manager, in both English (en) and French (fr): each customer receives the language they chose. Customers who reply STOP (or ARRÊT) are suppressed automatically.",
+    templatesNote: "Template names, the values the app fills in and previews in English and French are managed there.",
     saveNotifications: "Save notifications",
     assistant: "Assistant",
     assistantDescription: "It answers WhatsApp messages only in Auto mode, in the customer's language (English or French). It cannot set prices, confirm payments or change orders; those stay with you and the app.",
@@ -384,6 +381,40 @@ const adminEn = {
   },
   docs: { quote: "Quotation", invoice: "Invoice", receipt: "Receipt", final_invoice: "Final paid invoice" },
   languages: { en: "English", fr: "French" },
+  templates: {
+    title: "WhatsApp templates",
+    description: "Messages sent on WhatsApp outside a conversation must use a template approved by Meta. Here you see which templates the app uses, the values it fills in and what customers receive in each language.",
+    metaNote: "Templates are created and approved in Meta WhatsApp Manager (Business Suite → WhatsApp Manager → Message templates), once in English (en) and once in French (fr) under the same name. Paste the exact approved name here. The live approval status needs the Meta integration.",
+    name: "Template name",
+    nameHint: "Exactly as approved in Meta (lowercase letters, numbers and underscores).",
+    editName: "Change name",
+    editTitle: "Template name: {label}",
+    category: "Meta category",
+    utility: "Utility",
+    marketing: "Marketing",
+    usedFor: "Used for",
+    languagesLabel: "Languages to approve",
+    parameters: "Values the app fills in",
+    suggested: "Suggested text to submit to Meta ({language})",
+    preview: "Preview with sample data ({language})",
+    approval: "Approval status",
+    notCheckedMock: "Not checked (mock mode: no request is sent to Meta)",
+    notCheckedLive: "Not checked (status lookup from Meta is not built yet: check it in WhatsApp Manager)",
+    saved: "Template name saved",
+    sample: "Sample customer: {name}, order {order}",
+    items: {
+      paymentReminder: { label: "Payment reminder", usedFor: "Deposit and balance reminders sent automatically before the due date, when WhatsApp is a reminder channel in Settings → Notifications." },
+      orderUpdate: { label: "Order update", usedFor: "Your replies from Conversations when the customer has not written in the last 24 hours (Meta only allows free text inside that window)." },
+      marketing: { label: "Marketing offer", usedFor: "Suggested default for WhatsApp campaigns. Each campaign keeps its own template name; only contacts who agreed to WhatsApp offers receive it." },
+    },
+    params: {
+      name: "customer first name",
+      order: "order number",
+      amount: "amount due",
+      due: "due date",
+      text: "your message (up to 900 characters)",
+    },
+  },
 };
 
 export default adminEn;

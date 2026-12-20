@@ -127,9 +127,6 @@ export async function saveBrandAction(form: FormData) {
 const EVENTS: NotificationEvent[] = ["orderReceived", "quoteSent", "paymentReceived", "orderReady", "paymentReminder", "ownerNewRequest"];
 const notifySchema = z.object({
   ownerNotifyEmail: z.string().email().or(z.literal("")),
-  paymentReminder: z.string().trim().max(80),
-  orderUpdate: z.string().trim().max(80),
-  marketing: z.string().trim().max(80),
   googleReviewUrl: z.string().url().or(z.literal("")),
 });
 
@@ -141,9 +138,22 @@ export async function saveNotificationsAction(form: FormData) {
     await save("notifications", actor, (s) => {
       s.settings.notifications = Object.fromEntries(EVENTS.map((e) => [e, { email: on(form, `${e}_email`), whatsapp: on(form, `${e}_whatsapp`) }])) as typeof s.settings.notifications;
       Object.assign(s.settings, { ownerNotifyEmail: d.ownerNotifyEmail, reminderChannels: channels, googleReviewUrl: d.googleReviewUrl });
-      s.settings.whatsappTemplates = { paymentReminder: d.paymentReminder, orderUpdate: d.orderUpdate, marketing: d.marketing };
     });
   }, "Notification settings saved");
+}
+
+const templateKeys = ["paymentReminder", "orderUpdate", "marketing"] as const;
+const templateNameSchema = z.object({ name: z.string().trim().min(1).max(80) });
+
+/** Single source for template names: settings.whatsappTemplates (also read by reminders, conversations). */
+export async function saveWhatsappTemplateAction(key: (typeof templateKeys)[number], form: FormData) {
+  return runAdmin("/admin/whatsapp-templates", async (actor) => {
+    if (!templateKeys.includes(key)) throw new DomainError("Unknown template.");
+    const { name } = templateNameSchema.parse(Object.fromEntries(form));
+    await save("whatsapp-templates", actor, (s) => {
+      s.settings.whatsappTemplates = { ...s.settings.whatsappTemplates, [key]: name };
+    });
+  }, "Template name saved");
 }
 
 export async function saveAiAction(form: FormData) {

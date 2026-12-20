@@ -179,3 +179,21 @@ describe("outbound messages in the customer's language", () => {
     expect(pdf.getPageCount()).toBe(1);
   });
 });
+
+describe("WhatsApp template specs", () => {
+  it("parameter lists match what the app sends and every placeholder is filled in both languages", async () => {
+    const { whatsappTemplateSpecs, whatsappTemplateSample, fillTemplate, reminderTemplateParams } = await import("@/lib/i18n/messages");
+    expect(whatsappTemplateSpecs.paymentReminder.params).toHaveLength(reminderTemplateParams("en", { name: "A", orderNumber: "B", amountCents: 1, dueDate: "2026-12-31" }).length);
+    for (const key of ["paymentReminder", "orderUpdate", "marketing"] as const)
+      for (const l of ["en", "fr"] as const) {
+        const spec = whatsappTemplateSpecs[key];
+        const used = new Set([...spec.body[l].matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])));
+        expect([...used].sort()).toEqual(spec.params.map((_, i) => i + 1));
+        expect(fillTemplate(spec.body[l], whatsappTemplateSample(key, l, "2026-12-31"))).not.toMatch(/\{\{\d+\}\}/);
+      }
+  });
+
+  it("French copy uses « retrait » for pickup, never « cueillette »", () => {
+    expect(JSON.stringify([fr, adminFr]).toLowerCase()).not.toContain("cueillette");
+  });
+});

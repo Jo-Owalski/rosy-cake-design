@@ -75,6 +75,8 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - 2026-12-20 — Mock store (`lib/db/store.ts`) implements the same invariants as the SQL RPCs.
 - 2026-12-20 — Brand from supplied logo (see DESIGN.md). Fonts: Cormorant Garamond + Figtree. Superseded the same day by theme v4.
 - 2026-12-20 — **Owner chose theme v4 "bonbon"** (Fredoka + Nunito, candy palette) after comparing 4 versions (local tags theme-v1…theme-v4). Logo artwork unchanged.
+- 2026-12-20 — French term for pickup = « Retrait » (verb « récupérer »), never « cueillette » (owner).
+- 2026-12-20 — Admin create/edit forms open in modals (Dialog for short forms, right Sheet for product, campaign and contact import); WhatsApp template names move from Settings → Notifications to a dedicated Admin → WhatsApp templates page (single source `settings.whatsappTemplates`) (owner request).
 
 ## Next steps (in order)
 1. Owner review of this audit; sync verified on the PC (`npm install --legacy-peer-deps=false`, `npm run check`).

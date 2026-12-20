@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmForm } from "@/components/admin/confirm-form";
+import { FormDialog } from "@/components/admin/form-dialog";
 import { MockNote, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
 import { readAdmin } from "@/lib/admin/run";
 import { nextStatuses, ORDER_STATUSES } from "@/lib/domain/orders";
@@ -86,16 +87,17 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
               <CardHeader><CardTitle>{latestQuote ? fmt(t.reviseQuote, { version: latestQuote.version }) : t.prepareQuote}</CardTitle></CardHeader>
               <CardContent>
                 {latestQuote && <p className="mb-3 text-sm text-muted-foreground">{fmt(t.quoteSummary, { version: latestQuote.version, total: formatCAD(latestQuote.totals.totalCents), date: formatInstantDate(latestQuote.expiresAt, locale) })}{latestQuote.acceptedAt ? t.accepted : ""}{t.revisionNote}</p>}
-                <form action={quoteAction.bind(null, order.id)} className="grid gap-3">
-                  <div className="grid gap-2"><Label htmlFor="lines">{t.linesLabel}</Label><Textarea id="lines" name="lines" required className="font-mono text-sm" placeholder={t.linesPlaceholder} /></div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="grid gap-2"><Label htmlFor="depositPct">{t.depositPct}</Label><Input id="depositPct" name="depositPct" type="number" min={0} max={100} placeholder={t.defaultPlaceholder} /></div>
-                    <div className="grid gap-2"><Label htmlFor="validDays">{t.validDays}</Label><Input id="validDays" name="validDays" type="number" min={1} max={60} placeholder={String(settings.quoteValidityDays)} /></div>
-                  </div>
-                  <div className="grid gap-2"><Label htmlFor="notes">{t.noteToCustomer}</Label><Input id="notes" name="notes" /></div>
-                  <div><Button>{t.saveQuote}</Button></div>
-                </form>
-                <p className="mt-3 text-xs text-muted-foreground">{fmt(t.quoteTaxNote, { tax: settings.taxLabel })}</p>
+                <FormDialog trigger={latestQuote ? fmt(t.reviseQuote, { version: latestQuote.version }) : t.prepareQuote} title={latestQuote ? fmt(t.reviseQuote, { version: latestQuote.version }) : t.prepareQuote} description={fmt(t.quoteTaxNote, { tax: settings.taxLabel })} triggerVariant="default">
+                  <form action={quoteAction.bind(null, order.id)} className="grid gap-3">
+                    <div className="grid gap-2"><Label htmlFor="lines">{t.linesLabel}</Label><Textarea id="lines" name="lines" required className="font-mono text-sm" placeholder={t.linesPlaceholder} /></div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="grid gap-2"><Label htmlFor="depositPct">{t.depositPct}</Label><Input id="depositPct" name="depositPct" type="number" min={0} max={100} placeholder={t.defaultPlaceholder} /></div>
+                      <div className="grid gap-2"><Label htmlFor="validDays">{t.validDays}</Label><Input id="validDays" name="validDays" type="number" min={1} max={60} placeholder={String(settings.quoteValidityDays)} /></div>
+                    </div>
+                    <div className="grid gap-2"><Label htmlFor="notes">{t.noteToCustomer}</Label><Input id="notes" name="notes" /></div>
+                    <div><Button>{t.saveQuote}</Button></div>
+                  </form>
+                </FormDialog>
               </CardContent>
             </Card>
           )}
@@ -137,17 +139,19 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                     {refunds.map((r) => <li key={r.id} className="py-1.5 text-rose-deep">{fmt(t.refundLine, { amount: formatCAD(r.amountCents), reason: r.reason })}</li>)}
                   </ul>
                   {outstandingCents > 0 && (
-                    <form action={paymentAction.bind(null, order.id)} className="mt-4 grid gap-2 border-t border-line pt-4">
-                      <p className="text-sm font-medium">{t.recordTitle}</p>
+                    <div className="mt-4 border-t border-line pt-4">
+                    <FormDialog trigger={t.recordPayment} title={t.recordTitle} description={t.partialNote} triggerVariant="default">
+                    <form action={paymentAction.bind(null, order.id)} className="grid gap-3">
                       <div className="grid grid-cols-2 gap-2">
                         <select name="method" className={selectClass} aria-label={t.method}><option value="interac">{t.interac}</option><option value="cash">{t.cash}</option></select>
                         <Input name="amount" defaultValue={(dueNowCents / 100).toFixed(2)} aria-label={t.amountCad} />
                       </div>
                       <Input name="reference" required placeholder={t.referencePlaceholder} aria-label={t.reference} />
                       <label className="flex items-start gap-2 text-xs"><input type="checkbox" name="verified" required className="mt-0.5" />{t.verified}</label>
-                      <Button size="sm">{t.recordPayment}</Button>
-                      <p className="text-xs text-muted-foreground">{t.partialNote}</p>
+                      <div><Button>{t.recordPayment}</Button></div>
                     </form>
+                    </FormDialog>
+                    </div>
                   )}
                   {payments.length > 0 && (
                     <div className="mt-3">

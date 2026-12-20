@@ -35,6 +35,53 @@ export function reminderTemplateParams(locale: Locale, p: { name: string; orderN
   return [p.name, p.orderNumber, formatMoney(p.amountCents, locale), formatDay(p.dueDate, locale)];
 }
 
+export type WhatsappTemplateKey = "paymentReminder" | "orderUpdate" | "marketing";
+
+/**
+ * The three WhatsApp templates the app sends: Meta category, the {{n}} parameters in the order
+ * the code passes them, and a suggested body for the owner to submit in each language.
+ * Parameter lists mirror reminderTemplateParams (reminders), sendTemplate in conversations
+ * (one parameter: the owner's text) and campaigns (one parameter: first name).
+ */
+export const whatsappTemplateSpecs: Record<WhatsappTemplateKey, { category: "utility" | "marketing"; params: ("name" | "order" | "amount" | "due" | "text")[]; body: Record<Locale, string> }> = {
+  paymentReminder: {
+    category: "utility",
+    params: ["name", "order", "amount", "due"],
+    body: {
+      en: "Hi {{1}}, a payment for order {{2}} is due: {{3}} by {{4}}. If you already paid by Interac e-Transfer, thank you, we will confirm it shortly. Rosy Cake Design",
+      fr: "Bonjour {{1}}, un paiement pour la commande {{2}} est dû : {{3}} au plus tard le {{4}}. Si vous avez déjà payé par virement Interac, merci, nous le confirmerons sous peu. Rosy Cake Design",
+    },
+  },
+  orderUpdate: {
+    category: "utility",
+    params: ["text"],
+    body: {
+      en: "Update about your Rosy Cake Design order: {{1}}",
+      fr: "Nouvelles de votre commande Rosy Cake Design : {{1}}",
+    },
+  },
+  marketing: {
+    category: "marketing",
+    params: ["name"],
+    body: {
+      en: "Hi {{1}}, something sweet is coming from Rosy Cake Design! Reply STOP to stop receiving offers.",
+      fr: "Bonjour {{1}}, une douceur arrive chez Rosy Cake Design! Répondez ARRÊT pour ne plus recevoir d'offres.",
+    },
+  },
+};
+
+/** Sample values for the admin preview, formatted like the real sends. */
+export function whatsappTemplateSample(key: WhatsappTemplateKey, locale: Locale, dueDate: string): string[] {
+  if (key === "paymentReminder") return reminderTemplateParams(locale, { name: "Marie", orderNumber: "RCD-1042", amountCents: 4500, dueDate });
+  if (key === "orderUpdate") return [locale === "fr" ? "Votre gâteau sera prêt à récupérer samedi à 11 h." : "Your cake is ready for pickup on Saturday at 11 am."];
+  return ["Marie"];
+}
+
+/** Replaces {{1}}, {{2}}… with the given values. */
+export function fillTemplate(body: string, values: string[]): string {
+  return body.replace(/\{\{(\d+)\}\}/g, (m, n) => values[Number(n) - 1] ?? m);
+}
+
 /** Language rule appended to the assistant instructions. Facts and prices are never translated by guessing numbers. */
 export function assistantLanguageRule(locale: Locale): string {
   return locale === "fr"

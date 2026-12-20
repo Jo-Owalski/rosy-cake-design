@@ -43,7 +43,7 @@ export const documentLabels = {
     quoteVersion: "Soumission version {version} · valide jusqu'au {date}",
     customer: "Client",
     delivery: "Livraison",
-    pickup: "Cueillette",
+    pickup: "Retrait",
     on: "{method} le {date}",
     description: "Description",
     qty: "Qté",

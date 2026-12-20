@@ -72,7 +72,7 @@ export function defaultSettings(): BusinessSettings {
       ],
       policies: [
         { title: "Commandes et délais", body: "Les gâteaux standards demandent au moins 3 jours de préavis. Les gâteaux sur mesure et de mariage sont confirmés par soumission. (Politique de démonstration — à remplacer avant le lancement.)" },
-        { title: "Acomptes et paiement", body: "Un acompte confirme votre date. Le solde est dû avant la cueillette ou la livraison. Nous acceptons la carte, le virement Interac et le comptant. (Politique de démonstration.)" },
+        { title: "Acomptes et paiement", body: "Un acompte confirme votre date. Le solde est dû avant le retrait ou la livraison. Nous acceptons la carte, le virement Interac et le comptant. (Politique de démonstration.)" },
         { title: "Allergènes", body: "Notre cuisine manipule le blé, les produits laitiers, les œufs, les noix et le soya. Nous ne pouvons garantir qu'aucun produit est exempt d'allergènes. Parlez-nous de vos besoins alimentaires et nous vous conseillerons honnêtement." },
         { title: "Modifications et annulations", body: "Communiquez avec nous le plus tôt possible. Les acomptes peuvent être non remboursables à l'approche de la date. (Politique de démonstration — à faire valider par l'entreprise.)" },
       ],

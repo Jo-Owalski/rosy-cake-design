@@ -5,7 +5,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Cake, ClipboardList, Contact, LayoutDashboard, Megaphone, MessagesSquare, Settings, Tag } from "lucide-react";
+import { BarChart3, Cake, ClipboardList, Contact, LayoutDashboard, Megaphone, MessageSquareText, MessagesSquare, Settings, Tag } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail,
@@ -26,6 +26,7 @@ const groups = (t: NavT, L: (p: string) => string) => [
     { href: L("/admin/conversations"), label: t.conversations, icon: MessagesSquare },
     { href: L("/admin/contacts"), label: t.contacts, icon: Contact },
     { href: L("/admin/campaigns"), label: t.campaigns, icon: Megaphone },
+    { href: L("/admin/whatsapp-templates"), label: t.templates, icon: MessageSquareText },
   ] },
   { label: t.business, items: [{ href: L("/admin/settings"), label: t.settings, icon: Settings }] },
 ];
