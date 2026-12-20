@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { selectClass } from "@/components/admin/select-class";
 import { cn } from "@/lib/utils";
 
-export type FilterDef = { key: string; label: string; options: { value: string; label: string }[] };
+export type FilterDef = { key: string; label: string; options?: { value: string; label: string }[]; type?: "select" | "date" };
 
 /**
  * Data-table toolbar: debounced search and filter selects, all kept in the URL (?q=&tag=…) so the
@@ -48,9 +48,13 @@ export function DataTableToolbar({ searchLabel, searchPlaceholder, filters, rese
       {filters.map((f) => (
         <label key={f.key} className="grid gap-1 text-xs text-muted-foreground">
           <span className="sr-only sm:not-sr-only">{f.label}</span>
-          <select value={params.get(f.key) ?? ""} onChange={(e) => push({ [f.key]: e.target.value })} className={cn(selectClass, "w-auto min-w-32")} aria-label={f.label}>
-            {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          {f.type === "date" ? (
+            <Input type="date" value={params.get(f.key) ?? ""} onChange={(e) => push({ [f.key]: e.target.value })} className="h-9 w-auto bg-card" aria-label={f.label} />
+          ) : (
+            <select value={params.get(f.key) ?? ""} onChange={(e) => push({ [f.key]: e.target.value })} className={cn(selectClass, "w-auto min-w-32")} aria-label={f.label}>
+              {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          )}
         </label>
       ))}
       {active && (
