@@ -1,9 +1,14 @@
 import { SubmitButton } from "@/components/admin/fields";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmForm } from "@/components/admin/confirm-form";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTableToolbar } from "@/components/admin/data-table/toolbar";
+import { Pagination, SortHeader, TableEmpty } from "@/components/admin/data-table/parts";
+import { RowActions, type RowAction } from "@/components/admin/data-table/row-actions";
+import { listCampaigns } from "@/lib/services/admin-lists";
+import { FormActions } from "@/components/admin/fields";
 import { TemplatePicker, type TemplateOption } from "@/components/admin/template-picker";
 import { fillTemplate } from "@/lib/i18n/messages";
 import { withLocale } from "@/lib/i18n/config";
@@ -13,7 +18,7 @@ import { readAdmin } from "@/lib/admin/run";
 import { audience } from "@/lib/services/campaigns";
 import type { Campaign } from "@/lib/db/types";
 import { queueCampaignAction, saveCampaignAction, testCampaignAction } from "../_actions/customers";
-import { fmt } from "@/lib/i18n/format";
+import { fmt, formatInstantDate } from "@/lib/i18n/format";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 
@@ -58,10 +63,12 @@ function CampaignForm({ c, ctx }: { c?: Campaign; ctx: FormCtx }) {
   );
 }
 
-export default async function Campaigns() {
+export default async function Campaigns({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
   const t = a.campaigns;
+  const tb = a.table;
   const ctx: FormCtx = await readAdmin((s) => ({
     t,
     templatesHref: withLocale(locale, "/admin/whatsapp-templates"),
@@ -73,15 +80,28 @@ export default async function Campaigns() {
       previews: (["en", "fr"] as const).map((l) => ({ lang: l, label: fmt(t.templatePreview, { language: a.languages[l] }), text: fillTemplate(x.languages[l].body, x.languages[l].examples) })),
     })),
   }));
-  const rows = await readAdmin((s) =>
-    s.campaigns.map((c) => ({
-      c,
-      audienceCount: audience(s, c).length,
-      sent: s.campaignRecipients.filter((r) => r.campaignId === c.id && r.status === "sent").length,
-      skipped: s.campaignRecipients.filter((r) => r.campaignId === c.id && r.status === "skipped_no_consent").length,
-      failed: s.campaignRecipients.filter((r) => r.campaignId === c.id && r.status === "failed").length,
-    })),
-  );
+  const { list, stats } = await readAdmin((s) => {
+    const list = listCampaigns(s, sp);
+    const count = (id: string, st: string) => s.campaignRecipients.filter((r) => r.campaignId === id && r.status === st).length;
+    return { list, stats: Object.fromEntries(list.rows.map((c) => [c.id, { audience: audience(s, c).length, sent: count(c.id, "sent"), skipped: count(c.id, "skipped_no_consent"), failed: count(c.id, "failed") }])) };
+  });
+  const base = withLocale(locale, "/admin/campaigns");
+  const keys = ["q", "channel", "status", "sort"] as const;
+  const params = Object.fromEntries(keys.map((k) => [k, sp[k]]));
+  const sortProps = { current: list.sort, base, params, sortLabel: tb.sortBy };
+  const filtered = keys.some((k) => k !== "sort" && sp[k]);
+  const reach = (c: Campaign) => (c.status === "draft" ? fmt(t.matching, { n: stats[c.id].audience }) : fmt(t.results, stats[c.id]));
+  const actions = (c: Campaign): RowAction[] =>
+    c.status !== "draft" ? [] : [
+      { kind: "dialog", sheet: true, label: tb.edit, title: c.name, content: <CampaignForm c={c} ctx={ctx} /> },
+      ...(c.channel === "email" ? [{ kind: "dialog" as const, label: t.test, title: t.test, content: <form action={testCampaignAction.bind(null, c.id)} className="grid gap-3"><p className="text-sm text-muted-foreground">{t.testHint}</p><FormActions><SubmitButton>{t.test}</SubmitButton></FormActions></form> }] : []),
+    ];
+  const send = (c: Campaign) =>
+    c.status === "draft" ? (
+      <ConfirmForm action={queueCampaignAction.bind(null, c.id)} trigger={fmt(t.sendTo, { n: stats[c.id].audience })} triggerVariant="default" title={fmt(t.confirmTitle, { name: c.name, n: stats[c.id].audience })} description={t.confirmDescription} confirmLabel={t.confirm} cancelLabel={a.common.cancel}>
+        <input type="hidden" name="confirmedCount" value={stats[c.id].audience} />
+      </ConfirmForm>
+    ) : null;
   return (
     <>
       <PageHeader title={t.title} description={t.description}>
@@ -89,30 +109,63 @@ export default async function Campaigns() {
           <CampaignForm ctx={ctx} />
         </FormDialog>
       </PageHeader>
-      <div className="mb-6"><MockNote>{t.metaNote}</MockNote></div>
-      <div className="grid gap-4">
-        {rows.map(({ c, audienceCount, sent, skipped, failed }) => (
-          <Card key={c.id}>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">{c.name} <StatusBadge status={c.status} /> <span className="text-sm font-normal text-muted-foreground">{c.channel === "email" ? t.channelEmail : "WhatsApp"}</span></CardTitle>
-              <CardDescription>{c.status === "draft" ? fmt(t.matching, { n: audienceCount }) : fmt(t.results, { sent, skipped, failed })}</CardDescription>
-            </CardHeader>
-            {c.status === "draft" && (
-              <CardContent className="grid gap-4">
-                <div className="flex flex-wrap gap-2">
-                  <FormDialog kind="sheet" trigger={a.common.edit} title={c.name}>
-                    <CampaignForm c={c} ctx={ctx} />
-                  </FormDialog>
-                  {c.channel === "email" && <form action={testCampaignAction.bind(null, c.id)}><SubmitButton size="sm" variant="outline">{t.test}</SubmitButton></form>}
-                  <ConfirmForm action={queueCampaignAction.bind(null, c.id)} trigger={fmt(t.sendTo, { n: audienceCount })} triggerVariant="default" title={fmt(t.confirmTitle, { name: c.name, n: audienceCount })} description={t.confirmDescription} confirmLabel={t.confirm} cancelLabel={a.common.cancel}>
-                    <input type="hidden" name="confirmedCount" value={audienceCount} />
-                  </ConfirmForm>
+      <div className="mb-4"><MockNote>{t.metaNote}</MockNote></div>
+      <DataTableToolbar
+        searchLabel={a.common.search}
+        searchPlaceholder={t.searchPlaceholder}
+        resetLabel={tb.reset}
+        filters={[
+          { key: "channel", label: tb.channel, options: [{ value: "", label: tb.allChannels }, { value: "email", label: t.channelEmail }, { value: "whatsapp", label: "WhatsApp" }] },
+          { key: "status", label: a.common.status, options: [{ value: "", label: tb.any }, ...(["draft", "queued", "sending", "sent"] as const).map((s) => ({ value: s, label: a.status[s as keyof typeof a.status] ?? s }))] },
+        ]}
+      />
+      {list.total === 0 ? (
+        <TableEmpty>{filtered ? tb.noResults : t.empty}</TableEmpty>
+      ) : (
+        <>
+          <div className="hidden overflow-auto rounded-lg border border-line bg-card md:block">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead><SortHeader label={t.name} sortKey="name" {...sortProps} /></TableHead>
+                  <TableHead>{tb.channel}</TableHead>
+                  <TableHead>{tb.audience}</TableHead>
+                  <TableHead>{a.common.status}</TableHead>
+                  <TableHead><SortHeader label={tb.created} sortKey="created" {...sortProps} /></TableHead>
+                  <TableHead className="text-right"><span className="sr-only">{tb.actions}</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {list.rows.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell><span className="block font-medium">{c.name}</span>{c.templateName && <code className="font-mono text-xs text-muted-foreground">{c.templateName}</code>}</TableCell>
+                    <TableCell className="text-xs">{c.channel === "email" ? t.channelEmail : "WhatsApp"}</TableCell>
+                    <TableCell className="max-w-64 whitespace-normal text-xs text-muted-foreground">{reach(c)}</TableCell>
+                    <TableCell><StatusBadge status={c.status} /></TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{formatInstantDate(c.createdAt, locale)}</TableCell>
+                    <TableCell><div className="flex items-center justify-end gap-1">{send(c)}{actions(c).length > 0 && <RowActions label={fmt(tb.actionsFor, { name: c.name })} actions={actions(c)} />}</div></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <ul className="grid gap-2 md:hidden">
+            {list.rows.map((c) => (
+              <li key={c.id} className="rounded-lg border border-line bg-card p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{c.name}</p>
+                    <p className="text-xs text-muted-foreground">{c.channel === "email" ? t.channelEmail : "WhatsApp"} · {reach(c)}</p>
+                  </div>
+                  {actions(c).length > 0 && <RowActions label={fmt(tb.actionsFor, { name: c.name })} actions={actions(c)} />}
                 </div>
-              </CardContent>
-            )}
-          </Card>
-        ))}
-      </div>
+                <div className="mt-2 flex items-center justify-between gap-2"><StatusBadge status={c.status} />{send(c)}</div>
+              </li>
+            ))}
+          </ul>
+          <Pagination page={list.page} pages={list.pages} total={list.total} base={base} params={params} labels={{ total: tb.campaignsTotal, page: tb.page, previous: tb.previous, next: tb.next }} />
+        </>
+      )}
     </>
   );
 }
