@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Fredoka, Nunito } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { locales, localeTag, ogLocale } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 import "../globals.css";
 
-const display = Fraunces({ variable: "--font-cormorant", subsets: ["latin"], axes: ["opsz"], style: ["normal", "italic"], display: "swap" });
-const sans = Inter({ variable: "--font-figtree", subsets: ["latin"], display: "swap" });
+const display = Fredoka({ variable: "--font-cormorant", subsets: ["latin"], weight: ["500", "600"], display: "swap" });
+const sans = Nunito({ variable: "--font-figtree", subsets: ["latin"], weight: ["400", "600", "700"], display: "swap" });
 
 const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : (process.env.APP_URL ?? "http://localhost:3000");
 
@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: "#F6F4EE" };
+export const viewport: Viewport = { themeColor: "#FFF7FB" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();

@@ -11,21 +11,25 @@
  * inherit the identity. Owner overrides (validated hex) are injected at runtime.
  */
 :root {
-  --rose: #1f6f78;
-  --rose-deep: #134e54;
-  --shell: #fce3c9;
-  --ink: #14213d;
-  --bone: #f6f4ee;
+  --rose: #bb2258;
+  --rose-deep: #a61e52;
+  --shell: #ffd6e8;
+  --ink: #2b1b3d;
+  --bone: #fff7fb;
   --ivory: #ffffff;
-  --sage: #2e6b4f;
-  --sage-soft: #dcebe2;
-  --chocolate: #14213d;
-  --brass: #e8a33d;
-  --berry: #b4472e;
-  --muted-ink: #4a5568;
-  --line: #e2ded3;
+  --sage: #176e57;
+  --sage-soft: #c9f2e3;
+  --chocolate: #3b1f4a;
+  --brass: #ffd166;
+  --candy-pink: #ffd6e8;
+  --candy-mint: #c9f2e3;
+  --candy-lemon: #fff1c1;
+  --candy-lavender: #e9e3ff;
+  --berry: #6a4fe0;
+  --muted-ink: #5e4b6e;
+  --line: #f3d9e6;
 
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   --background: var(--bone);
   --foreground: var(--ink);
   --card: #ffffff;
@@ -36,13 +40,13 @@
   --primary-foreground: #ffffff;
   --secondary: var(--shell);
   --secondary-foreground: var(--rose-deep);
-  --muted: #efece4;
+  --muted: #fceaf3;
   --muted-foreground: var(--muted-ink);
   --accent: var(--shell);
   --accent-foreground: var(--ink);
   --destructive: #b42318;
   --border: var(--line);
-  --input: #d3cec2;
+  --input: #e9c6d8;
   --ring: var(--rose);
   --chart-1: var(--rose);
   --chart-2: var(--sage);
@@ -71,6 +75,10 @@
   --color-chocolate: var(--chocolate);
   --color-brass: var(--brass);
   --color-berry: var(--berry);
+  --color-candy-pink: var(--candy-pink);
+  --color-candy-mint: var(--candy-mint);
+  --color-candy-lemon: var(--candy-lemon);
+  --color-candy-lavender: var(--candy-lavender);
   --color-line: var(--line);
 
   --color-background: var(--background);
@@ -118,7 +126,7 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground; -webkit-font-smoothing: antialiased; line-height: 1.6; }
   :focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
-  h1, h2, h3, h4 { font-weight: 500; text-wrap: balance; }
+  h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
   p, li, dd { text-wrap: pretty; }
   ::selection { background: var(--shell); color: var(--rose-deep); }
   input, textarea { caret-color: var(--rose); }

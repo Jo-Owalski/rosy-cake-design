@@ -1,8 +1,8 @@
 const TONES = {
-  rose: { bg: "#DCEEEF", a: "#1F6F78", b: "#FFFFFF", c: "#E8A33D" },
-  sage: { bg: "#DCEBE2", a: "#2E6B4F", b: "#FFFFFF", c: "#B4472E" },
-  chocolate: { bg: "#E3E6EE", a: "#14213D", b: "#F6F4EE", c: "#E8A33D" },
-  brass: { bg: "#FCE3C9", a: "#B4472E", b: "#FFFFFF", c: "#1F6F78" },
+  rose: { bg: "#FFD6E8", a: "#BB2258", b: "#FFFFFF", c: "#FFD166" },
+  sage: { bg: "#C9F2E3", a: "#176E57", b: "#FFFFFF", c: "#BB2258" },
+  chocolate: { bg: "#E9E3FF", a: "#6A4FE0", b: "#FFFFFF", c: "#FFD166" },
+  brass: { bg: "#FFF1C1", a: "#BB2258", b: "#FFFFFF", c: "#176E57" },
 } as const;
 
 /** Abstract, clearly labelled stand-in until the owner uploads real photography. */

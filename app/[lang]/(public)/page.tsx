@@ -8,6 +8,8 @@ import { localizeCategory, localizeProduct, localizeSettings } from "@/lib/i18n/
 import { fmt, formatMoney } from "@/lib/i18n/format";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 
+/** Pastel fills that cycle through the category index (text stays dark for contrast). */
+const CANDY = ["bg-candy-pink", "bg-candy-mint", "bg-candy-lemon", "bg-candy-lavender"];
 export default async function HomePage() {
   const locale = await getLocale();
   const t = await getDictionary(locale);
@@ -41,7 +43,7 @@ export default async function HomePage() {
         </div>
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo.svg" alt={fmt(t.home.logoAlt, { name: settings.brand.name })} width={520} height={520} className="mx-auto aspect-square w-full max-w-[420px] bg-ivory object-contain p-6 shadow-[0_30px_60px_-30px_rgba(20,33,61,0.35)]" />
+          <img src="/brand/logo.svg" alt={fmt(t.home.logoAlt, { name: settings.brand.name })} width={520} height={520} className="mx-auto aspect-square w-full max-w-[420px] bg-ivory object-contain p-6 shadow-[0_30px_60px_-30px_rgba(187,34,88,0.30)]" />
           <span className="absolute -bottom-4 left-6 bg-sage px-4 py-2 text-sm text-ivory">{t.home.bakedInCalgary}</span>
         </div>
       </section>
@@ -49,9 +51,9 @@ export default async function HomePage() {
       {/* Category index: a typographic list rather than another grid of cards. */}
       <nav aria-label={t.home.shopByCategory} className="border-y border-line bg-ivory">
         <ul className="mx-auto flex max-w-6xl flex-wrap divide-x divide-line px-5">
-          {categories.map((c) => (
+          {categories.map((c, i) => (
             <li key={c.id} className="flex-1 basis-1/2 md:basis-0">
-              <Link href={L(c.service === "standard" ? `/menu?category=${c.slug}` : `/custom${c.service === "catering" ? "?type=catering" : ""}`)} className="group block px-4 py-6 transition-colors hover:bg-shell/60">
+              <Link href={L(c.service === "standard" ? `/menu?category=${c.slug}` : `/custom${c.service === "catering" ? "?type=catering" : ""}`)} className={`group block px-4 py-6 transition-colors hover:brightness-95 ${CANDY[i % CANDY.length]}`}>
                 <span className="font-display text-2xl group-hover:text-rose">{c.name}</span>
                 <span className="mt-1 block text-sm text-muted-foreground">{c.service === "standard" ? t.home.orderOnline : t.home.byQuote}</span>
               </Link>
