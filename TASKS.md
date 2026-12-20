@@ -47,6 +47,10 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - **7. Live onboarding** ⛔ owner inputs required.
 - **8. English/French** 🧪 implemented in mock mode (no library, Next.js guide): `/en` + `/fr` sub-path routing with `lang()` root param, proxy redirect by cookie/`Accept-Language`, header + admin switcher keeping page and query, typed storefront + admin dictionaries, French overlays for products/sizes/categories/settings/campaigns with English fallback, customer language on contacts (checkout, request, import column, WhatsApp detection) and orders, reminders/campaigns/owner templates/PDFs/Stripe Checkout/assistant in the customer's language, STOP/ARRÊT, sitemap alternates, additive migration `20261220150000_i18n.sql`. French demo menu and policies. ⛔ owner review of French wording; Meta templates approved in `fr`; migration not applied.
 
+## Verified results (2026-12-20, owner PC, Node 24.12, after adopting theme v4)
+- `npx tsc --noEmit` → OK · `npx eslint .` → 0 problems · `npx vitest run` → 87/87 on 3 consecutive runs (one earlier run had 1 failure that did not reproduce; flaky, not yet investigated) · `next build` → OK.
+- 390px: no horizontal overflow on 12 storefront pages (EN/FR) and 4 French admin pages (DOM measurement, no screenshots); 0 console errors. `npm run e2e` not run this session (owner asked for no screenshots).
+
 ## Verified results (2026-12-20, cloud workspace, Node 22.23, after phase 8 English/French)
 - `npx eslint .` → 0 problems · `npx tsc --noEmit` → OK · `npx vitest run` → **87/87 passed** (9 files; new `i18n.test.ts`: dictionary key/placeholder parity, locale routing, Accept-Language, error translation, content fallback, French demo menu, money format, saved customer language, import column, French reminder email, campaign per-language send, assistant language rule, WhatsApp detection without flipping, French PDF) · `next build` → OK (each page prerendered for `en` and `fr`).
 - `npm run e2e` (Chrome, 390px + 1366px) → PASS: `/menu` → `/en/menu`, French browser → `/fr` with `lang="fr-CA"`, no overflow on 5 storefront pages in both languages and 8 admin pages (EN + FR), French product page, switcher keeps page + query, full mock purchase, request, admin login, no console errors.
@@ -69,7 +73,8 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - 2026-12-20 — Analytics bars are plain CSS (no chart library added).
 - 2026-12-20 — ESLint config switched to eslint-config-next 16 native flat format (starter's FlatCompat crashes with v16); `@eslint/eslintrc` removed.
 - 2026-12-20 — Mock store (`lib/db/store.ts`) implements the same invariants as the SQL RPCs.
-- 2026-12-20 — Brand from supplied logo (see DESIGN.md). Fonts: Cormorant Garamond + Figtree.
+- 2026-12-20 — Brand from supplied logo (see DESIGN.md). Fonts: Cormorant Garamond + Figtree. Superseded the same day by theme v4.
+- 2026-12-20 — **Owner chose theme v4 "bonbon"** (Fredoka + Nunito, candy palette) after comparing 4 versions (local tags theme-v1…theme-v4). Logo artwork unchanged.
 
 ## Next steps (in order)
 1. Owner review of this audit; sync verified on the PC (`npm install --legacy-peer-deps=false`, `npm run check`).
