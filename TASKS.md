@@ -13,51 +13,79 @@ Meta adapter, signed webhooks, private media, conversation state, AI tools, conf
 Discount rules, consent ledger, segments, email/WhatsApp campaigns, test preview and queue, delivery statuses. Acceptance: expired discount rejected, usage cap atomic, opted-out contact never sent even after audience snapshot, duplicate job does not resend, STOP suppresses channel, marketing never uses utility template.
 ## 6. Hardening
 Mobile/desktop browser tests, accessibility, performance, security, backup/restore, audit logs, cost limits, cron authentication, retention. Test provider outages, invalid signatures, malicious uploads, prompt injection, race conditions, secret rotation. Run lint/typecheck/test/build; report actual results.
+## 8. English / French (approved 2026-12-20, starts after the audit)
+No i18n library (owner choice): typed `en`/`fr` dictionaries, locale cookie + `Accept-Language` fallback, `Intl` `en-CA`/`fr-CA`, header and admin switcher. Bilingual owner-editable content (`_fr` fields), `contacts.preferred_locale`, emails, PDFs, WhatsApp templates per language, AI replies in the customer's language. Acceptance: every page and document renders in both languages with no missing keys (type-checked); switching language keeps the cart and page; a French customer receives French reminders, PDFs and template messages; French text fits at 390px.
 ## 7. Live onboarding (not required for mock demo)
 Replace branding and catalogue; verify food licensing, tax, CASL/privacy, policies. Configure Supabase/Vercel, Stripe test then live, Resend verified domain, Meta number/coexistence/templates/webhooks, AI credentials. Confirm owner can reply manually and pause AI; verify payment/reminder and unsubscribe flows with controlled recipients. Enable live only after owner approval. Record blockers and rollback plan.
 
 ---
 # Progress log (keep current — read at the start of every session)
 
-Legend: ✅ done and tested · 🟡 partial · ⬜ not started · ⛔ blocked on owner/external
+Legend: ✅ done and tested · 🧪 implemented, mock-tested only · 🟡 partial · ⬜ not started · ⛔ blocked on owner/external
 
-## Status by phase (2026-12-20)
-- **0. Bootstrap** ✅ Next.js 16.5.3 / React 19.3 / Tailwind 4.3 / TypeScript 5.9, pinned versions, `.env.example`, mock mode, Supabase migration + seed SQL, `npm run check` (lint + typecheck + test + build). ⬜ CI workflow file. Local Supabase dropped (decision below).
-- **1. Public storefront** ✅ home, menu, product detail with server-validated order form, custom/catering request (description alone or up to 6 photos with preview/remove; MIME + magic-byte check), tokenized tracking, quote acceptance, mock card checkout, Interac instructions, policies, JSON-LD. Placeholder art clearly labelled "Illustration · photo to come". 🟡 editable page content limited to hero + policies (data model ready).
-- **2. Admin & domain** 🟡 overview (today/7 days, pending quotes, outstanding, verified revenue), orders list + search/filter + 14-day calendar, order detail (versioned quotes, audited status transitions/overrides, manual order entry), catalogue edit (prices, lead times, publish), settings (business, capacity, tax, deposit, delivery, blocked dates, brand colours, AI model registry), contacts (consent view, CSV export, import **preview**). Concurrency-safe capacity holds and expired-quote rejection tested. ⬜ Supabase Auth/RLS wiring (mock signed-cookie login for now), ⬜ import commit, tags/segments, ⬜ product photo upload.
-- **3. Payments/PDF** ✅ mock Stripe adapter + real Stripe adapter code, idempotent webhook application, Interac/cash recording, partial payments, refunds, deposit → confirmed, pdf-lib invoice/receipt with unique numbers and immutable snapshot, reminder planning (7/3/1) + cron with leases, retries, suppression. ⛔ Stripe live/test not exercised (no account connected).
-- **4. WhatsApp & AI** 🟡 provider interface, Meta signature verification, webhook challenge, payload normalization incl. echoes, dedupe; AI model registry. ⬜ conversation state, assistant tools, human takeover, media download.
-- **5. Promotions/communications** 🟡 promo evaluation + atomic usage cap at checkout, consent ledger + STOP detection, outbox. ⬜ promotion editor, segments, campaigns.
-- **6. Hardening** 🟡 security headers, rate limits (in-memory), private media route, AES-256-GCM credential encryption helper, browser smoke test. ⬜ full a11y audit, Postgres-backed rate limits, backup/restore drill, cost limits.
-- **7. Live onboarding** ⛔ owner inputs required (see blockers).
+## Audit 2026-12-20 (owner-mandated)
+**Deviation found:** the first implementation started from a blank `create-next-app` scaffold instead of the approved foundations, disabled Cache Components on its own, and hand-built the admin and AI layers. All three were unauthorized.
+**Correction:** Git checkpoint on the owner's PC (`acc8d52`, tag `checkpoint-pre-migration-2026-12-20`), then the app was rebuilt on the official with-supabase starter with Commerce, shadcn/ui and AI Chatbot patterns; the domain/service layer and tests were ported and extended. Full report: `docs/AUDIT-2026-12-20.md`.
 
-## Verified results (2026-12-20, cloud workspace, Node 22.23)
-- `npm run lint` → 0 problems · `npm run typecheck` → OK · `npm test` → 34/34 passed · `npm run build` → OK (25 routes).
-- `npm run e2e` (Chrome, 390px) → PASS: no horizontal overflow on key pages, guest order → mock pay → Confirmed, description-only request, admin redirect + login, no console errors.
-- Fixtures covered by tests: CAD300 / 40% → 120 / 180; duplicate webhook applied once; partial payments + refund; paid order suppresses reminders; duplicate job does not resend; invoice PDF opens and totals match; concurrent last-slot reservation; expired/superseded quote; expired promo + atomic cap; lead time change without deploy; upload spoofing rejected; Meta signature + echo parsing; secret encryption tamper detection.
-- **Not tested against any live provider** (Stripe, Resend, Meta, Supabase, AI).
+## Upstream sources (verified 2026-12-20)
+| Source | Repo / path | Commit | Licence | Used for |
+|---|---|---|---|---|
+| with-supabase starter | vercel/next.js `examples/with-supabase` | b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d (2026-12-19) | MIT | foundation: Supabase SSR clients, proxy, auth pages, config |
+| Next.js Commerce | vercel/commerce | f7521d57d29f0eb3d23c1399cf9bb299d61fcd21 (2026-10-19) | MIT | cart context/actions, variant selector, gallery, price, navbar, search/collections, SEO |
+| shadcn/ui | shadcn-ui/ui `apps/v4/registry/new-york-v4` | b37b8de86abf8da35698ac8a0249118959330ed6 (2026-12-18) | MIT | UI primitives, sidebar block, toasts |
+| AI Chatbot | vercel/ai-chatbot | a8989b522fa3672a2ae52f053105e40993b36ca1 (2026-11-03) | Apache-2.0 | model registry, providers, tools, chat route + useChat (notice kept in adapted files) |
+Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supabase/ssr 0.12.7, ai 7.1.15, @ai-sdk/react 4.0.211, Tailwind 4.3.5, zod 4.6.7, pdf-lib 1.17.1, stripe 23.4.0, resend 6.50.0).
+
+## Status by phase (2026-12-20, after audit)
+- **0. Bootstrap** ✅ starter foundation, pinned deps, `.env.example` (starter env names), mock mode, `npm run check`. ⬜ CI workflow file.
+- **1. Storefront** 🧪 home, category index, menu with category filter + search, product page (URL variant selector, gallery, add to cart, JSON-LD), cart sheet, checkout from server cart, custom/catering request with up to 6 optional photos, tracking with quote acceptance, payments list and document downloads, mock card checkout, policies, sitemap/robots.
+- **2. Admin & domain** 🧪 shadcn sidebar dashboard: overview, orders + 14-day capacity strip + manual entry, order detail (quotes, transitions, cancel dialog, payments, refunds dialog, documents), catalogue (products, sizes, photos upload, categories CRUD), contacts (search, tags, import preview → commit), conversations (takeover/resume, reply), campaigns (draft, test, confirm count, queue), promotions (create, pause), analytics, settings tabs (business, orders & payments, brand, notifications, AI + playground, integrations with encrypted credentials + read-only Test connection). Supabase Auth wired from the starter; ⛔ not exercised against a real project.
+- **3. Payments/PDF** 🧪 Stripe adapter + signed idempotent webhook, Interac/cash with explicit verification, partial payments, refunds, quotation/invoice/receipt/final invoice PDFs (pdf-lib, logo, frozen snapshots, WinAnsi-safe text), reminders email + WhatsApp template, crons with bearer secret.
+- **4. WhatsApp & AI** 🧪 Meta adapter (text, templates, marketing messages, media, download, health), signed webhook with `after()` processing, statuses, conversation state, owner-echo takeover, escalation, kill switch, daily cap, AI SDK assistant with contact-bound tools, AI Gateway provider abstraction, playground. ⛔ coexistence/echo test on a real number.
+- **5. Promotions/communications** 🧪 promotion editor, consent ledger, segments by tag, email/WhatsApp campaigns with per-recipient consent re-check, campaign cron.
+- **6. Hardening** 🟡 security headers, rate limits (in-memory), function privilege lock-down in SQL, CSV-injection-safe export, private media CSP, browser smoke at 390/1366. ⬜ full a11y audit, persistent rate limits, backup/restore drill.
+- **7. Live onboarding** ⛔ owner inputs required.
+- **8. English/French** ⬜ planned, approach approved (no library).
+
+## Verified results (2026-12-20, cloud workspace, Node 22.23, after audit)
+- `npx eslint .` → 0 problems · `npx tsc --noEmit` → OK · `npx vitest run` → **70/70 passed** (8 files: domain, services, auth, conversations, ai, commerce, documents, routes) · `next build` → OK (37 routes, Cache Components + partial prerendering).
+- `npm run e2e` against `next start` (Chrome, 390px + 1366px) → PASS: no horizontal overflow on storefront and admin pages, variant in URL → add to cart → checkout → mock card payment → Confirmed, description-only request, `/admin` redirects to `/auth/login`, demo login, no console errors.
+- **Not tested against any live provider** (Supabase, Stripe, Resend, Meta, AI Gateway). Supabase Auth path compiles and is unit-checked for configuration only.
 
 ## Decisions
-- 2026-12-20 — **Hosted Supabase online only** (owner decision): no local Postgres/Supabase CLI stack. Migration applied via Supabase SQL Editor or `supabase db push` to a hosted *test* project first.
+- 2026-12-20 — **Hosted Supabase online only** (owner): no local Postgres/Supabase CLI stack.
 - 2026-12-20 — Code lives at the root of `E:\DS Projects\Rosy Cake Design'\App` next to these seven files.
-- 2026-12-20 — Next.js Cache Components disabled (`cacheComponents: false`): most screens are per-request; simpler mental model.
-- 2026-12-20 — Mock store (`lib/db/store.ts`, JSON file, serialized transactions) implements the same invariants as the SQL RPCs, so business flows run before Supabase is connected.
-- 2026-12-20 — Brand from supplied logo: "Rosy Cake Design", Rosewood palette (see DESIGN.md). Fonts: Cormorant Garamond (display) + Figtree (text).
-- 2026-12-20 — AI registry limited to `mock` and Anthropic models; other providers added only after verifying model IDs.
+- 2026-12-20 — **Mandatory foundations** (owner): with-supabase starter + Commerce + shadcn/ui + AI Chatbot patterns; no Shopify; no merging of whole apps.
+- 2026-12-20 — **Tailwind 4** for the starter (owner chose upgrade over keeping Tailwind 3).
+- 2026-12-20 — **Cache Components on** (starter default); the earlier `false` was reverted as unauthorized.
+- 2026-12-20 — **English + French** required everywhere (owner); **no i18n library**, Next.js dictionary pattern (owner chose on the decision card).
+- 2026-12-20 — Owner access is invite-only: starter sign-up pages removed; owners are added in Supabase Auth + `admin_profiles`.
+- 2026-12-20 — AI models via the **Vercel AI Gateway** (part of the AI SDK, no extra provider package); registry: mock, Claude Haiku 5.5, Claude Sonnet 5.5 (IDs to re-verify before live).
+- 2026-12-20 — Analytics bars are plain CSS (no chart library added).
+- 2026-12-20 — ESLint config switched to eslint-config-next 16 native flat format (starter's FlatCompat crashes with v16); `@eslint/eslintrc` removed.
+- 2026-12-20 — Mock store (`lib/db/store.ts`) implements the same invariants as the SQL RPCs.
+- 2026-12-20 — Brand from supplied logo (see DESIGN.md). Fonts: Cormorant Garamond + Figtree.
 
 ## Next steps (in order)
-1. Supabase repository adapter (`lib/db/supabase.ts`) using the RPCs; Supabase Auth for `/admin` (invite-only) and Storage for media/invoices.
-2. Owner creates hosted Supabase test project and applies the migration (README → "Hosted Supabase").
-3. Encrypted credentials screen + "Test connection" for Stripe/Resend/Meta.
-4. Phase 4 WhatsApp conversation flow; phase 5 campaigns; CI workflow.
+1. Owner review of this audit; sync verified on the PC (`npm install --legacy-peer-deps=false`, `npm run check`).
+2. Phase 8: English/French.
+3. Supabase repository adapter (`lib/db/supabase.ts`) using the RPCs; apply both migrations to a hosted **test** project (owner action).
+4. Provider test-mode onboarding (Stripe test, Resend domain, Meta test number + coexistence echo test, AI Gateway key).
+5. CI workflow; persistent rate limiting.
 
 ## Blockers / owner inputs needed
-- Hosted Supabase test project: Project URL, anon key, service-role key (put them in `.env.local`, never in chat).
-- Real catalogue and prices, business address/hours, policies, photos.
-- Tax treatment (GST), food-business licensing, CASL/privacy review.
-- Stripe account (test mode first), Resend verified domain, Meta WhatsApp Business coexistence eligibility.
+- Hosted Supabase test project: URL, publishable key, secret key in `.env.local` (never in chat); first owner user invited.
+- Real catalogue, prices, photos, address, hours, policies (French versions too).
+- Tax treatment confirmed by an accountant (GST 5% is a placeholder; `taxValidated` stays false).
+- Stripe account (test mode first), Resend verified domain, Meta WhatsApp Business coexistence eligibility and approved utility + marketing templates in EN and FR.
+- Meta: Cloud API marketing sends end 2027-10-13; the adapter already uses the Marketing Messages API, which needs onboarding on the WABA.
+- Food-business licensing, CASL/privacy review.
+
+## Open decisions
+- None pending. (Translation approach decided 2026-12-20.)
 
 ## Known limitations
-- `.sync-rosy-src.tgz` at the folder root is a leftover transfer file — safe to delete.
+- Supabase data adapter not implemented: live mode refuses to start the data layer (by design, not a silent fallback).
 - Rate limiting is per-instance memory; mock store is single-process and not for Vercel production.
-- Global npm `legacy-peer-deps=true` on the owner's PC skips vite; install with `npm install --legacy-peer-deps=false`.
+- Files from the pre-audit scaffold that no longer exist in the new tree (e.g. `components/SiteChrome.tsx`, `app/admin/login`, `app/admin/(secure)`) need deleting in the App folder; listed in the audit report.
+- `.sync-rosy-src.tgz` at the folder root is a leftover transfer file — safe to delete.

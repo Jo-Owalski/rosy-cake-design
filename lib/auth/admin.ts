@@ -1,21 +1,29 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { env } from "@/lib/config/env";
 import { hmacHex, safeEqual } from "@/lib/domain/tokens";
-
-const COOKIE = "rcd_admin";
-const TTL_MS = 12 * 60 * 60 * 1000;
+import { hasEnvVars } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/server";
 
 /**
- * Mock-mode owner session: a signed, http-only cookie unlocked by ADMIN_DEMO_PASSWORD.
- * Live mode replaces this with Supabase Auth (invite-only, MFA recommended) — see TASKS.md.
+ * Owner authorization.
+ * - Supabase configured (starter's hasEnvVars): Supabase Auth session (cookie-based,
+ *   refreshed by proxy.ts) AND membership in admin_profiles via the is_admin() RPC.
+ * - Supabase not configured (mock demo only): signed http-only cookie unlocked by
+ *   ADMIN_DEMO_PASSWORD. Refused when APP_MODE=live.
  */
-function sign(exp: number) {
-  return `${exp}.${hmacHex(env().SESSION_SECRET, `admin:${exp}`)}`;
+const DEMO_COOKIE = "rcd_demo_admin";
+const DEMO_TTL_MS = 12 * 60 * 60 * 1000;
+
+export type AdminIdentity = { id: string; email: string | null; method: "supabase" | "demo" };
+
+export function supabaseAuthEnabled() {
+  return Boolean(hasEnvVars);
 }
 
-export function verifyAdminCookie(value: string | undefined, now = Date.now()): boolean {
+export function verifyDemoCookie(value: string | undefined, now = Date.now()): boolean {
   if (!value) return false;
   const [expStr, mac] = value.split(".");
   const exp = Number(expStr);
@@ -23,23 +31,46 @@ export function verifyAdminCookie(value: string | undefined, now = Date.now()): 
   return safeEqual(mac, hmacHex(env().SESSION_SECRET, `admin:${exp}`));
 }
 
-export async function isAdmin(): Promise<boolean> {
-  const jar = await cookies();
-  return verifyAdminCookie(jar.get(COOKIE)?.value);
+export function signDemoCookie(exp: number) {
+  return `${exp}.${hmacHex(env().SESSION_SECRET, `admin:${exp}`)}`;
 }
 
+export async function getAdmin(): Promise<AdminIdentity | null> {
+  await connection(); // request-time only: reads cookies and the clock
+  if (supabaseAuthEnabled()) {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    if (!claims?.sub) return null;
+    const { data: isAdmin, error } = await supabase.rpc("is_admin");
+    if (error || isAdmin !== true) return null;
+    return { id: claims.sub, email: (claims.email as string | undefined) ?? null, method: "supabase" };
+  }
+  if (env().APP_MODE === "live") return null;
+  const jar = await cookies();
+  return verifyDemoCookie(jar.get(DEMO_COOKIE)?.value) ? { id: "demo-owner", email: null, method: "demo" } : null;
+}
+
+/** Use in every admin page, server action and admin route handler. */
 export async function requireAdmin(): Promise<string> {
-  if (!(await isAdmin())) redirect("/admin/login");
-  return "owner";
+  const admin = await getAdmin();
+  if (!admin) redirect("/auth/login");
+  return admin.email ?? admin.id;
 }
 
-export async function startAdminSession(password: string): Promise<boolean> {
+export async function startDemoSession(password: string): Promise<boolean> {
+  if (supabaseAuthEnabled() || env().APP_MODE === "live") return false;
   if (!safeEqual(password, env().ADMIN_DEMO_PASSWORD)) return false;
-  const jar = await cookies();
-  jar.set(COOKIE, sign(Date.now() + TTL_MS), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: TTL_MS / 1000 });
+  (await cookies()).set(DEMO_COOKIE, signDemoCookie(Date.now() + DEMO_TTL_MS), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: DEMO_TTL_MS / 1000,
+  });
   return true;
 }
 
-export async function endAdminSession() {
-  (await cookies()).delete(COOKIE);
+export async function endDemoSession() {
+  (await cookies()).delete(DEMO_COOKIE);
 }

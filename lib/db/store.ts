@@ -19,7 +19,10 @@ export class Store {
   static fromDisk(dir: string): Store {
     const file = path.join(dir, "mock-db.json");
     if (existsSync(file)) {
-      return new Store(JSON.parse(readFileSync(file, "utf8")) as DbState, file);
+      const data = JSON.parse(readFileSync(file, "utf8")) as DbState;
+      if (data.version === seedState().version) return new Store(data, file);
+      // Older demo schema: keep a backup, never silently discard it, then reseed.
+      renameSync(file, path.join(dir, `mock-db.v${data.version ?? 1}.backup.json`));
     }
     const store = new Store(seedState(), file);
     store.persist();

@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { getStore } from "@/lib/db";
+import { credential } from "@/lib/providers";
 import { verifyStripeEvent } from "@/lib/providers/payments/stripe";
 import { applyWebhookPayment } from "@/lib/services/payments";
 
 /**
- * Stripe webhook: verify the signature on the raw body, then apply idempotently.
- * Not live-tested yet (no Stripe account connected) — see TASKS.md.
+ * Stripe webhook: verify the signature on the raw body, then apply idempotently
+ * (event id dedupe inside applyWebhookPayment). The only path that marks a card payment paid.
+ * Not tested against a real Stripe account yet (no credentials connected).
  */
 export async function POST(req: Request) {
-  const key = process.env.STRIPE_SECRET_KEY;
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const key = credential("STRIPE_SECRET_KEY");
+  const secret = credential("STRIPE_WEBHOOK_SECRET");
   if (!key || !secret) return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
   const raw = await req.text();
   let event;

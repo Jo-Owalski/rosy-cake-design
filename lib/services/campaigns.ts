@@ -1,0 +1,93 @@
+import type { Store } from "@/lib/db/store";
+import type { Campaign, DbState } from "@/lib/db/types";
+import { canSend } from "@/lib/domain/consent";
+import { audit, DomainError, newId } from "./common";
+
+/** Contacts matching the segment AND holding explicit marketing consent on the channel. */
+export function audience(s: Readonly<DbState>, c: Pick<Campaign, "channel" | "segment">) {
+  return s.contacts.filter((ct) => {
+    if (c.segment.tags.length && !c.segment.tags.some((t) => ct.tags.includes(t))) return false;
+    if (c.channel === "email" ? !ct.email : !ct.phoneE164) return false;
+    return canSend(
+      s.consentEvents.filter((e) => e.contactId === ct.id),
+      s.suppressions.filter((x) => x.contactId === ct.id).map((x) => x.channel),
+      c.channel,
+      "marketing",
+    );
+  });
+}
+
+export async function saveCampaign(store: Store, input: Omit<Campaign, "id" | "status" | "createdAt" | "queuedAt"> & { id?: string }, actor: string) {
+  return store.tx((s) => {
+    if (input.channel === "whatsapp" && !input.templateName) throw new DomainError("WhatsApp campaigns need an approved marketing template name.");
+    if (input.channel === "email" && !/unsubscribe|stop/i.test(input.body)) throw new DomainError("Email campaigns must tell people how to unsubscribe.");
+    const existing = input.id ? s.campaigns.find((c) => c.id === input.id) : undefined;
+    if (existing && existing.status !== "draft") throw new DomainError("Only drafts can be edited.");
+    const c: Campaign = existing ?? { id: newId("cmp"), status: "draft", createdAt: new Date().toISOString(), queuedAt: null, name: "", channel: "email", subject: "", body: "", templateName: null, segment: { tags: [] } };
+    Object.assign(c, { name: input.name, channel: input.channel, subject: input.subject, body: input.body, templateName: input.templateName, segment: input.segment });
+    if (!existing) s.campaigns.push(c);
+    audit(s, actor, "campaign.save", c.id, {});
+    return c.id;
+  });
+}
+
+/** Confirm: snapshot recipients (owner confirmed the count). Sending happens per recipient. */
+export async function queueCampaign(store: Store, campaignId: string, confirmedCount: number, actor: string) {
+  return store.tx((s) => {
+    const c = s.campaigns.find((x) => x.id === campaignId);
+    if (!c || c.status !== "draft") throw new DomainError("Campaign not found or already queued.");
+    const list = audience(s, c);
+    if (list.length !== confirmedCount) throw new DomainError(`Audience changed to ${list.length}. Review and confirm again.`);
+    for (const ct of list) {
+      if (!s.campaignRecipients.some((r) => r.campaignId === c.id && r.contactId === ct.id)) // unique logical key
+        s.campaignRecipients.push({ campaignId: c.id, contactId: ct.id, status: "queued", providerMessageId: null, error: null });
+    }
+    c.status = "queued";
+    c.queuedAt = new Date().toISOString();
+    audit(s, actor, "campaign.queue", c.id, { recipients: list.length });
+    return list.length;
+  });
+}
+
+type Senders = {
+  email: (m: { to: string; subject: string; body: string }) => Promise<{ id: string }>;
+  whatsappMarketing: (to: string, template: string, params: string[]) => Promise<{ id: string }>;
+};
+
+/** Cron/worker: send a bounded batch. Consent is re-checked per recipient right before sending. */
+export async function sendCampaignBatch(store: Store, senders: Senders, batch = 50) {
+  const work = store.read((s) =>
+    s.campaignRecipients
+      .filter((r) => r.status === "queued")
+      .slice(0, batch)
+      .map((r) => ({ r, c: s.campaigns.find((x) => x.id === r.campaignId)!, ct: s.contacts.find((x) => x.id === r.contactId)! })),
+  );
+  const out = { sent: 0, skipped: 0, failed: 0 };
+  for (const { r, c, ct } of work) {
+    const allowed = store.read((s) => audience(s, { channel: c.channel, segment: { tags: [] } }).some((x) => x.id === ct.id));
+    if (!allowed) {
+      await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.status = "skipped_no_consent"));
+      out.skipped++;
+      continue;
+    }
+    // Mark as sending first: an ambiguous provider result is never re-sent automatically.
+    await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.status = "sent"));
+    try {
+      const body = c.body.replaceAll("{{name}}", ct.name.split(" ")[0] ?? "");
+      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject: c.subject, body }) : await senders.whatsappMarketing(ct.phoneE164!, c.templateName!, [ct.name.split(" ")[0] ?? ""]);
+      await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.providerMessageId = res.id));
+      out.sent++;
+    } catch (e) {
+      await store.tx((s) => {
+        const x = s.campaignRecipients.find((y) => y.campaignId === r.campaignId && y.contactId === r.contactId)!;
+        x.status = "failed";
+        x.error = e instanceof Error ? e.message.slice(0, 200) : "failed";
+      });
+      out.failed++;
+    }
+  }
+  await store.tx((s) => {
+    for (const c of s.campaigns) if (c.status === "queued" && !s.campaignRecipients.some((r) => r.campaignId === c.id && r.status === "queued")) c.status = "sent";
+  });
+  return out;
+}

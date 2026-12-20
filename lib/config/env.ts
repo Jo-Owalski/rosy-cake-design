@@ -15,8 +15,8 @@ const schema = z.object({
   MOCK_WEBHOOK_SECRET: z.string().min(16).default("dev-only-mock-webhook-secret"),
   ENCRYPTION_MASTER_KEY: z.string().optional(),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
+  SUPABASE_SECRET_KEY: z.string().optional(),
   MOCK_DATA_DIR: z.string().default(".data"),
 });
 
@@ -34,7 +34,7 @@ export function env(): Env {
   }
   const value = parsed.data;
   if (value.APP_MODE === "live") {
-    const missing = (["ENCRYPTION_MASTER_KEY", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const).filter(
+    const missing = (["ENCRYPTION_MASTER_KEY", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"] as const).filter(
       (k) => !value[k],
     );
     if (missing.length) throw new Error(`Live mode requires: ${missing.join(", ")}`);
@@ -49,3 +49,8 @@ export function env(): Env {
 export const isMock = () => env().APP_MODE === "mock";
 /** Real outbound messages and charges need live mode AND an explicit switch. */
 export const liveSendsAllowed = () => env().APP_MODE === "live" && env().LIVE_SENDS_ENABLED === "true";
+
+/** Tests only: re-read process.env on the next env() call. */
+export function resetEnvCache() {
+  cached = undefined;
+}

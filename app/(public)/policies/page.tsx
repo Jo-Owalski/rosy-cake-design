@@ -11,7 +11,7 @@ export default async function Policies() {
         {policies.map((p) => (
           <section key={p.title} className="py-6">
             <h2 className="font-display text-2xl">{p.title}</h2>
-            <p className="mt-2 text-muted whitespace-pre-line">{p.body}</p>
+            <p className="mt-2 whitespace-pre-line text-muted-foreground">{p.body}</p>
           </section>
         ))}
       </div>

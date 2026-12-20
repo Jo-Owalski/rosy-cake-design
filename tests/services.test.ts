@@ -123,7 +123,8 @@ describe("payments", () => {
     const store = await quotedOrder();
     await recordManualPayment(store, { orderId: "ord_demo_2", amountCents: 12000, method: "interac", reference: "ET", actor: "owner" }, NOW);
     const inv = await issueInvoice(store, { orderId: "ord_demo_2", kind: "invoice", actor: "owner" }, NOW);
-    const inv2 = await issueInvoice(store, { orderId: "ord_demo_2", kind: "receipt", actor: "owner" }, NOW);
+    const paymentId = store.read((s) => s.payments.find((p) => p.orderId === "ord_demo_2")!.id);
+    const inv2 = await issueInvoice(store, { orderId: "ord_demo_2", kind: "receipt", paymentId, actor: "owner" }, NOW);
     expect(inv.number).toBe("INV-2027-0001");
     expect(inv2.number).toBe("RCT-2027-0002");
     expect(inv.snapshot.paidCents + inv.snapshot.balanceCents).toBe(inv.snapshot.order.totals!.totalCents);

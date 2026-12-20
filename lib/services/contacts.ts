@@ -1,7 +1,8 @@
 import type { DbState, Contact } from "@/lib/db/types";
+import type { Store } from "@/lib/db/store";
 import type { Channel } from "@/lib/domain/consent";
 import { normalizeEmail, normalizePhone } from "@/lib/domain/phone";
-import { DomainError, newId } from "./common";
+import { audit, DomainError, newId } from "./common";
 
 /** Match on normalized phone first, then email. Never merge two existing contacts silently. */
 export function findContact(s: DbState, phoneE164: string | null, email: string | null): Contact | undefined {
@@ -67,7 +68,37 @@ export function previewContactImport(s: Readonly<DbState>, csv: string): ImportR
 }
 
 export function contactsToCsv(s: Readonly<DbState>): string {
-  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  // Neutralise spreadsheet formulas (CSV injection), then quote when needed.
+  const esc = (raw: string) => {
+    const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   const rows = s.contacts.map((c) => [c.name, c.phoneE164 ?? "", c.email ?? "", c.tags.join(" ")].map(esc).join(","));
   return ["name,phone,email,tags", ...rows].join("\n");
+}
+
+/**
+ * Commit an import the owner previewed. The preview is recomputed inside the transaction,
+ * so only rows that are still "new" are inserted. Tags are applied; marketing consent is not.
+ */
+export async function commitContactImport(store: Store, csv: string, tags: string[], actor: string) {
+  return store.tx((s) => {
+    const rows = previewContactImport(s, csv).filter((r) => r.status === "new");
+    for (const r of rows)
+      s.contacts.push({ id: newId("con"), name: r.name, phoneE164: r.normalizedPhone, email: r.email || null, tags: [...tags], createdAt: new Date().toISOString() });
+    audit(s, actor, "contacts.import", "contacts", { inserted: rows.length });
+    return rows.length;
+  });
+}
+
+export const parseTags = (raw: string) =>
+  [...new Set(raw.split(/[,\s]+/).map((t) => t.trim().toLowerCase()).filter((t) => /^[a-z0-9-]{1,30}$/.test(t)))].slice(0, 20);
+
+export async function setContactTags(store: Store, contactId: string, tags: string[], actor: string) {
+  return store.tx((s) => {
+    const c = s.contacts.find((x) => x.id === contactId);
+    if (!c) throw new DomainError("Contact not found", "not_found");
+    c.tags = tags;
+    audit(s, actor, "contact.tags", c.id, { count: tags.length });
+  });
 }

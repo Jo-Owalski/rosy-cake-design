@@ -1,28 +1,25 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { getStore } from "@/lib/db";
 import { createStandardOrder, acceptQuote, findOrderByTokenHash } from "@/lib/services/orders";
 import { applyWebhookPayment, orderBalance } from "@/lib/services/payments";
+import { clearCart, getCart } from "@/lib/services/cart";
 import { DomainError } from "@/lib/services/common";
 import { hashToken } from "@/lib/domain/tokens";
 import { env } from "@/lib/config/env";
 import { getPaymentProvider } from "@/lib/providers";
 import { verifyMockSession } from "@/lib/providers/payments/mock";
 import { rateLimit } from "@/lib/rate-limit";
-import { headers } from "next/headers";
+import { cartIdFromCookie, forgetCart } from "@/components/cart/actions";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string> } | undefined;
 
 const opt = (s: z.ZodString) => s.optional().transform((v) => (v?.trim() ? v.trim() : undefined));
 
-const orderSchema = z.object({
-  productId: z.string().min(1),
-  variantId: z.string().min(1, "Choose a size"),
-  quantity: z.coerce.number().int().min(1).max(20),
-  flavour: opt(z.string().max(60)),
-  inscription: opt(z.string().max(60)),
+const checkoutSchema = z.object({
   requestedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
   fulfillment: z.enum(["pickup", "delivery"]),
   deliveryAddress: opt(z.string().max(200)),
@@ -40,17 +37,25 @@ async function clientKey() {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
 }
 
-export async function placeOrder(_prev: FormState, form: FormData): Promise<FormState> {
+/**
+ * Checkout (Commerce pattern: the cart lives on the server). Lines are read from the
+ * server-side cart and re-priced from the catalogue inside createStandardOrder; nothing
+ * about price, tax or deposit is accepted from the browser.
+ */
+export async function placeCartOrder(_prev: FormState, form: FormData): Promise<FormState> {
   if (!rateLimit(`order:${await clientKey()}`, 10, 60_000)) return { error: "Too many attempts. Please wait a minute." };
-  const parsed = orderSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) {
-    return { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
-  }
+  const parsed = checkoutSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
+  const store = getStore();
+  const cartId = await cartIdFromCookie();
+  const cart = store.read((s) => getCart(s, cartId));
+  if (!cart || cart.lines.length === 0) return { error: "Your cart is empty." };
   const d = parsed.data;
   let token: string;
   try {
-    const res = await createStandardOrder(getStore(), {
+    const res = await createStandardOrder(store, {
       ...d,
+      lines: cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity, flavour: l.flavour ?? undefined, inscription: l.inscription ?? undefined })),
       marketingEmail: d.marketingEmail === "on",
       marketingWhatsapp: d.marketingWhatsapp === "on",
     });
@@ -59,15 +64,20 @@ export async function placeOrder(_prev: FormState, form: FormData): Promise<Form
     if (e instanceof DomainError) return { error: e.message };
     throw e;
   }
+  await clearCart(store, cart.id);
+  await forgetCart();
   redirect(`/track/${token}?placed=1`);
 }
 
+function orderForToken(token: string) {
+  return getStore().read((s) => findOrderByTokenHash(s, hashToken(token)));
+}
+
 export async function acceptQuoteAction(token: string, quoteId: string) {
-  const store = getStore();
-  const order = store.read((s) => findOrderByTokenHash(s, hashToken(token)));
+  const order = orderForToken(token);
   if (!order) redirect("/track?missing=1");
   try {
-    await acceptQuote(store, { orderId: order.id, quoteId });
+    await acceptQuote(getStore(), { orderId: order.id, quoteId });
   } catch (e) {
     if (e instanceof DomainError) redirect(`/track/${token}?error=${encodeURIComponent(e.message)}`);
     throw e;
@@ -75,10 +85,10 @@ export async function acceptQuoteAction(token: string, quoteId: string) {
   redirect(`/track/${token}?accepted=1`);
 }
 
-/** Creates a hosted checkout for exactly what is due now. Never trusts amounts from the client. */
+/** Hosted checkout for exactly what is due now. Never trusts amounts from the client. */
 export async function startCheckout(token: string) {
   const store = getStore();
-  const order = store.read((s) => findOrderByTokenHash(s, hashToken(token)));
+  const order = orderForToken(token);
   if (!order) redirect("/track?missing=1");
   const { dueNowCents } = store.read((s) => orderBalance(s, order.id));
   if (dueNowCents <= 0) redirect(`/track/${token}`);
@@ -88,10 +98,10 @@ export async function startCheckout(token: string) {
     orderId: order.id,
     orderNumber: order.number,
     amountCents: dueNowCents,
-    description: `${order.number} — ${order.status === "awaiting_deposit" ? "deposit" : "balance"}`,
+    description: `${order.number} — ${order.status === "awaiting_deposit" ? "deposit" : "payment"}`,
     successUrl: `${base}/track/${token}?paid=1`,
     cancelUrl: `${base}/track/${token}`,
-    customerEmail: contact?.email,
+    customerEmail: contact?.email ?? undefined,
   });
   redirect(session.url);
 }
@@ -104,4 +114,10 @@ export async function completeMockCheckout(sessionId: string, returnUrl: string)
   await applyWebhookPayment(getStore(), { provider: "mock", eventId: sessionId, orderId: data.orderId, amountCents: data.amountCents, currency: "cad", externalId: sessionId });
   const safeReturn = returnUrl.startsWith(env().APP_URL) ? returnUrl : "/track";
   redirect(safeReturn);
+}
+
+export async function openTracking(form: FormData) {
+  const raw = String(form.get("link") ?? "").trim();
+  const token = raw.split("/track/").pop()?.split("?")[0]?.replace(/[^A-Za-z0-9_-]/g, "") ?? "";
+  redirect(token ? `/track/${token}` : "/track?missing=1");
 }

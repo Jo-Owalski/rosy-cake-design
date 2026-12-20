@@ -52,3 +52,11 @@ export function checkRequestedDate(
   if (opts.blockedDates.includes(requested)) return { ok: false, reason: "That date is unavailable." };
   return { ok: true };
 }
+
+/** UTC instant for a wall-clock time on a business-local date (DST-aware). */
+export function localDateTimeToIso(date: string, time = "00:00:00", tz = BUSINESS_TZ): string {
+  const guess = new Date(`${date}T${time}Z`);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(guess).map((p) => [p.type, p.value]));
+  const asLocal = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  return new Date(guess.getTime() - (asLocal - guess.getTime())).toISOString();
+}

@@ -5,6 +5,8 @@ import type { Promotion } from "@/lib/domain/promotions";
 import type { ConsentEvent, Channel } from "@/lib/domain/consent";
 import type { Totals } from "@/lib/domain/pricing";
 
+export type NotificationEvent = "orderReceived" | "quoteSent" | "paymentReceived" | "orderReady" | "paymentReminder" | "ownerNewRequest";
+
 export interface BrandSettings {
   name: string;
   tagline: string;
@@ -36,9 +38,36 @@ export interface BusinessSettings {
   interacEmail: string;
   policies: { title: string; body: string }[];
   hero: { eyebrow: string; title: string; body: string };
-  ai: { provider: "mock" | "anthropic"; model: string; instructions: string; enabled: boolean };
+  ai: { model: string; instructions: string; businessFacts: string; enabled: boolean; maxStepsPerReply: number; maxRepliesPerConversationPerDay: number };
+  notifications: Record<NotificationEvent, { email: boolean; whatsapp: boolean }>;
+  ownerNotifyEmail: string;
+  reminderChannels: ("email" | "whatsapp")[];
+  /** Approved Meta template names (utility for transactional, marketing for campaigns). */
+  whatsappTemplates: { paymentReminder: string; orderUpdate: string; marketing: string };
+  depositDueDaysAfterAcceptance: number;
+  /** Must be confirmed by the owner's accountant before production (shown as a warning until true). */
+  taxValidated: boolean;
   whatsappAutoReplyEnabled: boolean;
   googleReviewUrl: string;
+}
+
+export interface Category {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  service: "standard" | "custom" | "catering";
+  position: number;
+  published: boolean;
+}
+
+export interface ProductImage {
+  id: string;
+  /** Public URL path; real uploads are served from /media/<key>. */
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
 }
 
 export interface Variant {
@@ -52,7 +81,8 @@ export interface Product {
   id: string;
   slug: string;
   name: string;
-  category: "cakes" | "cupcakes" | "pastries" | "custom" | "catering";
+  /** Category slug (see Category). custom/catering categories are quote-only services. */
+  category: string;
   summary: string;
   description: string;
   pricing: "fixed" | "quote";
@@ -65,6 +95,7 @@ export interface Product {
   published: boolean;
   featured: boolean;
   placeholderTone: "rose" | "sage" | "chocolate" | "brass";
+  images: ProductImage[];
   allergenNote: string;
 }
 
@@ -152,8 +183,19 @@ export interface Invoice {
   id: string;
   number: string;
   orderId: string;
-  kind: "invoice" | "receipt";
-  snapshot: { order: Order; contact: Contact; paidCents: Cents; balanceCents: Cents; business: Pick<BusinessSettings, "brand" | "address" | "contactEmail" | "contactPhone" | "taxLabel"> };
+  kind: "quote" | "invoice" | "receipt" | "final_invoice";
+  /** For receipts: the payment being acknowledged. For quotes: the quote version. */
+  paymentId: string | null;
+  quoteId: string | null;
+  snapshot: {
+    order: Order;
+    contact: Contact;
+    paidCents: Cents;
+    balanceCents: Cents;
+    payments?: PaymentRecord[];
+    refunds?: RefundRecord[];
+    business: Pick<BusinessSettings, "brand" | "address" | "contactEmail" | "contactPhone" | "taxLabel"> & { interacEmail?: string };
+  };
   issuedAt: string;
 }
 
@@ -193,10 +235,85 @@ export interface AuditEvent {
   meta: Record<string, string | number | boolean | null>;
 }
 
+export interface CartLine {
+  id: string;
+  productId: string;
+  variantId: string;
+  quantity: number;
+  flavour: string | null;
+  inscription: string | null;
+}
+
+export interface Cart {
+  id: string;
+  lines: CartLine[];
+  updatedAt: string;
+}
+
+export interface Conversation {
+  id: string;
+  contactId: string;
+  provider: "meta" | "mock";
+  mode: "auto" | "human";
+  takeoverReason: string | null;
+  lastInboundAt: string | null;
+  updatedAt: string;
+}
+
+export interface Message {
+  id: string;
+  conversationId: string;
+  direction: "in" | "out";
+  origin: "customer" | "assistant" | "owner_app" | "owner_dashboard" | "system";
+  providerMessageId: string | null;
+  status: "received" | "queued" | "sent" | "delivered" | "read" | "failed";
+  body: string;
+  mediaKeys: string[];
+  createdAt: string;
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  channel: "email" | "whatsapp";
+  subject: string;
+  body: string;
+  /** WhatsApp marketing requires an approved Meta *marketing* template. */
+  templateName: string | null;
+  segment: { tags: string[] };
+  status: "draft" | "queued" | "sending" | "sent";
+  createdAt: string;
+  queuedAt: string | null;
+}
+
+export interface CampaignRecipient {
+  campaignId: string;
+  contactId: string;
+  status: "queued" | "sent" | "skipped_no_consent" | "failed";
+  providerMessageId: string | null;
+  error: string | null;
+}
+
+export interface StoredCredential {
+  provider: "stripe" | "resend" | "meta" | "ai_gateway";
+  name: string;
+  ciphertext: string;
+  keyVersion: number;
+  last4: string;
+  rotatedAt: string;
+}
+
 export interface DbState {
-  version: 1;
+  version: 2;
   settings: BusinessSettings;
+  categories: Category[];
   products: Product[];
+  carts: Cart[];
+  conversations: Conversation[];
+  messages: Message[];
+  campaigns: Campaign[];
+  campaignRecipients: CampaignRecipient[];
+  credentials: StoredCredential[];
   contacts: Contact[];
   consentEvents: ConsentEvent[];
   suppressions: { contactId: string; channel: Channel; at: string }[];

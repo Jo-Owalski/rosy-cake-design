@@ -11,10 +11,21 @@ import { recordConsent, upsertContact } from "./contacts";
 import { releaseCapacity, reserveCapacity } from "./capacity";
 import { scheduleOrderReminders, suppressOrderReminders } from "./reminders";
 
-export interface StandardOrderInput {
+export interface OrderLineInput {
   productId: string;
   variantId: string;
   quantity: number;
+  flavour?: string;
+  inscription?: string;
+}
+
+export interface StandardOrderInput {
+  /** Cart lines (Commerce-style multi-item checkout). */
+  lines?: OrderLineInput[];
+  /** Single-item shortcut (product page "order now"). */
+  productId?: string;
+  variantId?: string;
+  quantity?: number;
   flavour?: string;
   inscription?: string;
   requestedDate: string;
@@ -28,6 +39,10 @@ export interface StandardOrderInput {
   marketingEmail?: boolean;
   marketingWhatsapp?: boolean;
   source?: Order["source"];
+}
+
+export function serviceOf(s: Readonly<DbState>, categorySlug: string) {
+  return s.categories.find((c) => c.slug === categorySlug)?.service ?? "standard";
 }
 
 function nextOrderNumber(s: DbState) {
@@ -67,46 +82,62 @@ function baseOrder(s: DbState, partial: Partial<Order> & Pick<Order, "kind" | "c
 /** Server is authoritative for price, date, capacity and discount. Returns the one-time tracking token. */
 export async function createStandardOrder(store: Store, input: StandardOrderInput, now = new Date()) {
   return store.tx((s) => {
-    const product = s.products.find((p) => p.id === input.productId && p.published);
-    if (!product || product.pricing !== "fixed") throw new DomainError("This item is not available to order online.");
-    const variant = product.variants.find((v) => v.id === input.variantId);
-    if (!variant) throw new DomainError("Choose a valid size.");
-    if (input.flavour && !product.flavours.includes(input.flavour)) throw new DomainError("Choose a valid flavour.");
-    if (input.inscription && !product.allowsInscription) throw new DomainError("This item does not take an inscription.");
-    if (input.inscription && input.inscription.length > 60) throw new DomainError("Keep the inscription under 60 characters.");
+    const requested: OrderLineInput[] = input.lines?.length
+      ? input.lines
+      : [{ productId: input.productId ?? "", variantId: input.variantId ?? "", quantity: input.quantity ?? 1, flavour: input.flavour, inscription: input.inscription }];
+    if (requested.length > 20) throw new DomainError("Too many items in one order.");
     if (input.fulfillment === "delivery" && (!s.settings.deliveryEnabled || !input.deliveryAddress?.trim()))
       throw new DomainError("Delivery needs an address (or choose pickup).");
+    const priced: { line: PricedLine; item: Order["items"][number]; units: number; leadTime: number; depositBps: number }[] = [];
+    for (const r of requested) {
+      const product = s.products.find((p) => p.id === r.productId && p.published);
+      if (!product || product.pricing !== "fixed") throw new DomainError("This item is not available to order online.");
+      const variant = product.variants.find((v) => v.id === r.variantId);
+      if (!variant) throw new DomainError("Choose a valid size.");
+      if (r.flavour && !product.flavours.includes(r.flavour)) throw new DomainError("Choose a valid flavour.");
+      if (r.inscription && !product.allowsInscription) throw new DomainError("This item does not take an inscription.");
+      if (r.inscription && r.inscription.length > 60) throw new DomainError("Keep the inscription under 60 characters.");
+      const line: PricedLine = {
+        productId: product.id,
+        variantId: variant.id,
+        name: product.name,
+        unitPriceCents: variant.priceCents,
+        quantity: r.quantity,
+        lineTotalCents: lineTotal(variant.priceCents, r.quantity),
+      };
+      priced.push({
+        line,
+        item: { ...line, variantLabel: variant.label, flavour: r.flavour ?? null, inscription: r.inscription?.trim() || null },
+        units: product.capacityUnits * r.quantity,
+        leadTime: product.leadTimeDays ?? s.settings.defaultLeadTimeDays,
+        depositBps: product.depositBps ?? s.settings.defaultDepositBps,
+      });
+    }
+    // The strictest rule wins across the cart: longest lead time, highest deposit.
     const date = checkRequestedDate(input.requestedDate, {
-      leadTimeDays: product.leadTimeDays ?? s.settings.defaultLeadTimeDays,
+      leadTimeDays: Math.max(...priced.map((p) => p.leadTime)),
       closedWeekdays: s.settings.closedWeekdays,
       blockedDates: s.settings.blockedDates,
       maxDaysAhead: s.settings.maxDaysAhead,
       now,
     });
     if (!date.ok) throw new DomainError(date.reason, "date");
+    const lines = priced.map((p) => p.line);
 
-    const line: PricedLine = {
-      productId: product.id,
-      variantId: variant.id,
-      name: product.name,
-      unitPriceCents: variant.priceCents,
-      quantity: input.quantity,
-      lineTotalCents: lineTotal(variant.priceCents, input.quantity),
-    };
     let discountCents = 0;
     let promotionId: string | null = null;
     if (input.promoCode?.trim()) {
       const promo = s.promotions.find((p) => p.code?.toLowerCase() === input.promoCode!.trim().toLowerCase());
       if (!promo) throw new DomainError("That promo code is not valid.", "promo");
-      const result = evaluatePromotion(promo, [line], now);
+      const result = evaluatePromotion(promo, lines, now);
       if (!result.ok) throw new DomainError(result.reason, "promo");
       promo.usageCount += 1; // atomic inside the transaction
       discountCents = result.discountCents;
       promotionId = promo.id;
     }
-    const depositBps = product.depositBps ?? s.settings.defaultDepositBps;
+    const depositBps = Math.max(...priced.map((p) => p.depositBps));
     const totals = computeTotals({
-      lines: [line],
+      lines,
       discountCents,
       deliveryCents: input.fulfillment === "delivery" ? s.settings.deliveryFeeCents : 0,
       taxBps: s.settings.taxBps,
@@ -129,7 +160,7 @@ export async function createStandardOrder(store: Store, input: StandardOrderInpu
         fulfillment: input.fulfillment,
         deliveryAddress: input.fulfillment === "delivery" ? input.deliveryAddress!.trim() : null,
         description: input.notes?.trim() ?? "",
-        items: [{ ...line, variantLabel: variant.label, flavour: input.flavour ?? null, inscription: input.inscription?.trim() || null }],
+        items: priced.map((p) => p.item),
         totals,
         promotionId,
         depositDueAt: new Date(now.getTime() + s.settings.holdMinutes * 60_000).toISOString(),
@@ -139,7 +170,7 @@ export async function createStandardOrder(store: Store, input: StandardOrderInpu
       hash,
       now,
     );
-    reserveCapacity(s, { orderId: order.id, date: input.requestedDate, units: product.capacityUnits * input.quantity, holdMinutes: s.settings.holdMinutes, now });
+    reserveCapacity(s, { orderId: order.id, date: input.requestedDate, units: priced.reduce((n, p) => n + p.units, 0), holdMinutes: s.settings.holdMinutes, now });
     if (promotionId) s.redemptions.push({ promotionId, orderId: order.id, at: now.toISOString() });
     s.orders.push(order);
     return { orderId: order.id, number: order.number, token };
@@ -166,7 +197,7 @@ export interface RequestInput {
 export async function createRequest(store: Store, input: RequestInput, now = new Date()) {
   return store.tx((s) => {
     if (input.description.trim().length < 10) throw new DomainError("Tell us a little more about what you have in mind.");
-    const product = s.products.find((p) => p.category === (input.kind === "custom" ? "custom" : "catering"));
+    const product = s.products.find((p) => serviceOf(s, p.category) === input.kind);
     const date = checkRequestedDate(input.requestedDate, {
       leadTimeDays: product?.leadTimeDays ?? s.settings.defaultLeadTimeDays,
       closedWeekdays: s.settings.closedWeekdays,
@@ -213,7 +244,7 @@ export async function createQuote(
     if (!["requested", "quoted"].includes(order.status)) throw new DomainError("Quotes can only be sent before the order is accepted.");
     if (!input.lines.length || input.lines.some((l) => !Number.isSafeInteger(l.amountCents) || l.amountCents <= 0 || !l.description.trim()))
       throw new DomainError("Each quote line needs a description and a positive amount.");
-    const product = s.products.find((p) => p.category === (order.kind === "catering" ? "catering" : "custom"));
+    const product = s.products.find((p) => serviceOf(s, p.category) === order.kind);
     const depositBps = input.depositBps ?? product?.depositBps ?? s.settings.defaultDepositBps;
     const totals = computeTotals({
       lines: input.lines.map((l, i) => ({ productId: `quote-line-${i}`, variantId: null, name: l.description, unitPriceCents: l.amountCents, quantity: 1, lineTotalCents: l.amountCents })),
@@ -252,12 +283,12 @@ export async function acceptQuote(store: Store, input: { orderId: string; quoteI
     if (quote.acceptedAt) throw new DomainError("This quote was already accepted.");
     if (new Date(quote.expiresAt) <= now) throw new DomainError("This quote has expired. Contact us for an updated quote.", "expired");
     if (order.status !== "quoted") throw new DomainError("This quote can no longer be accepted.");
-    const product = s.products.find((p) => p.category === (order.kind === "catering" ? "catering" : "custom"));
+    const product = s.products.find((p) => serviceOf(s, p.category) === order.kind);
     reserveCapacity(s, { orderId: order.id, date: order.requestedDate, units: product?.capacityUnits ?? 1, holdMinutes: null, now });
     quote.acceptedAt = now.toISOString();
     order.totals = quote.totals; // snapshot on acceptance
     order.status = "awaiting_deposit";
-    order.depositDueAt = new Date(now.getTime() + 3 * 86_400_000).toISOString();
+    order.depositDueAt = new Date(now.getTime() + s.settings.depositDueDaysAfterAcceptance * 86_400_000).toISOString();
     order.balanceDueDate = addDays(order.requestedDate, -s.settings.balanceDueDaysBefore);
     order.history.push({ at: now.toISOString(), actor: "customer", event: `Quote v${quote.version} accepted` });
     order.updatedAt = now.toISOString();

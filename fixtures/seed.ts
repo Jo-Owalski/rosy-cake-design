@@ -1,4 +1,4 @@
-import type { DbState, BusinessSettings, Product, Order, Contact } from "@/lib/db/types";
+import type { DbState, BusinessSettings, Product, Order, Contact, Category } from "@/lib/db/types";
 import { addDays, localDate } from "@/lib/domain/dates";
 import { computeTotals } from "@/lib/domain/pricing";
 import { hashToken } from "@/lib/domain/tokens";
@@ -62,14 +62,40 @@ export function defaultSettings(): BusinessSettings {
       body: "Celebration cakes, cupcakes and custom designs, baked to order. Tell us about your day and we'll design around it.",
     },
     ai: {
-      provider: "mock",
-      model: "mock-assistant",
-      instructions: "Answer only from approved business facts. Never quote custom prices or guarantee allergen safety. Hand over to the owner when unsure.",
-      enabled: false,
+      model: "mock/assistant",
+      instructions:
+        "You are the WhatsApp assistant of Rosy Cake Design, a Calgary cake studio. Be warm and brief. Answer only from the business facts and tool results. Never invent prices, availability, payment confirmations or policies. Never quote custom cakes or catering: collect details and create a draft request. Never guarantee allergen safety. Hand over to the owner for complaints, refunds, dietary doubts or anything uncertain.",
+      businessFacts:
+        "DEMO FACTS — replace before launch. Pickup in Calgary; delivery in Calgary for a fee. Standard cakes need at least 3 days' notice. Custom/wedding cakes are quoted by the owner. Our kitchen handles wheat, dairy, eggs, nuts and soy.",
+      enabled: true,
+      maxStepsPerReply: 5,
+      maxRepliesPerConversationPerDay: 30,
     },
+    notifications: {
+      orderReceived: { email: true, whatsapp: false },
+      quoteSent: { email: true, whatsapp: true },
+      paymentReceived: { email: true, whatsapp: false },
+      orderReady: { email: false, whatsapp: true },
+      paymentReminder: { email: true, whatsapp: false },
+      ownerNewRequest: { email: true, whatsapp: false },
+    },
+    ownerNotifyEmail: "owner@example.com",
+    reminderChannels: ["email"],
+    whatsappTemplates: { paymentReminder: "payment_reminder_demo", orderUpdate: "order_update_demo", marketing: "seasonal_offer_demo" },
+    depositDueDaysAfterAcceptance: 3,
+    taxValidated: false,
     whatsappAutoReplyEnabled: false,
     googleReviewUrl: "",
   };
+}
+
+export function seedCategories(): Category[] {
+  return [
+    { id: "cat_cakes", slug: "cakes", name: "Celebration cakes", description: "Order online with a deposit.", service: "standard", position: 1, published: true },
+    { id: "cat_cupcakes", slug: "cupcakes", name: "Cupcakes", description: "By the dozen.", service: "standard", position: 2, published: true },
+    { id: "cat_custom", slug: "custom", name: "Custom & wedding", description: "Designed with you, priced by quote.", service: "custom", position: 3, published: true },
+    { id: "cat_catering", slug: "catering", name: "Catering", description: "Dessert tables, priced by quote.", service: "catering", position: 4, published: true },
+  ];
 }
 
 export function seedProducts(): Product[] {
@@ -95,6 +121,7 @@ export function seedProducts(): Product[] {
       published: true,
       featured: true,
       placeholderTone: "rose",
+      images: [],
       allergenNote: "Contains wheat, dairy, eggs.",
     },
     {
@@ -117,6 +144,7 @@ export function seedProducts(): Product[] {
       published: true,
       featured: true,
       placeholderTone: "chocolate",
+      images: [],
       allergenNote: "Contains wheat, dairy, eggs, soy.",
     },
     {
@@ -136,6 +164,7 @@ export function seedProducts(): Product[] {
       published: true,
       featured: true,
       placeholderTone: "sage",
+      images: [],
       allergenNote: "Contains wheat, dairy, eggs. Pistachio contains tree nuts.",
     },
     {
@@ -155,6 +184,7 @@ export function seedProducts(): Product[] {
       published: true,
       featured: false,
       placeholderTone: "brass",
+      images: [],
       allergenNote: "Discussed during design.",
     },
     {
@@ -174,6 +204,7 @@ export function seedProducts(): Product[] {
       published: true,
       featured: false,
       placeholderTone: "sage",
+      images: [],
       allergenNote: "Discussed during planning.",
     },
   ];
@@ -250,9 +281,26 @@ export function seedState(now: Date = new Date()): DbState {
     },
   ];
   return {
-    version: 1,
+    version: 2,
     settings,
+    categories: seedCategories(),
     products,
+    carts: [],
+    conversations: [
+      { id: "cnv_noah", contactId: "con_noah", provider: "mock", mode: "human", takeoverReason: "Custom wedding quote — owner handling", lastInboundAt: iso, updatedAt: iso },
+      { id: "cnv_lea", contactId: "con_lea", provider: "mock", mode: "auto", takeoverReason: null, lastInboundAt: iso, updatedAt: iso },
+    ],
+    messages: [
+      { id: "msg_1", conversationId: "cnv_noah", direction: "in", origin: "customer", providerMessageId: "wamid.demo1", status: "received", body: "Hi! We're getting married in February and would love a three-tier cake, ivory with sage leaves.", mediaKeys: [], createdAt: iso },
+      { id: "msg_2", conversationId: "cnv_noah", direction: "out", origin: "assistant", providerMessageId: "wamid.demo2", status: "read", body: "Congratulations! I've noted your request (RCD-1002). Wedding cakes are designed and quoted personally by our cake designer, who will follow up here.", mediaKeys: [], createdAt: iso },
+      { id: "msg_3", conversationId: "cnv_lea", direction: "in", origin: "customer", providerMessageId: "wamid.demo3", status: "received", body: "Bonjour, do you have cupcakes this Saturday?", mediaKeys: [], createdAt: iso },
+      { id: "msg_4", conversationId: "cnv_lea", direction: "out", origin: "assistant", providerMessageId: "wamid.demo4", status: "delivered", body: "Hello! Cupcakes are $36 a dozen and need 2 days' notice. Saturday is open for orders — you can order at our website or tell me the flavour and quantity.", mediaKeys: [], createdAt: iso },
+    ],
+    campaigns: [
+      { id: "cmp_demo", name: "Valentine's preview (demo)", channel: "email", subject: "Valentine's cakes are open for orders", body: "Hi {{name}}, our Valentine's menu is open. Reply STOP to unsubscribe.", templateName: null, segment: { tags: [] }, status: "draft", createdAt: iso, queuedAt: null },
+    ],
+    campaignRecipients: [],
+    credentials: [],
     contacts,
     consentEvents: [
       { contactId: "con_ava", channel: "email", status: "granted", source: "website checkout opt-in (demo)", evidence: "checkbox", at: iso },

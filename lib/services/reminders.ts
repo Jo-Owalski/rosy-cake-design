@@ -9,9 +9,8 @@ import { newId } from "./common";
 export function scheduleOrderReminders(s: DbState, order: Order, now: Date) {
   if (!order.totals || !order.balanceDueDate) return;
   const contact = s.contacts.find((c) => c.id === order.contactId);
-  const channels: ("email" | "whatsapp")[] = [];
-  if (contact?.email) channels.push("email");
-  // WhatsApp reminders need an approved utility template; enabled in phase 4.
+  // Channels are an owner setting; each needs the matching contact detail.
+  const channels = s.settings.reminderChannels.filter((c) => (c === "email" ? !!contact?.email : !!contact?.phoneE164));
   const kind = order.status === "awaiting_deposit" ? "deposit" : "balance";
   const dueDate = kind === "deposit" ? localDate(new Date(order.depositDueAt ?? now)) : order.balanceDueDate;
   const items = planReminders({ orderId: order.id, kind, dueDate, offsetsDays: s.settings.reminderOffsetsDays, channels, today: localDate(now) });
@@ -26,10 +25,13 @@ export function suppressOrderReminders(s: DbState, orderId: string, kind?: "depo
     if (j.orderId === orderId && (!kind || j.kind === kind) && (j.status === "pending" || j.status === "failed")) j.status = "suppressed";
 }
 
-type Sender = (msg: { to: string; subject: string; body: string }) => Promise<{ id: string }>;
+type EmailSender = (msg: { to: string; subject: string; body: string }) => Promise<{ id: string }>;
+type TemplateSender = (to: string, template: string, params: string[]) => Promise<{ id: string }>;
+export type ReminderSenders = { email: EmailSender; whatsappTemplate?: TemplateSender };
 
 /** Cron entry point: claim due jobs with a lease, recheck, send, record. Bounded batch and retries. */
-export async function runDueReminders(store: Store, send: Sender, now = new Date(), batch = 25) {
+export async function runDueReminders(store: Store, sendersOrEmail: ReminderSenders | EmailSender, now = new Date(), batch = 25) {
+  const senders: ReminderSenders = typeof sendersOrEmail === "function" ? { email: sendersOrEmail } : sendersOrEmail;
   const today = localDate(now);
   const leaseUntil = new Date(now.getTime() + 5 * 60_000).toISOString();
   const claimed = await store.tx((s) => {
@@ -51,21 +53,27 @@ export async function runDueReminders(store: Store, send: Sender, now = new Date
       const out = outstanding(order.totals?.totalCents ?? 0, s.payments.filter((p) => p.orderId === order.id), s.refunds.filter((r) => r.orderId === order.id));
       const dueDate = job.kind === "deposit" ? job.dueDate : order.balanceDueDate ?? "";
       const allowed = canSend(s.consentEvents.filter((e) => e.contactId === contact.id), s.suppressions.filter((x) => x.contactId === contact.id).map((x) => x.channel), job.channel, "transactional");
-      return { order, contact, out, dueDate, allowed };
+      return { order, contact, out, dueDate, allowed, template: s.settings.whatsappTemplates.paymentReminder };
     });
     const needed = ctx.allowed && reminderStillNeeded({ status: ctx.order.status, outstandingCents: ctx.out, dueDate: ctx.dueDate }, job);
-    if (!needed || !ctx.contact.email) {
+    const address = job.channel === "email" ? ctx.contact.email : ctx.contact.phoneE164;
+    if (!needed || !address || (job.channel === "whatsapp" && !senders.whatsappTemplate)) {
       await store.tx((s) => void (s.reminderJobs.find((j) => j.id === job.id)!.status = "suppressed"));
       results.suppressed++;
       continue;
     }
     try {
       const amount = (ctx.out / 100).toFixed(2);
-      await send({
-        to: ctx.contact.email,
-        subject: `Reminder: ${job.kind} for order ${ctx.order.number}`,
-        body: `Hi ${ctx.contact.name}, a ${job.kind} of up to ${amount} CAD is due on ${job.dueDate} for order ${ctx.order.number}.`,
-      });
+      if (job.channel === "email") {
+        await senders.email({
+          to: address,
+          subject: `Reminder: ${job.kind} for order ${ctx.order.number}`,
+          body: `Hi ${ctx.contact.name}, a ${job.kind} of up to ${amount} CAD is due on ${job.dueDate} for order ${ctx.order.number}.`,
+        });
+      } else {
+        // Outside the 24h window WhatsApp requires an approved UTILITY template (never marketing).
+        await senders.whatsappTemplate!(address, ctx.template, [ctx.contact.name, ctx.order.number, amount, job.dueDate]);
+      }
       await store.tx((s) => void (s.reminderJobs.find((j) => j.id === job.id)!.status = "sent"));
       results.sent++;
     } catch (err) {

@@ -25,8 +25,12 @@ try {
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390, `overflow on ${path}`);
   }
 
-  // 2. Guest order -> tracking -> mock card payment -> confirmed
-  await p.goto(base + "/menu/vanilla-celebration-cake");
+  // 2. Commerce flow: variant via URL -> add to cart -> checkout -> tracking -> mock card payment -> confirmed
+  await p.goto(base + "/menu/vanilla-celebration-cake?size=var_vanilla_8");
+  assert.equal(await p.getAttribute('[role=radio][aria-checked=true]', "aria-checked"), "true");
+  await p.click("text=Add to cart");
+  await p.waitForSelector("text=added to your cart");
+  await p.goto(base + "/checkout");
   await p.fill("#requestedDate", nextOpenDay(9));
   await p.fill("#name", "E2E Tester");
   await p.fill("#email", "e2e@example.com");
@@ -49,11 +53,24 @@ try {
 
   // 4. Admin is protected, then reachable after login
   await p.goto(base + "/admin");
-  assert.match(p.url(), /\/admin\/login/);
+  assert.match(p.url(), /\/auth\/login/);
   await p.fill("#password", password);
-  await p.click("button");
+  await p.click("button[type=submit]");
   await p.waitForURL(base + "/admin");
-  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390, "admin overflow");
+  for (const path of ["/admin", "/admin/orders", "/admin/catalogue", "/admin/conversations", "/admin/settings"]) {
+    await p.goto(base + path);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390, `admin overflow on ${path}`);
+  }
+  await p.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/admin-390.png` : "/tmp/admin-390.png" });
+
+  // 5. Desktop: storefront and admin render with sidebar, screenshots for review
+  const desk = await browser.newContext({ viewport: { width: 1366, height: 900 }, storageState: await ctx.storageState() });
+  const d = await desk.newPage();
+  d.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  for (const [path, name] of [["/", "home"], ["/menu", "menu"], ["/admin", "admin"], ["/admin/settings?tab=ai", "settings-ai"]]) {
+    await d.goto(base + path);
+    await d.screenshot({ path: `${process.env.SHOTS ?? "/tmp"}/${name}-1366.png` });
+  }
 
   assert.deepEqual(errors, [], "browser console errors");
   console.log("e2e smoke: PASS");

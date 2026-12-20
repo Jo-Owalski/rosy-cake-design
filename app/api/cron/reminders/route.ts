@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
-import { env } from "@/lib/config/env";
-import { safeEqual } from "@/lib/domain/tokens";
 import { getStore } from "@/lib/db";
-import { getEmailProvider } from "@/lib/providers";
+import { getEmailProvider, getWhatsAppProvider } from "@/lib/providers";
 import { runDueReminders } from "@/lib/services/reminders";
+import { cronAuthorized } from "@/lib/cron/auth";
 
-/** Vercel Cron calls this with Authorization: Bearer $CRON_SECRET. */
+/** Daily payment reminders (Vercel Cron). Jobs are claimed once, skipped when paid, never duplicated. */
 export async function GET(req: Request) {
-  const auth = req.headers.get("authorization") ?? "";
-  if (!safeEqual(auth, `Bearer ${env().CRON_SECRET}`)) return new Response("Unauthorized", { status: 401 });
+  if (!cronAuthorized(req)) return new Response("Unauthorized", { status: 401 });
   const email = getEmailProvider();
-  const result = await runDueReminders(getStore(), (m) => email.send(m));
-  return NextResponse.json({ provider: email.name, ...result });
+  const wa = getWhatsAppProvider();
+  const result = await runDueReminders(getStore(), {
+    email: (m) => email.send(m),
+    whatsappTemplate: (to, template, params) => wa.sendTemplate(to, template, "en", params),
+  });
+  return NextResponse.json({ email: email.name, whatsapp: wa.name, ...result });
 }

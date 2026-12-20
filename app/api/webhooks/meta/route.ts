@@ -1,30 +1,67 @@
-import { NextResponse } from "next/server";
-import { safeEqual } from "@/lib/domain/tokens";
-import { normalizeMetaWebhook, verifyMetaSignature } from "@/lib/providers/whatsapp";
+import { after, NextResponse } from "next/server";
 import { getStore } from "@/lib/db";
+import { safeEqual } from "@/lib/domain/tokens";
+import { sniffImage } from "@/lib/domain/uploads";
+import { credential, getWhatsAppProvider } from "@/lib/providers";
+import { normalizeMetaStatuses, normalizeMetaWebhook, verifyMetaSignature } from "@/lib/providers/whatsapp";
+import { applyStatuses, handleInbound } from "@/lib/services/conversations";
+import { newId } from "@/lib/services/common";
+import { generateAssistantReply } from "@/lib/ai/assistant";
+import { putObject } from "@/lib/storage";
 
-/** Subscription challenge (GET) and signed event delivery (POST). Conversation handling is phase 4. */
+/** Subscription challenge (GET). */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const verify = process.env.META_VERIFY_TOKEN;
+  const verify = credential("META_VERIFY_TOKEN");
   if (verify && url.searchParams.get("hub.mode") === "subscribe" && safeEqual(url.searchParams.get("hub.verify_token") ?? "", verify)) {
     return new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 });
   }
   return new Response("Forbidden", { status: 403 });
 }
 
+/**
+ * Signed event delivery (POST). Verify X-Hub-Signature-256 on the raw body, acknowledge
+ * immediately, then process after the response (next/server `after`). Processing is
+ * idempotent on the provider message id, so Meta retries are harmless.
+ * Not tested against Meta yet: needs a WhatsApp Business account and app secret.
+ */
 export async function POST(req: Request) {
-  const appSecret = process.env.META_APP_SECRET;
+  const appSecret = credential("META_APP_SECRET");
   if (!appSecret) return NextResponse.json({ error: "WhatsApp not configured" }, { status: 503 });
   const raw = await req.text();
   if (!verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"), appSecret)) return new Response("Invalid signature", { status: 401 });
-  const messages = normalizeMetaWebhook(JSON.parse(raw));
-  await getStore().tx((s) => {
-    for (const m of messages) {
-      const key = `meta:${m.providerMessageId}`;
-      if (!s.webhookEvents.some((e) => e.key === key)) s.webhookEvents.push({ key, receivedAt: new Date().toISOString() });
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return new Response("Bad request", { status: 400 });
+  }
+  const inbound = normalizeMetaWebhook(payload);
+  const statuses = normalizeMetaStatuses(payload);
+
+  after(async () => {
+    const store = getStore();
+    const provider = getWhatsAppProvider();
+    const gatewayKey = credential("AI_GATEWAY_API_KEY");
+    if (statuses.length) await applyStatuses(store, statuses);
+    for (const msg of inbound) {
+      try {
+        await handleInbound(store, msg, {
+          provider,
+          reply: (args) => generateAssistantReply(store, { ...args, gatewayKey }),
+          storeMedia: async (mediaId) => {
+            const file = await provider.downloadMedia(mediaId);
+            const type = sniffImage(file.bytes.subarray(0, 16));
+            if (!type || file.bytes.length > 8 * 1024 * 1024) return null; // images only, size-capped
+            const key = newId("wam");
+            await putObject("private", key, file.bytes, type);
+            return key;
+          },
+        });
+      } catch (e) {
+        console.error("whatsapp inbound failed", msg.providerMessageId, e instanceof Error ? e.message : "unknown");
+      }
     }
   });
-  // Acknowledge quickly; processing (assistant, media download) runs from durable jobs in phase 4.
-  return NextResponse.json({ received: messages.length });
+  return NextResponse.json({ received: inbound.length, statuses: statuses.length });
 }

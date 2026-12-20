@@ -2,31 +2,113 @@ import "server-only";
 import { env, liveSendsAllowed } from "@/lib/config/env";
 import { getStore } from "@/lib/db";
 import { newId } from "@/lib/services/common";
+import { readCredential } from "@/lib/services/credentials";
 import { mockPaymentProvider } from "./payments/mock";
 import { stripePaymentProvider } from "./payments/stripe";
 import type { PaymentProvider } from "./payments/types";
 import { mockEmailProvider, resendEmailProvider, type EmailProvider } from "./email";
+import { mockWhatsAppProvider, type WhatsAppProvider } from "./whatsapp";
+import { metaWhatsAppProvider } from "./whatsapp-meta";
 
 /**
- * Live adapters are used only when APP_MODE=live AND LIVE_SENDS_ENABLED=true AND credentials
- * exist. Everything else falls back to mocks that write to the outbox and never call out.
- * Credentials will move to the encrypted credential store (lib/security/crypto.ts) — see TASKS.md.
+ * Provider selection. A live adapter is used only when APP_MODE=live AND
+ * LIVE_SENDS_ENABLED=true AND its credentials exist (encrypted store, then env).
+ * Everything else uses mocks that record to the outbox and never call out.
  */
-export function getPaymentProvider(): PaymentProvider {
-  const e = env();
-  if (liveSendsAllowed() && process.env.STRIPE_SECRET_KEY) return stripePaymentProvider(process.env.STRIPE_SECRET_KEY);
-  return mockPaymentProvider(e.MOCK_WEBHOOK_SECRET, e.APP_URL);
+export const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v26.0";
+
+export function credential(name: string): string | undefined {
+  return getStore().read((s) => readCredential(s, name, env().ENCRYPTION_MASTER_KEY));
 }
 
-export function getEmailProvider(): EmailProvider {
-  if (liveSendsAllowed() && process.env.RESEND_API_KEY && process.env.EMAIL_FROM) {
-    return resendEmailProvider(process.env.RESEND_API_KEY, process.env.EMAIL_FROM);
-  }
-  return mockEmailProvider(async (msg) => {
-    const id = newId("mockmail");
-    await getStore().tx((s) => {
-      s.outbox.push({ id, channel: "email", to: msg.to, subject: msg.subject, body: msg.body, purpose: "transactional", provider: "mock", providerMessageId: id, status: "sent", createdAt: new Date().toISOString() });
-    });
-    return id;
+async function recordOutbox(channel: "email" | "whatsapp", to: string, subject: string | null, body: string, purpose: "transactional" | "marketing") {
+  const id = newId(channel === "email" ? "mockmail" : "wamid.mock");
+  await getStore().tx((s) => {
+    s.outbox.push({ id, channel, to, subject, body, purpose, provider: "mock", providerMessageId: id, status: "sent", createdAt: new Date().toISOString() });
   });
+  return id;
 }
+
+export function getPaymentProvider(): PaymentProvider {
+  const key = credential("STRIPE_SECRET_KEY");
+  if (liveSendsAllowed() && key) return stripePaymentProvider(key);
+  return mockPaymentProvider(env().MOCK_WEBHOOK_SECRET, env().APP_URL);
+}
+
+export function getEmailProvider(purpose: "transactional" | "marketing" = "transactional"): EmailProvider {
+  const key = credential("RESEND_API_KEY");
+  const from = credential("EMAIL_FROM");
+  if (liveSendsAllowed() && key && from) return resendEmailProvider(key, from);
+  return mockEmailProvider((msg) => recordOutbox("email", msg.to, msg.subject, msg.body, purpose));
+}
+
+export function getWhatsAppProvider(): WhatsAppProvider {
+  const token = credential("META_ACCESS_TOKEN");
+  const phoneId = credential("META_PHONE_NUMBER_ID");
+  if (liveSendsAllowed() && token && phoneId) return metaWhatsAppProvider({ accessToken: token, phoneNumberId: phoneId, graphVersion: META_GRAPH_VERSION });
+  return mockWhatsAppProvider((to, body) => recordOutbox("whatsapp", to, null, body, body.startsWith("[marketing") ? "marketing" : "transactional"));
+}
+
+export function providerModes() {
+  const live = liveSendsAllowed();
+  return {
+    stripe: live && credential("STRIPE_SECRET_KEY") ? "live" : "mock",
+    resend: live && credential("RESEND_API_KEY") && credential("EMAIL_FROM") ? "live" : "mock",
+    meta: live && credential("META_ACCESS_TOKEN") && credential("META_PHONE_NUMBER_ID") ? "live" : "mock",
+    ai: credential("AI_GATEWAY_API_KEY") ? "configured" : "mock",
+  } as const;
+}
+
+type Health = { ok: boolean; detail: string };
+const missing = (what: string): Health => ({ ok: false, detail: `${what} not configured` });
+const errText = (e: unknown) => (e instanceof Error ? e.message.slice(0, 160) : "request failed");
+
+/**
+ * Read-only connection tests for Admin → Settings → Integrations. They call the real
+ * provider when credentials exist (even in mock mode) but never send, charge or write.
+ */
+export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gateway", () => Promise<Health>> = {
+  async stripe() {
+    const key = credential("STRIPE_SECRET_KEY");
+    if (!key) return missing("STRIPE_SECRET_KEY");
+    try {
+      const { default: Stripe } = await import("stripe");
+      const b = await new Stripe(key).balance.retrieve();
+      return { ok: true, detail: `account reachable (${b.livemode ? "live" : "test"} mode)` };
+    } catch (e) {
+      return { ok: false, detail: errText(e) };
+    }
+  },
+  async resend() {
+    const key = credential("RESEND_API_KEY");
+    if (!key) return missing("RESEND_API_KEY");
+    try {
+      const { Resend } = await import("resend");
+      const { error } = await new Resend(key).domains.list();
+      return error ? { ok: false, detail: error.message } : { ok: true, detail: "API key accepted" };
+    } catch (e) {
+      return { ok: false, detail: errText(e) };
+    }
+  },
+  async meta() {
+    const token = credential("META_ACCESS_TOKEN");
+    const phoneId = credential("META_PHONE_NUMBER_ID");
+    if (!token || !phoneId) return missing("META_ACCESS_TOKEN / META_PHONE_NUMBER_ID");
+    try {
+      return await metaWhatsAppProvider({ accessToken: token, phoneNumberId: phoneId, graphVersion: META_GRAPH_VERSION }).healthCheck();
+    } catch (e) {
+      return { ok: false, detail: errText(e) };
+    }
+  },
+  async ai_gateway() {
+    const key = credential("AI_GATEWAY_API_KEY");
+    if (!key) return missing("AI_GATEWAY_API_KEY");
+    try {
+      const { createGateway } = await import("ai");
+      const { models } = await createGateway({ apiKey: key }).getAvailableModels();
+      return { ok: true, detail: `${models.length} models available` };
+    } catch (e) {
+      return { ok: false, detail: errText(e) };
+    }
+  },
+};

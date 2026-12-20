@@ -103,8 +103,11 @@ describe("security helpers", () => {
     expect(maskSecret("sk_test_123456")).toBe("••••3456");
   });
   it("only accepts models from the registry", () => {
-    expect(aiSettingsSchema.safeParse({ provider: "anthropic", model: "claude-sonnet-5-5", instructions: "", enabled: false }).success).toBe(true);
-    expect(aiSettingsSchema.safeParse({ provider: "anthropic", model: "made-up", instructions: "", enabled: false }).success).toBe(false);
+    const base = { instructions: "", businessFacts: "", enabled: false, maxStepsPerReply: 3, maxRepliesPerConversationPerDay: 20 };
+    expect(aiSettingsSchema.safeParse({ ...base, model: "anthropic/claude-sonnet-5-5" }).success).toBe(true);
+    expect(aiSettingsSchema.safeParse({ ...base, model: "mock/assistant" }).success).toBe(true);
+    expect(aiSettingsSchema.safeParse({ ...base, model: "made-up/model" }).success).toBe(false);
+    expect(aiSettingsSchema.safeParse({ ...base, model: "mock/assistant", maxStepsPerReply: 50 }).success).toBe(false);
   });
   it("verifies Meta signatures on the raw body and parses echoes", () => {
     const body = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ id: "wamid.1", from: "14035550101", timestamp: "1700000000", type: "image", image: { id: "m1", caption: "like this" } }], message_echoes: [{ id: "wamid.2", from: "14035550000", timestamp: "1700000001", type: "text", text: { body: "hi" } }] } }] }] });

@@ -1,19 +1,11 @@
 import type { NextConfig } from "next";
 
-// Cache Components is disabled on purpose: most screens (admin, tracking, checkout)
-// are per-request and backed by a mock or Supabase store. See ARCHITECTURE.md.
 const nextConfig: NextConfig = {
-  cacheComponents: false,
-  partialPrefetching: false,
+  // From the official with-supabase starter.
+  cacheComponents: true,
+  // Recommended alongside Cache Components in Next.js 16.5 (avoids a startup warning).
+  partialPrefetching: true,
   poweredByHeader: false,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
   async headers() {
     return [
       {

@@ -1,0 +1,49 @@
+"use server";
+
+// Adapted from vercel/commerce components/cart/actions.ts (MIT): cart id in an
+// http-only cookie, mutations as server actions, then revalidate.
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getStore } from "@/lib/db";
+import { addToCart, updateCartLine } from "@/lib/services/cart";
+import { DomainError } from "@/lib/services/common";
+
+const CART_COOKIE = "rcd_cart";
+
+const addSchema = z.object({
+  productId: z.string().min(1),
+  variantId: z.string().min(1),
+  quantity: z.coerce.number().int().min(1).max(20).default(1),
+  flavour: z.string().max(60).optional().transform((v) => v || null),
+  inscription: z.string().max(60).optional().transform((v) => v?.trim() || null),
+});
+
+export async function addItem(_prev: string | undefined, form: FormData): Promise<string | undefined> {
+  const parsed = addSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return "Please choose a size.";
+  const jar = await cookies();
+  try {
+    const id = await addToCart(getStore(), jar.get(CART_COOKIE)?.value, parsed.data);
+    jar.set(CART_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  } catch (e) {
+    return e instanceof DomainError ? e.message : "Could not add to cart.";
+  }
+  revalidatePath("/", "layout");
+  return "added";
+}
+
+export async function setLineQuantity(lineId: string, quantity: number) {
+  const id = (await cookies()).get(CART_COOKIE)?.value;
+  if (!id) return;
+  await updateCartLine(getStore(), id, lineId, quantity);
+  revalidatePath("/", "layout");
+}
+
+export async function cartIdFromCookie() {
+  return (await cookies()).get(CART_COOKIE)?.value;
+}
+
+export async function forgetCart() {
+  (await cookies()).delete(CART_COOKIE);
+}
