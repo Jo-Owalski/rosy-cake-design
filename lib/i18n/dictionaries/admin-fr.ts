@@ -175,6 +175,9 @@ const adminFr: AdminDictionary = {
     variantsFr: "Formats en français, même ordre : libellé | portions",
     flavoursFr: "Saveurs en français, même ordre (séparées par des virgules)",
     missingFr: "Français manquant",
+    searchPlaceholder: "Rechercher un nom ou un résumé",
+    sizesCount: "Formats",
+    viewOnSite: "Voir sur le site",
   },
   conversations: {
     title: "Conversations",

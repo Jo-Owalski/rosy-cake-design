@@ -173,6 +173,9 @@ const adminEn = {
     variantsFr: "French sizes, same order: label | servings",
     flavoursFr: "French flavours, same order (comma separated)",
     missingFr: "French missing",
+    searchPlaceholder: "Search name or summary",
+    sizesCount: "Sizes",
+    viewOnSite: "View on the site",
   },
   conversations: {
     title: "Conversations",

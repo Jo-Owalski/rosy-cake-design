@@ -3,6 +3,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTableToolbar } from "@/components/admin/data-table/toolbar";
+import { Pagination, SortHeader, TableEmpty } from "@/components/admin/data-table/parts";
+import { RowActions, type RowAction } from "@/components/admin/data-table/row-actions";
+import { listProducts, minPrice } from "@/lib/services/admin-lists";
+import { withLocale } from "@/lib/i18n/config";
 import { PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
 import { FormDialog, StickyFormFooter } from "@/components/admin/form-dialog";
 import { ConfirmForm } from "@/components/admin/confirm-form";
@@ -101,12 +108,24 @@ function CategoryForm({ c, categories, t, a }: { c?: Category; categories: Categ
   );
 }
 
-export default async function Catalogue() {
+export default async function Catalogue({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
   const t = a.catalogue;
+  const tb = a.table;
   const formatCAD = (c: number) => formatMoney(c, locale);
-  const { products, categories } = await readAdmin((s) => ({ products: s.products, categories: [...s.categories].sort((a, b) => a.position - b.position) }));
+  const { list, categories, count } = await readAdmin((s) => ({ list: listProducts(s, sp), count: s.products.length, categories: [...s.categories].sort((a, b) => a.position - b.position) }));
+  const base = withLocale(locale, "/admin/catalogue");
+  const keys = ["q", "category", "published", "pricing", "sort"] as const;
+  const params = Object.fromEntries(keys.map((k) => [k, sp[k]]));
+  const sortProps = { current: list.sort, base, params, sortLabel: tb.sortBy };
+  const catName = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? slug;
+  const price = (p: Product) => (p.pricing === "fixed" ? fmt(t.from, { price: formatCAD(minPrice(p)) }) : t.byQuote);
+  const actions = (p: Product): RowAction[] => [
+    { kind: "dialog", sheet: true, label: tb.edit, title: p.name, content: <div className="grid gap-6"><ProductForm p={p} categories={categories} t={t} /><ProductPhotos p={p} t={t} cancel={a.common.cancel} /></div> },
+    ...(p.published ? [{ kind: "link" as const, label: t.viewOnSite, href: withLocale(locale, `/menu/${p.slug}`) }] : []),
+  ];
   return (
     <>
       <PageHeader title={t.title} description={t.description}>
@@ -120,25 +139,66 @@ export default async function Catalogue() {
         </div>
       </PageHeader>
       <Tabs defaultValue="products">
-        <TabsList><TabsTrigger value="products">{fmt(t.products, { n: products.length })}</TabsTrigger><TabsTrigger value="categories">{fmt(t.categories, { n: categories.length })}</TabsTrigger></TabsList>
-        <TabsContent value="products" className="mt-4 grid gap-2">
-          {products.map((p) => (
-            <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-card px-4 py-3">
-              <span className="font-medium">{p.name}</span>
-              <span className="text-xs text-muted-foreground">{categories.find((c) => c.slug === p.category)?.name ?? p.category}</span>
-              {!p.fr?.name && <span className="text-xs text-rose-deep">{t.missingFr}</span>}
-              <span className="ml-auto flex flex-wrap items-center gap-2 text-sm">
-                {p.pricing === "fixed" ? fmt(t.from, { price: formatCAD(Math.min(...p.variants.map((v) => v.priceCents))) }) : t.byQuote}
-                <StatusBadge status={p.published ? "published" : "draft"} />
-                <FormDialog kind="sheet" trigger={a.common.edit} title={p.name}>
-                  <div className="grid gap-6">
-                    <ProductForm p={p} categories={categories} t={t} />
-                    <ProductPhotos p={p} t={t} cancel={a.common.cancel} />
-                  </div>
-                </FormDialog>
-              </span>
-            </div>
-          ))}
+        <TabsList><TabsTrigger value="products">{fmt(t.products, { n: count })}</TabsTrigger><TabsTrigger value="categories">{fmt(t.categories, { n: categories.length })}</TabsTrigger></TabsList>
+        <TabsContent value="products" className="mt-4">
+          <DataTableToolbar
+            searchLabel={a.common.search}
+            searchPlaceholder={t.searchPlaceholder}
+            resetLabel={tb.reset}
+            filters={[
+              { key: "category", label: tb.category, options: [{ value: "", label: tb.allCategories }, ...categories.map((c) => ({ value: c.slug, label: c.name }))] },
+              { key: "published", label: tb.published, options: [{ value: "", label: tb.any }, { value: "yes", label: tb.yes }, { value: "no", label: tb.no }] },
+              { key: "pricing", label: tb.pricing, options: [{ value: "", label: tb.any }, { value: "fixed", label: tb.priceFixed }, { value: "quote", label: tb.priceQuote }] },
+            ]}
+          />
+          {list.total === 0 ? (
+            <TableEmpty>{tb.noResults}</TableEmpty>
+          ) : (
+            <>
+              <div className="hidden overflow-auto rounded-lg border border-line bg-card md:block">
+                <Table>
+                  <TableHeader className="bg-muted/60">
+                    <TableRow>
+                      <TableHead><SortHeader label={a.common.name} sortKey="name" {...sortProps} /></TableHead>
+                      <TableHead><SortHeader label={tb.category} sortKey="category" {...sortProps} /></TableHead>
+                      <TableHead>{t.sizesCount}</TableHead>
+                      <TableHead><SortHeader label={tb.price} sortKey="price" {...sortProps} /></TableHead>
+                      <TableHead>{a.common.status}</TableHead>
+                      <TableHead className="w-12"><span className="sr-only">{tb.actions}</span></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {list.rows.map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell>
+                          <span className="block font-medium">{p.name}</span>
+                          {p.fr?.name ? <span className="block text-xs text-muted-foreground" lang="fr">{p.fr.name}</span> : <span className="block text-xs text-rose-deep">{t.missingFr}</span>}
+                        </TableCell>
+                        <TableCell className="text-xs">{catName(p.category)}</TableCell>
+                        <TableCell className="tabular-nums">{p.variants.length}</TableCell>
+                        <TableCell className="text-sm">{price(p)}</TableCell>
+                        <TableCell className="flex flex-wrap gap-1"><StatusBadge status={p.published ? "published" : "draft"} />{p.featured && <Badge variant="outline" className="border-line font-normal">{t.featured}</Badge>}</TableCell>
+                        <TableCell><RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <ul className="grid gap-2 md:hidden">
+                {list.rows.map((p) => (
+                  <li key={p.id} className="flex items-start justify-between gap-2 rounded-lg border border-line bg-card p-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{p.name}</p>
+                      <p className="text-xs text-muted-foreground">{catName(p.category)} · {price(p)}</p>
+                      <div className="mt-1.5"><StatusBadge status={p.published ? "published" : "draft"} /></div>
+                    </div>
+                    <RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} />
+                  </li>
+                ))}
+              </ul>
+              <Pagination page={list.page} pages={list.pages} total={list.total} base={base} params={params} labels={{ total: tb.productsTotal, page: tb.page, previous: tb.previous, next: tb.next }} />
+            </>
+          )}
         </TabsContent>
         <TabsContent value="categories" className="mt-4 grid gap-2">
           {categories.map((c) => (
