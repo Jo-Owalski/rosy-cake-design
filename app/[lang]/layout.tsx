@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Lora, Figtree } from "next/font/google";
+import { Fraunces, Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { locales, localeTag, ogLocale } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 import "../globals.css";
 
-const display = Lora({ variable: "--font-cormorant", subsets: ["latin"], weight: ["400", "500", "600", "700"], style: ["normal", "italic"], display: "swap" });
-const sans = Figtree({ variable: "--font-figtree", subsets: ["latin"], display: "swap" });
+const display = Fraunces({ variable: "--font-cormorant", subsets: ["latin"], axes: ["opsz"], style: ["normal", "italic"], display: "swap" });
+const sans = Inter({ variable: "--font-figtree", subsets: ["latin"], display: "swap" });
 
 const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : (process.env.APP_URL ?? "http://localhost:3000");
 
@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: "#FFF9F5" };
+export const viewport: Viewport = { themeColor: "#F6F4EE" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();

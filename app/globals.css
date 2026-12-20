@@ -11,19 +11,19 @@
  * inherit the identity. Owner overrides (validated hex) are injected at runtime.
  */
 :root {
-  --rose: #a83f5b;
-  --rose-deep: #6e2338;
-  --shell: #fbe7ea;
-  --ink: #1f1b1a;
-  --bone: #fff9f5;
-  --ivory: #fffdfb;
-  --sage: #436b5b;
-  --sage-soft: #dfeae4;
-  --chocolate: #3b2a25;
-  --brass: #c49a50;
-  --berry: #7a2e45;
-  --muted-ink: #574d49;
-  --line: #efdde0;
+  --rose: #1f6f78;
+  --rose-deep: #134e54;
+  --shell: #fce3c9;
+  --ink: #14213d;
+  --bone: #f6f4ee;
+  --ivory: #ffffff;
+  --sage: #2e6b4f;
+  --sage-soft: #dcebe2;
+  --chocolate: #14213d;
+  --brass: #e8a33d;
+  --berry: #b4472e;
+  --muted-ink: #4a5568;
+  --line: #e2ded3;
 
   --radius: 0.625rem;
   --background: var(--bone);
@@ -36,13 +36,13 @@
   --primary-foreground: #ffffff;
   --secondary: var(--shell);
   --secondary-foreground: var(--rose-deep);
-  --muted: #f8eeee;
+  --muted: #efece4;
   --muted-foreground: var(--muted-ink);
   --accent: var(--shell);
   --accent-foreground: var(--ink);
   --destructive: #b42318;
   --border: var(--line);
-  --input: #e3cfd3;
+  --input: #d3cec2;
   --ring: var(--rose);
   --chart-1: var(--rose);
   --chart-2: var(--sage);

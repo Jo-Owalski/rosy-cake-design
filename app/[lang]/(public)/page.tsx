@@ -41,7 +41,7 @@ export default async function HomePage() {
         </div>
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo.svg" alt={fmt(t.home.logoAlt, { name: settings.brand.name })} width={520} height={520} className="mx-auto aspect-square w-full max-w-[420px] bg-ivory object-contain p-6 shadow-[0_30px_60px_-30px_rgba(90,47,52,0.35)]" />
+          <img src="/brand/logo.svg" alt={fmt(t.home.logoAlt, { name: settings.brand.name })} width={520} height={520} className="mx-auto aspect-square w-full max-w-[420px] bg-ivory object-contain p-6 shadow-[0_30px_60px_-30px_rgba(20,33,61,0.35)]" />
           <span className="absolute -bottom-4 left-6 bg-sage px-4 py-2 text-sm text-ivory">{t.home.bakedInCalgary}</span>
         </div>
       </section>
