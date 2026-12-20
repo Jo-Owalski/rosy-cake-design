@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const wa = getWhatsAppProvider();
   const result = await sendCampaignBatch(getStore(), {
     email: (m) => email.send(m),
-    whatsappMarketing: (to, template, params) => wa.sendMarketingTemplate(to, template, "en", params),
+    whatsappMarketing: (to, template, params, lang = "en") => wa.sendMarketingTemplate(to, template, lang, params),
   });
   return NextResponse.json({ email: email.name, whatsapp: wa.name, ...result });
 }

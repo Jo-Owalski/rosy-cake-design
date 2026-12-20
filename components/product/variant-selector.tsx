@@ -5,23 +5,24 @@
 // can render the right price. Shopify option matrices are replaced by our simple sizes.
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { localeTag, type Locale } from "@/lib/i18n/config";
 
 type Variant = { id: string; label: string; servings: string; priceCents: number };
-const cad = (c: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(c / 100);
+const cad = (c: number, locale: Locale) => new Intl.NumberFormat(localeTag[locale], { style: "currency", currency: "CAD" }).format(c / 100);
 
 export function useSelectedVariant(variants: Variant[]) {
   const params = useSearchParams();
   return variants.find((v) => v.id === params.get("size")) ?? variants[0];
 }
 
-export function VariantSelector({ variants }: { variants: Variant[] }) {
+export function VariantSelector({ variants, locale, label }: { variants: Variant[]; locale: Locale; label: string }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
   const selected = useSelectedVariant(variants);
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-semibold">Size</legend>
+      <legend className="mb-2 text-sm font-semibold">{label}</legend>
       <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
         {variants.map((v) => {
           const active = v.id === selected.id;
@@ -45,7 +46,7 @@ export function VariantSelector({ variants }: { variants: Variant[] }) {
                 {v.label}
                 <span className="block text-xs text-muted-foreground">{v.servings}</span>
               </span>
-              <span className="font-semibold">{cad(v.priceCents)}</span>
+              <span className="font-semibold">{cad(v.priceCents, locale)}</span>
             </button>
           );
         })}

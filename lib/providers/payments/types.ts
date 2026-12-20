@@ -6,6 +6,8 @@ export interface CheckoutRequest {
   successUrl: string;
   cancelUrl: string;
   customerEmail?: string | null;
+  /** Customer language for the hosted page. */
+  locale?: "en" | "fr";
 }
 
 export interface PaymentProvider {

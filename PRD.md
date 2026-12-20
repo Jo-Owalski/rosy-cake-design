@@ -21,4 +21,4 @@ Mock demo first; live launch requires actual branding, prices, operating policie
 
 
 ## Status note (2026-12-20)
-Mock demo running on the approved foundations with the actual brand (Rosy Cake Design logo). All data fictional. Launch gates above remain open; see TASKS.md. EN/FR planned (TASKS phase 8).
+Mock demo running on the approved foundations with the actual brand (Rosy Cake Design logo). All data fictional. Launch gates above remain open; see TASKS.md. EN/FR implemented in mock mode (TASKS phase 8); French business texts are demo translations to be reviewed by the owner.

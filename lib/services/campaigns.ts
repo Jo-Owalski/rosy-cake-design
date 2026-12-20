@@ -2,6 +2,7 @@ import type { Store } from "@/lib/db/store";
 import type { Campaign, DbState } from "@/lib/db/types";
 import { canSend } from "@/lib/domain/consent";
 import { audit, DomainError, newId } from "./common";
+import { whatsappTemplateLanguage } from "@/lib/i18n/messages";
 
 /** Contacts matching the segment AND holding explicit marketing consent on the channel. */
 export function audience(s: Readonly<DbState>, c: Pick<Campaign, "channel" | "segment">) {
@@ -21,10 +22,11 @@ export async function saveCampaign(store: Store, input: Omit<Campaign, "id" | "s
   return store.tx((s) => {
     if (input.channel === "whatsapp" && !input.templateName) throw new DomainError("WhatsApp campaigns need an approved marketing template name.");
     if (input.channel === "email" && !/unsubscribe|stop/i.test(input.body)) throw new DomainError("Email campaigns must tell people how to unsubscribe.");
+    if (input.channel === "email" && input.fr?.body && !/désabonner|desabonner|unsubscribe|stop|arrêt/i.test(input.fr.body)) throw new DomainError("The French email must also say how to unsubscribe (se désabonner).");
     const existing = input.id ? s.campaigns.find((c) => c.id === input.id) : undefined;
     if (existing && existing.status !== "draft") throw new DomainError("Only drafts can be edited.");
     const c: Campaign = existing ?? { id: newId("cmp"), status: "draft", createdAt: new Date().toISOString(), queuedAt: null, name: "", channel: "email", subject: "", body: "", templateName: null, segment: { tags: [] } };
-    Object.assign(c, { name: input.name, channel: input.channel, subject: input.subject, body: input.body, templateName: input.templateName, segment: input.segment });
+    Object.assign(c, { name: input.name, channel: input.channel, subject: input.subject, body: input.body, templateName: input.templateName, segment: input.segment, fr: input.fr?.subject || input.fr?.body ? input.fr : undefined });
     if (!existing) s.campaigns.push(c);
     audit(s, actor, "campaign.save", c.id, {});
     return c.id;
@@ -51,7 +53,7 @@ export async function queueCampaign(store: Store, campaignId: string, confirmedC
 
 type Senders = {
   email: (m: { to: string; subject: string; body: string }) => Promise<{ id: string }>;
-  whatsappMarketing: (to: string, template: string, params: string[]) => Promise<{ id: string }>;
+  whatsappMarketing: (to: string, template: string, params: string[], lang?: string) => Promise<{ id: string }>;
 };
 
 /** Cron/worker: send a bounded batch. Consent is re-checked per recipient right before sending. */
@@ -73,8 +75,12 @@ export async function sendCampaignBatch(store: Store, senders: Senders, batch = 
     // Mark as sending first: an ambiguous provider result is never re-sent automatically.
     await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.status = "sent"));
     try {
-      const body = c.body.replaceAll("{{name}}", ct.name.split(" ")[0] ?? "");
-      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject: c.subject, body }) : await senders.whatsappMarketing(ct.phoneE164!, c.templateName!, [ct.name.split(" ")[0] ?? ""]);
+      // French contacts get the French text when the owner wrote one; English otherwise.
+      const locale = ct.preferredLocale ?? "en";
+      const useFr = locale === "fr" && !!c.fr?.body;
+      const body = (useFr ? c.fr!.body! : c.body).replaceAll("{{name}}", ct.name.split(" ")[0] ?? "");
+      const subject = useFr && c.fr?.subject ? c.fr.subject : c.subject;
+      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject, body }) : await senders.whatsappMarketing(ct.phoneE164!, c.templateName!, [ct.name.split(" ")[0] ?? ""], whatsappTemplateLanguage[locale]);
       await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.providerMessageId = res.id));
       out.sent++;
     } catch (e) {

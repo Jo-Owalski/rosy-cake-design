@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/domain/orders";
+import { getAdminDictionary } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<string, string> = {
@@ -26,8 +26,10 @@ const TONE: Record<string, string> = {
   suppressed: "bg-ink/10 text-muted-foreground",
 };
 
-export function StatusBadge({ status }: { status: string }) {
-  const label = ORDER_STATUS_LABEL[status as OrderStatus] ?? (status.charAt(0).toUpperCase() + status.slice(1)).replace(/_/g, " ");
+/** Server Component: the label comes from the dashboard dictionary in the URL's language. */
+export async function StatusBadge({ status }: { status: string }) {
+  const labels: Record<string, string> = (await getAdminDictionary()).status;
+  const label = labels[status] ?? (status.charAt(0).toUpperCase() + status.slice(1)).replace(/_/g, " ");
   return <Badge variant="outline" className={cn("border-transparent font-medium", TONE[status] ?? "bg-ink/10")}>{label}</Badge>;
 }
 

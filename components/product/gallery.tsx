@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 type Img = { src: string; alt: string };
 
-export function Gallery({ images, tone, label, tiers }: { images: Img[]; tone: "rose" | "sage" | "chocolate" | "brass"; label: string; tiers?: 1 | 2 | 3 }) {
+export function Gallery({ images, tone, label, tiers, t }: { images: Img[]; tone: "rose" | "sage" | "chocolate" | "brass"; label: string; tiers?: 1 | 2 | 3; t: { photos: string; showPhoto: string } }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -26,13 +26,13 @@ export function Gallery({ images, tone, label, tiers }: { images: Img[]; tone: "
         <Image src={images[index].src} alt={images[index].alt} fill priority sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
       </div>
       {images.length > 1 && (
-        <ul className="mt-3 flex gap-2" aria-label="Product photos">
+        <ul className="mt-3 flex gap-2" aria-label={t.photos}>
           {images.map((img, i) => (
             <li key={img.src}>
               <button
                 type="button"
                 onClick={() => go(i)}
-                aria-label={`Show photo ${i + 1}`}
+                aria-label={t.showPhoto.replace("{n}", String(i + 1))}
                 aria-current={i === index}
                 className={cn("relative block size-16 overflow-hidden rounded-xl border-2", i === index ? "border-rose" : "border-transparent opacity-70 hover:opacity-100")}
               >

@@ -1,0 +1,192 @@
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AiPlayground } from "@/components/admin/ai-playground";
+import { ConfirmForm } from "@/components/admin/confirm-form";
+import { MockNote, PageHeader, selectClass } from "@/components/admin/ui";
+import { readAdmin } from "@/lib/admin/run";
+import { assistantModels } from "@/lib/ai/models";
+import { env } from "@/lib/config/env";
+import { CREDENTIAL_FIELDS } from "@/lib/services/credentials";
+import { providerModes } from "@/lib/providers";
+import type { NotificationEvent } from "@/lib/db/types";
+import {
+  resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction,
+} from "../_actions/settings";
+import { fmt } from "@/lib/i18n/format";
+import { getAdminDictionary } from "@/lib/i18n/server";
+
+export async function generateMetadata() {
+  return { title: (await getAdminDictionary()).settings.title };
+}
+
+const TABS = ["business", "orders", "brand", "notifications", "ai", "integrations"] as const;
+const EVENTS: NotificationEvent[] = ["orderReceived", "quoteSent", "paymentReceived", "orderReady", "paymentReminder", "ownerNewRequest"];
+
+function F({ id, label, children, className }: { id: string; label: string; children: React.ReactNode; className?: string }) {
+  return <div className={`grid gap-2 ${className ?? ""}`}><Label htmlFor={id}>{label}</Label>{children}</div>;
+}
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
+  const { s, creds } = await readAdmin((st) => ({ s: st.settings, creds: st.credentials.map((c) => ({ provider: c.provider, name: c.name, last4: c.last4, rotatedAt: c.rotatedAt })) }));
+  const modes = providerModes();
+  const active = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "business";
+  const masterKeySet = Boolean(env().ENCRYPTION_MASTER_KEY);
+  const a = await getAdminDictionary();
+  const t = a.settings;
+  return (
+    <>
+      <PageHeader title={t.title} description={t.description} />
+      <Tabs defaultValue={active}>
+        <TabsList className="flex h-auto flex-wrap">
+          {TABS.map((k) => <TabsTrigger key={k} value={k}>{t.tabs[k]}</TabsTrigger>)}
+        </TabsList>
+
+        <TabsContent value="business" className="mt-4">
+          <Card><CardContent>
+            <form action={saveBusinessAction} className="grid gap-4 md:grid-cols-2">
+              <F id="name" label={t.name}><Input id="name" name="name" defaultValue={s.brand.name} /></F>
+              <F id="tagline" label={t.tagline}><Input id="tagline" name="tagline" defaultValue={s.brand.tagline} /></F>
+              <F id="heroEyebrow" label={t.heroEyebrow}><Input id="heroEyebrow" name="heroEyebrow" defaultValue={s.hero.eyebrow} /></F>
+              <F id="heroTitle" label={t.heroTitle}><Input id="heroTitle" name="heroTitle" defaultValue={s.hero.title} /></F>
+              <F id="heroBody" label={t.heroBody} className="md:col-span-2"><Textarea id="heroBody" name="heroBody" defaultValue={s.hero.body} /></F>
+              <F id="contactEmail" label={t.contactEmail}><Input id="contactEmail" name="contactEmail" type="email" defaultValue={s.contactEmail} /></F>
+              <F id="contactPhone" label={t.phone}><Input id="contactPhone" name="contactPhone" defaultValue={s.contactPhone} /></F>
+              <F id="address" label={t.address}><Input id="address" name="address" defaultValue={s.address} /></F>
+              <F id="serviceArea" label={t.serviceArea}><Input id="serviceArea" name="serviceArea" defaultValue={s.serviceArea} /></F>
+              <F id="openingHours" label={t.hours}><Textarea id="openingHours" name="openingHours" defaultValue={s.openingHours.map((h) => `${h.day} | ${h.hours}`).join("\n")} /></F>
+              <F id="policies" label={t.policies}><Textarea id="policies" name="policies" className="min-h-40" defaultValue={s.policies.map((p) => `${p.title}\n${p.body}`).join("\n---\n")} /></F>
+              <details className="rounded-md border border-line bg-ivory/60 p-3 md:col-span-2" open={!!s.fr?.hero}>
+                <summary className="cursor-pointer text-sm font-medium">{t.french}</summary>
+                <p className="mt-1 text-xs text-muted-foreground">{t.frenchHint}</p>
+                <div className="mt-3 grid gap-4 md:grid-cols-2">
+                  <F id="taglineFr" label={t.tagline}><Input id="taglineFr" name="taglineFr" lang="fr" defaultValue={s.fr?.tagline} /></F>
+                  <F id="heroEyebrowFr" label={t.heroEyebrow}><Input id="heroEyebrowFr" name="heroEyebrowFr" lang="fr" defaultValue={s.fr?.hero?.eyebrow} /></F>
+                  <F id="heroTitleFr" label={t.heroTitle}><Input id="heroTitleFr" name="heroTitleFr" lang="fr" defaultValue={s.fr?.hero?.title} /></F>
+                  <F id="serviceAreaFr" label={t.serviceArea}><Input id="serviceAreaFr" name="serviceAreaFr" lang="fr" defaultValue={s.fr?.serviceArea} /></F>
+                  <F id="heroBodyFr" label={t.heroBody} className="md:col-span-2"><Textarea id="heroBodyFr" name="heroBodyFr" lang="fr" defaultValue={s.fr?.hero?.body} /></F>
+                  <F id="openingHoursFr" label={t.hours}><Textarea id="openingHoursFr" name="openingHoursFr" lang="fr" defaultValue={s.fr?.openingHours?.map((h) => `${h.day} | ${h.hours}`).join("\n")} /></F>
+                  <F id="policiesFr" label={t.policies}><Textarea id="policiesFr" name="policiesFr" lang="fr" className="min-h-40" defaultValue={s.fr?.policies?.map((p) => `${p.title}\n${p.body}`).join("\n---\n")} /></F>
+                </div>
+              </details>
+              <div><Button>{t.saveBusiness}</Button></div>
+            </form>
+            {env().APP_MODE === "mock" && (
+              <div className="mt-6 border-t border-line pt-4">
+                <ConfirmForm action={resetDemoAction} trigger={t.reset} triggerVariant="ghost" title={t.resetTitle} description={t.resetDescription} confirmLabel={t.resetConfirm} cancelLabel={a.common.cancel} destructive />
+              </div>
+            )}
+          </CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="orders" className="mt-4">
+          <Card><CardContent>
+            <form action={saveOrdersAction} className="grid gap-4 md:grid-cols-3">
+              <F id="defaultLeadTimeDays" label={t.lead}><Input id="defaultLeadTimeDays" name="defaultLeadTimeDays" type="number" defaultValue={s.defaultLeadTimeDays} /></F>
+              <F id="maxDaysAhead" label={t.ahead}><Input id="maxDaysAhead" name="maxDaysAhead" type="number" defaultValue={s.maxDaysAhead} /></F>
+              <F id="dailyCapacity" label={t.capacity}><Input id="dailyCapacity" name="dailyCapacity" type="number" defaultValue={s.dailyCapacity} /></F>
+              <F id="holdMinutes" label={t.hold}><Input id="holdMinutes" name="holdMinutes" type="number" defaultValue={s.holdMinutes} /></F>
+              <fieldset className="grid gap-2 md:col-span-2"><legend className="mb-2 text-sm font-medium">{t.closed}</legend>
+                <div className="flex flex-wrap gap-3 text-sm">{t.days.map((d, i) => <label key={d} className="flex items-center gap-1"><input type="checkbox" name="closedWeekdays" value={i} defaultChecked={s.closedWeekdays.includes(i)} />{d}</label>)}</div>
+              </fieldset>
+              <F id="blockedDates" label={t.blocked} className="md:col-span-3"><Input id="blockedDates" name="blockedDates" defaultValue={s.blockedDates.join(", ")} /></F>
+              <F id="depositPct" label={t.depositPct}><Input id="depositPct" name="depositPct" type="number" step="0.01" defaultValue={s.defaultDepositBps / 100} /></F>
+              <F id="depositDueDaysAfterAcceptance" label={t.depositDue}><Input id="depositDueDaysAfterAcceptance" name="depositDueDaysAfterAcceptance" type="number" defaultValue={s.depositDueDaysAfterAcceptance} /></F>
+              <F id="balanceDueDaysBefore" label={t.balanceDue}><Input id="balanceDueDaysBefore" name="balanceDueDaysBefore" type="number" defaultValue={s.balanceDueDaysBefore} /></F>
+              <F id="quoteValidityDays" label={t.quoteValid}><Input id="quoteValidityDays" name="quoteValidityDays" type="number" defaultValue={s.quoteValidityDays} /></F>
+              <F id="reminderOffsets" label={t.reminders}><Input id="reminderOffsets" name="reminderOffsets" defaultValue={s.reminderOffsetsDays.join(", ")} /></F>
+              <F id="interacEmail" label={t.interac}><Input id="interacEmail" name="interacEmail" type="email" defaultValue={s.interacEmail} /></F>
+              <F id="taxLabel" label={t.taxLabel}><Input id="taxLabel" name="taxLabel" defaultValue={s.taxLabel} /></F>
+              <F id="taxLabelFr" label={t.taxLabelFr}><Input id="taxLabelFr" name="taxLabelFr" lang="fr" defaultValue={s.fr?.taxLabel} placeholder="TPS" /></F>
+              <F id="taxPct" label={t.taxPct}><Input id="taxPct" name="taxPct" type="number" step="0.01" defaultValue={s.taxBps / 100} /></F>
+              <F id="deliveryFee" label={t.deliveryFee}><Input id="deliveryFee" name="deliveryFee" defaultValue={(s.deliveryFeeCents / 100).toFixed(2)} /></F>
+              <div className="flex flex-col gap-2 text-sm md:col-span-3">
+                <label className="flex items-center gap-2"><input type="checkbox" name="deliveryEnabled" defaultChecked={s.deliveryEnabled} />{t.offerDelivery}</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="taxValidated" defaultChecked={s.taxValidated} />{t.taxConfirmed}</label>
+              </div>
+              {!s.taxValidated && <div className="md:col-span-3"><MockNote>{t.taxNote}</MockNote></div>}
+              <div><Button>{t.saveOrders}</Button></div>
+            </form>
+          </CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="brand" className="mt-4">
+          <Card><CardHeader><CardTitle>{t.colours}</CardTitle><CardDescription>{t.coloursDescription}</CardDescription></CardHeader><CardContent>
+            <form action={saveBrandAction} className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+              {(Object.entries(s.brand.colors) as [string, string][]).map(([k, v]) => (
+                <F key={k} id={k} label={k}><div className="flex items-center gap-2"><input type="color" id={k} name={k} defaultValue={v} className="h-9 w-12 cursor-pointer border border-line" /><span className="font-mono text-xs">{v}</span></div></F>
+              ))}
+              <div className="sm:col-span-2 md:col-span-4"><Button>{t.saveColours}</Button></div>
+            </form>
+          </CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="notifications" className="mt-4">
+          <Card><CardContent>
+            <form action={saveNotificationsAction} className="grid gap-5">
+              <table className="w-full max-w-xl text-sm">
+                <thead><tr className="text-left text-muted-foreground"><th className="py-1 font-normal">{t.event}</th><th className="py-1 font-normal">{t.email}</th><th className="py-1 font-normal">WhatsApp</th></tr></thead>
+                <tbody>{EVENTS.map((e) => <tr key={e}><td className="py-1.5">{t.events[e]}</td><td><input type="checkbox" name={`${e}_email`} defaultChecked={s.notifications[e]?.email} aria-label={fmt(t.byEmail, { label: t.events[e] })} /></td><td><input type="checkbox" name={`${e}_whatsapp`} defaultChecked={s.notifications[e]?.whatsapp} aria-label={fmt(t.byWhatsapp, { label: t.events[e] })} /></td></tr>)}</tbody>
+              </table>
+              <fieldset className="flex gap-4 text-sm"><legend className="mb-2 font-medium">{t.reminderChannels}</legend>
+                <label className="flex items-center gap-2"><input type="checkbox" name="reminder_email" defaultChecked={s.reminderChannels.includes("email")} />{t.email}</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="reminder_whatsapp" defaultChecked={s.reminderChannels.includes("whatsapp")} />{t.whatsappTemplate}</label>
+              </fieldset>
+              <div className="grid gap-4 md:grid-cols-2">
+                <F id="ownerNotifyEmail" label={t.notifyEmail}><Input id="ownerNotifyEmail" name="ownerNotifyEmail" type="email" defaultValue={s.ownerNotifyEmail} /></F>
+                <F id="googleReviewUrl" label={t.review}><Input id="googleReviewUrl" name="googleReviewUrl" defaultValue={s.googleReviewUrl} /></F>
+                <F id="paymentReminder" label={t.tplReminder}><Input id="paymentReminder" name="paymentReminder" defaultValue={s.whatsappTemplates.paymentReminder} /></F>
+                <F id="orderUpdate" label={t.tplUpdate}><Input id="orderUpdate" name="orderUpdate" defaultValue={s.whatsappTemplates.orderUpdate} /></F>
+                <F id="marketing" label={t.tplMarketing}><Input id="marketing" name="marketing" defaultValue={s.whatsappTemplates.marketing} /></F>
+              </div>
+              <MockNote>{t.templatesNote}</MockNote>
+              <div><Button>{t.saveNotifications}</Button></div>
+            </form>
+          </CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="ai" className="mt-4 grid gap-6 lg:grid-cols-2">
+          <Card><CardHeader><CardTitle>{t.assistant}</CardTitle><CardDescription>{t.assistantDescription}</CardDescription></CardHeader><CardContent>
+            <form action={saveAiAction} className="grid gap-4">
+              <F id="model" label={t.model}><select id="model" name="model" defaultValue={s.ai.model} className={selectClass}>{assistantModels.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.description}</option>)}</select></F>
+              <F id="instructions" label={t.instructions}><Textarea id="instructions" name="instructions" className="min-h-32" defaultValue={s.ai.instructions} /></F>
+              <F id="businessFacts" label={t.facts}><Textarea id="businessFacts" name="businessFacts" className="min-h-32" defaultValue={s.ai.businessFacts} /></F>
+              <div className="grid grid-cols-2 gap-3">
+                <F id="maxStepsPerReply" label={t.maxSteps}><Input id="maxStepsPerReply" name="maxStepsPerReply" type="number" min={1} max={8} defaultValue={s.ai.maxStepsPerReply} /></F>
+                <F id="maxRepliesPerConversationPerDay" label={t.maxReplies}><Input id="maxRepliesPerConversationPerDay" name="maxRepliesPerConversationPerDay" type="number" min={1} max={200} defaultValue={s.ai.maxRepliesPerConversationPerDay} /></F>
+              </div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={s.ai.enabled} />{t.enabled}</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="whatsappAutoReplyEnabled" defaultChecked={s.whatsappAutoReplyEnabled} />{t.autoReply}</label>
+              <p className="text-xs text-muted-foreground">{fmt(t.aiNote, { mode: modes.ai })}</p>
+              <div><Button>{t.saveAssistant}</Button></div>
+            </form>
+          </CardContent></Card>
+          <Card className="self-start"><CardHeader><CardTitle>{t.tryIt}</CardTitle></CardHeader><CardContent><AiPlayground t={a.playground} /></CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="integrations" className="mt-4 grid gap-4">
+          <MockNote>{fmt(t.integrationsNote, { mode: env().APP_MODE, masterKey: masterKeySet ? "" : t.masterKeyMissing })}</MockNote>
+          {(Object.keys(CREDENTIAL_FIELDS) as (keyof typeof CREDENTIAL_FIELDS)[]).map((p) => (
+            <Card key={p}>
+              <CardHeader><CardTitle>{t.providers[p]}</CardTitle><CardDescription>{fmt(t.statusLabel, { status: p === "stripe" ? modes.stripe : p === "resend" ? modes.resend : p === "meta" ? modes.meta : modes.ai })}</CardDescription></CardHeader>
+              <CardContent className="grid gap-3">
+                <form action={saveCredentialAction.bind(null, p)} className="grid gap-3 md:grid-cols-2">
+                  {CREDENTIAL_FIELDS[p].map((n) => {
+                    const c = creds.find((x) => x.name === n);
+                    return <F key={n} id={n} label={n}><Input id={n} name={n} type="password" autoComplete="off" placeholder={c ? fmt(t.saved, { last4: c.last4, date: c.rotatedAt.slice(0, 10) }) : t.notSaved} disabled={!masterKeySet} /></F>;
+                  })}
+                  <div className="flex gap-2 md:col-span-2"><Button size="sm" disabled={!masterKeySet}>{t.saveEncrypted}</Button></div>
+                </form>
+                <form action={testConnectionAction.bind(null, p)}><Button size="sm" variant="outline">{t.test}</Button></form>
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}

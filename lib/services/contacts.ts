@@ -3,13 +3,14 @@ import type { Store } from "@/lib/db/store";
 import type { Channel } from "@/lib/domain/consent";
 import { normalizeEmail, normalizePhone } from "@/lib/domain/phone";
 import { audit, DomainError, newId } from "./common";
+import type { Locale } from "@/lib/i18n/config";
 
 /** Match on normalized phone first, then email. Never merge two existing contacts silently. */
 export function findContact(s: DbState, phoneE164: string | null, email: string | null): Contact | undefined {
   return (phoneE164 && s.contacts.find((c) => c.phoneE164 === phoneE164)) || (email ? s.contacts.find((c) => c.email === email) : undefined) || undefined;
 }
 
-export function upsertContact(s: DbState, input: { name: string; phone?: string; email?: string }): Contact {
+export function upsertContact(s: DbState, input: { name: string; phone?: string; email?: string; locale?: Locale }): Contact {
   const phoneE164 = input.phone ? normalizePhone(input.phone) : null;
   if (input.phone && !phoneE164) throw new DomainError("Enter a valid phone number.");
   const email = input.email ? normalizeEmail(input.email) : null;
@@ -18,9 +19,11 @@ export function upsertContact(s: DbState, input: { name: string; phone?: string;
   if (existing) {
     existing.phoneE164 ??= phoneE164;
     existing.email ??= email;
+    // The language of the customer's latest website interaction becomes their preference.
+    if (input.locale) existing.preferredLocale = input.locale;
     return existing;
   }
-  const contact: Contact = { id: newId("con"), name: input.name.trim(), phoneE164, email, tags: [], createdAt: new Date().toISOString() };
+  const contact: Contact = { id: newId("con"), name: input.name.trim(), phoneE164, email, tags: [], createdAt: new Date().toISOString(), preferredLocale: input.locale ?? "en" };
   s.contacts.push(contact);
   return contact;
 }
@@ -40,6 +43,8 @@ export interface ImportRow {
   status: "new" | "duplicate_existing" | "duplicate_in_file" | "invalid";
   normalizedPhone: string | null;
   matchContactId: string | null;
+  /** Optional "language" column: en or fr. Anything else falls back to English. */
+  locale: Locale;
   reason?: string;
 }
 
@@ -56,7 +61,9 @@ export function previewContactImport(s: Readonly<DbState>, csv: string): ImportR
     const phone = cols[idx("phone")] ?? "";
     const email = (cols[idx("email")] ?? "").toLowerCase();
     const normalizedPhone = phone ? normalizePhone(phone) : null;
-    const row: ImportRow = { line: i + 2, name, phone, email, status: "new", normalizedPhone, matchContactId: null };
+    const lang = (cols[idx("language")] ?? "").toLowerCase();
+    const locale: Locale = lang === "fr" || lang.startsWith("fr") || lang === "français" || lang === "francais" ? "fr" : "en";
+    const row: ImportRow = { line: i + 2, name, phone, email, status: "new", normalizedPhone, matchContactId: null, locale };
     if (!name || (!normalizedPhone && !email)) return { ...row, status: "invalid", reason: "Needs a name and a valid phone or email" };
     const key = normalizedPhone ?? email;
     if (seen.has(key)) return { ...row, status: "duplicate_in_file" };
@@ -73,8 +80,8 @@ export function contactsToCsv(s: Readonly<DbState>): string {
     const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
     return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   };
-  const rows = s.contacts.map((c) => [c.name, c.phoneE164 ?? "", c.email ?? "", c.tags.join(" ")].map(esc).join(","));
-  return ["name,phone,email,tags", ...rows].join("\n");
+  const rows = s.contacts.map((c) => [c.name, c.phoneE164 ?? "", c.email ?? "", c.tags.join(" "), c.preferredLocale ?? "en"].map(esc).join(","));
+  return ["name,phone,email,tags,language", ...rows].join("\n");
 }
 
 /**
@@ -85,7 +92,7 @@ export async function commitContactImport(store: Store, csv: string, tags: strin
   return store.tx((s) => {
     const rows = previewContactImport(s, csv).filter((r) => r.status === "new");
     for (const r of rows)
-      s.contacts.push({ id: newId("con"), name: r.name, phoneE164: r.normalizedPhone, email: r.email || null, tags: [...tags], createdAt: new Date().toISOString() });
+      s.contacts.push({ id: newId("con"), name: r.name, phoneE164: r.normalizedPhone, email: r.email || null, tags: [...tags], createdAt: new Date().toISOString(), preferredLocale: r.locale });
     audit(s, actor, "contacts.import", "contacts", { inserted: rows.length });
     return rows.length;
   });

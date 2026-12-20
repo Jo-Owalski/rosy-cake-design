@@ -15,6 +15,7 @@ export function stripePaymentProvider(secretKey: string): PaymentProvider {
           metadata: { orderId: req.orderId, orderNumber: req.orderNumber },
           payment_intent_data: { metadata: { orderId: req.orderId } },
           customer_email: req.customerEmail ?? undefined,
+          locale: req.locale === "fr" ? "fr-CA" : "en",
           success_url: req.successUrl,
           cancel_url: req.cancelUrl,
         },

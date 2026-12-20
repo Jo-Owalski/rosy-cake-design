@@ -3,6 +3,7 @@ import type { Conversation, DbState, Message } from "@/lib/db/types";
 import { isStopMessage } from "@/lib/domain/consent";
 import { localDate } from "@/lib/domain/dates";
 import type { WhatsAppInbound, WhatsAppProvider, WhatsAppStatus } from "@/lib/providers/whatsapp";
+import { detectLocale, whatsappTemplateLanguage } from "@/lib/i18n/messages";
 import { audit, DomainError, newId } from "./common";
 import { recordConsent } from "./contacts";
 
@@ -61,6 +62,11 @@ export async function handleInbound(store: Store, msg: WhatsAppInbound, deps: In
     if (!contact) {
       contact = { id: newId("con"), name: "WhatsApp contact", phoneE164: msg.fromE164, email: null, tags: ["whatsapp"], createdAt: now.toISOString() };
       s.contacts.push(contact);
+    }
+    // Learn the language from the first clear message; never flip a saved preference automatically.
+    if (!contact.preferredLocale && msg.text) {
+      const detected = detectLocale(msg.text);
+      if (detected) contact.preferredLocale = detected;
     }
     const conv = conversationFor(s, contact.id, "meta", now);
     conv.lastInboundAt = now.toISOString();
@@ -152,13 +158,14 @@ export async function sendOwnerMessage(store: Store, provider: WhatsAppProvider,
   const ctx = store.read((s) => {
     const c = s.conversations.find((x) => x.id === conversationId);
     if (!c) throw new DomainError("Conversation not found", "not_found");
-    return { c, to: s.contacts.find((x) => x.id === c.contactId)?.phoneE164, templates: s.settings.whatsappTemplates };
+    const contact = s.contacts.find((x) => x.id === c.contactId);
+    return { c, to: contact?.phoneE164, lang: whatsappTemplateLanguage[contact?.preferredLocale ?? "en"], templates: s.settings.whatsappTemplates };
   });
   if (!ctx.to) throw new DomainError("This contact has no WhatsApp number.");
   const text = body.trim().slice(0, 2000);
   if (!text) throw new DomainError("Write a message.");
   const inWindow = withinServiceWindow(ctx.c, now);
-  const sent = inWindow ? await provider.sendText(ctx.to, text) : await provider.sendTemplate(ctx.to, ctx.templates.orderUpdate, "en", [text.slice(0, 900)]);
+  const sent = inWindow ? await provider.sendText(ctx.to, text) : await provider.sendTemplate(ctx.to, ctx.templates.orderUpdate, ctx.lang, [text.slice(0, 900)]);
   await store.tx((s) => {
     s.messages.push({ id: newId("msg"), conversationId, direction: "out", origin: "owner_dashboard", providerMessageId: sent.id, status: "sent", body: inWindow ? text : `[template ${ctx.templates.orderUpdate}] ${text}`, mediaKeys: [], createdAt: now.toISOString() });
     const c = s.conversations.find((x) => x.id === conversationId)!;

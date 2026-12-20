@@ -1,4 +1,6 @@
 import type { Store } from "@/lib/db/store";
+import type { Locale } from "@/lib/i18n/config";
+import { flavourLabel, localizeProduct } from "@/lib/i18n/content";
 import type { Cart, DbState } from "@/lib/db/types";
 import { DomainError, newId } from "./common";
 
@@ -53,12 +55,15 @@ export async function clearCart(store: Store, cartId: string) {
 }
 
 /** Cart view with current prices (display only; checkout re-prices on the server). */
-export function cartView(s: Readonly<DbState>, cart: Cart | null) {
+/** Display view of the cart. Text is localized for display only; stored lines keep English values. */
+export function cartView(s: Readonly<DbState>, cart: Cart | null, locale: Locale = "en") {
   const lines = (cart?.lines ?? []).flatMap((l) => {
-    const p = s.products.find((x) => x.id === l.productId);
-    const v = p?.variants.find((x) => x.id === l.variantId);
-    if (!p || !v) return [];
-    return [{ ...l, name: p.name, slug: p.slug, variantLabel: v.label, unitPriceCents: v.priceCents, lineTotalCents: v.priceCents * l.quantity, tone: p.placeholderTone, image: p.images[0] ?? null, leadTimeDays: p.leadTimeDays ?? s.settings.defaultLeadTimeDays }];
+    const raw = s.products.find((x) => x.id === l.productId);
+    if (!raw) return [];
+    const p = localizeProduct(raw, locale);
+    const v = p.variants.find((x) => x.id === l.variantId);
+    if (!v) return [];
+    return [{ ...l, flavour: flavourLabel(raw, l.flavour, locale), name: p.name, slug: p.slug, variantLabel: v.label, unitPriceCents: v.priceCents, lineTotalCents: v.priceCents * l.quantity, tone: p.placeholderTone, image: p.images[0] ?? null, leadTimeDays: p.leadTimeDays ?? s.settings.defaultLeadTimeDays }];
   });
   return { id: cart?.id ?? null, lines, subtotalCents: lines.reduce((n, l) => n + l.lineTotalCents, 0), count: lines.reduce((n, l) => n + l.quantity, 0) };
 }

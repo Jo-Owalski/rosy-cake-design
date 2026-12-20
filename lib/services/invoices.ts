@@ -3,13 +3,13 @@ import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib";
 import type { Store } from "@/lib/db/store";
 import type { Invoice } from "@/lib/db/types";
-import { formatCAD } from "@/lib/domain/money";
+import { documentLabels } from "@/lib/i18n/documents";
+import { fmt, formatMoney } from "@/lib/i18n/format";
 import { DomainError, newId, audit } from "./common";
 import { orderBalance } from "./payments";
 
 type Kind = Invoice["kind"];
 const PREFIX: Record<Kind, string> = { quote: "QUO", invoice: "INV", receipt: "RCT", final_invoice: "INV" };
-const TITLE: Record<Kind, string> = { quote: "QUOTATION", invoice: "INVOICE", receipt: "PAYMENT RECEIPT", final_invoice: "INVOICE — PAID IN FULL" };
 
 /**
  * Issue a financial document with a unique sequential number and an immutable snapshot.
@@ -49,6 +49,7 @@ export async function issueDocument(
           contactEmail: s.settings.contactEmail,
           contactPhone: s.settings.contactPhone,
           taxLabel: s.settings.taxLabel,
+          taxLabelFr: s.settings.fr?.taxLabel,
           interacEmail: s.settings.interacEmail,
         },
       },
@@ -81,7 +82,7 @@ function loadLogo(): Uint8Array | null {
 }
 
 /** Lightweight server-side PDF (pdf-lib only) rendered purely from the stored snapshot. */
-const REPLACE: Record<string, string> = { "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u2190": "<-", "\u2192": "->", "\u00a0": " " };
+const REPLACE: Record<string, string> = { "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u2190": "<-", "\u2192": "->", "\u00a0": " ", "\u202f": " " };
 /** Standard PDF fonts only cover WinAnsi: map common typography and replace anything else (e.g. emoji) safely. */
 function winAnsi(t: string, font: PDFFont) {
   const supported = new Set(font.getCharacterSet());
@@ -93,6 +94,11 @@ export async function renderInvoicePdf(invoice: Invoice, demo: boolean): Promise
   const payments = invoice.snapshot.payments ?? [];
   const quote = invoice.quoteId ? order.quotes.find((q) => q.id === invoice.quoteId) ?? null : null;
   const totals = quote ? quote.totals : order.totals!;
+  // Documents print in the order's language (fallback: the customer's saved language, then English).
+  const locale = order.locale ?? contact.preferredLocale ?? "en";
+  const L = documentLabels[locale];
+  const formatCAD = (cents: number) => formatMoney(cents, locale);
+  const taxLabel = locale === "fr" && business.taxLabelFr ? business.taxLabelFr : business.taxLabel;
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${invoice.number} — ${business.brand.name}`);
   pdf.setCreator(business.brand.name);
@@ -111,22 +117,22 @@ export async function renderInvoicePdf(invoice: Invoice, demo: boolean): Promise
   const text = (t: string, x: number, size = 10, font = sans, color = ink) => page.drawText(winAnsi(t, font), { x, y, size, font, color });
   if (img) page.drawImage(img, { x: 48, y: 676, width: 84, height: 84 });
   y = 742;
-  text(TITLE[invoice.kind], 360, 15, bold, rose);
-  y -= 18; text(`No. ${invoice.number}`, 360);
-  y -= 14; text(`Issued ${invoice.issuedAt.slice(0, 10)}`, 360);
-  y -= 14; text(`Order ${order.number}`, 360);
-  if (quote) { y -= 14; text(`Quote version ${quote.version} · valid until ${quote.expiresAt.slice(0, 10)}`, 360, 9); }
+  text(L.title[invoice.kind], 360, 15, bold, rose);
+  y -= 18; text(fmt(L.number, { number: invoice.number }), 360);
+  y -= 14; text(fmt(L.issued, { date: invoice.issuedAt.slice(0, 10) }), 360);
+  y -= 14; text(fmt(L.order, { number: order.number }), 360);
+  if (quote) { y -= 14; text(fmt(L.quoteVersion, { version: quote.version, date: quote.expiresAt.slice(0, 10) }), 360, 9); }
   y = 662;
   text(business.brand.name, 48, 13, serif);
   y -= 13; text(business.address.slice(0, 95), 48, 8.5, sans, muted);
   y -= 11; text(`${business.contactEmail} · ${business.contactPhone}`, 48, 8.5, sans, muted);
-  y -= 30; text("Customer", 48, 9, bold);
+  y -= 30; text(L.customer, 48, 9, bold);
   y -= 13; text(contact.name, 48);
   y -= 12; text([contact.email, contact.phoneE164].filter(Boolean).join(" · "), 48, 9);
-  y -= 12; text(`${order.fulfillment === "delivery" ? "Delivery" : "Pickup"} on ${order.requestedDate}${order.deliveryAddress ? ` — ${order.deliveryAddress.slice(0, 60)}` : ""}`, 48, 9);
+  y -= 12; text(`${fmt(L.on, { method: order.fulfillment === "delivery" ? L.delivery : L.pickup, date: order.requestedDate })}${order.deliveryAddress ? ` — ${order.deliveryAddress.slice(0, 60)}` : ""}`, 48, 9);
   y -= 28;
   page.drawLine({ start: { x: 48, y: y + 12 }, end: { x: 564, y: y + 12 }, thickness: 0.6, color: rose });
-  text("Description", 48, 9, bold); text("Qty", 400, 9, bold); text("Amount", 480, 9, bold);
+  text(L.description, 48, 9, bold); text(L.qty, 400, 9, bold); text(L.amount, 480, 9, bold);
   y -= 18;
   const lines = quote
     ? quote.lines.map((l) => ({ label: l.description, qty: "1", amount: l.amountCents }))
@@ -139,31 +145,31 @@ export async function renderInvoicePdf(invoice: Invoice, demo: boolean): Promise
   }
   y -= 8;
   const row = (label: string, value: string, f = sans) => { text(label, 340, 10, f); text(value, 480, 10, f); y -= 15; };
-  row("Subtotal", formatCAD(totals.subtotalCents));
-  if (totals.discountCents) row("Discount", `-${formatCAD(totals.discountCents)}`);
-  if (totals.deliveryCents) row("Delivery", formatCAD(totals.deliveryCents));
-  row(business.taxLabel, formatCAD(totals.taxCents));
-  row("Total", formatCAD(totals.totalCents), bold);
-  row("Deposit required", formatCAD(totals.depositCents));
+  row(L.subtotal, formatCAD(totals.subtotalCents));
+  if (totals.discountCents) row(L.discount, `-${formatCAD(totals.discountCents)}`);
+  if (totals.deliveryCents) row(L.deliveryFee, formatCAD(totals.deliveryCents));
+  row(taxLabel, formatCAD(totals.taxCents));
+  row(L.total, formatCAD(totals.totalCents), bold);
+  row(L.deposit, formatCAD(totals.depositCents));
   if (invoice.kind !== "quote") {
-    row("Paid to date", formatCAD(paidCents));
-    row("Balance due", formatCAD(balanceCents), bold);
-    if (order.balanceDueDate && balanceCents > 0) row("Balance due by", order.balanceDueDate);
-    row("Payment status", order.paymentStatus.toUpperCase(), bold);
+    row(L.paid, formatCAD(paidCents));
+    row(L.balance, formatCAD(balanceCents), bold);
+    if (order.balanceDueDate && balanceCents > 0) row(L.balanceBy, order.balanceDueDate);
+    row(L.paymentStatus, L.status[order.paymentStatus], bold);
   }
   if (payments.length && invoice.kind !== "quote") {
-    y -= 10; text("Payments received", 48, 9, bold); y -= 13;
+    y -= 10; text(L.paymentsReceived, 48, 9, bold); y -= 13;
     for (const p of payments.filter((p) => p.state === "succeeded").slice(0, 8)) {
-      const mark = invoice.paymentId === p.id ? "  (this receipt)" : "";
-      text(`${(p.verifiedAt ?? p.createdAt).slice(0, 10)} · ${p.method} · ${formatCAD(p.amountCents)}${p.reference ? ` · ref ${p.reference}` : ""}${mark}`, 48, 9);
+      const mark = invoice.paymentId === p.id ? `  ${L.thisReceipt}` : "";
+      text(`${(p.verifiedAt ?? p.createdAt).slice(0, 10)} · ${L.methods[p.method] ?? p.method} · ${formatCAD(p.amountCents)}${p.reference ? ` · ${L.ref} ${p.reference}` : ""}${mark}`, 48, 9);
       y -= 12;
     }
   }
   if (invoice.kind !== "final_invoice" && balanceCents > 0 && "interacEmail" in business) {
-    y -= 8; text(`Interac e-Transfer: ${(business as { interacEmail?: string }).interacEmail ?? ""} (message: ${order.number}) · card payments via your order link`, 48, 8.5, sans, muted);
+    y -= 8; text(fmt(L.interac, { email: business.interacEmail ?? "", order: order.number }), 48, 8.5, sans, muted);
   }
   y = 70;
-  text("Tax treatment, registration numbers and invoice wording are subject to the owner's accounting review.", 48, 7.5, sans, muted);
-  if (demo) { y -= 12; text("DEMO DOCUMENT — fictional data, not a real invoice or receipt.", 48, 9, bold, rose); }
+  text(L.review, 48, 7.5, sans, muted);
+  if (demo) { y -= 12; text(L.demo, 48, 9, bold, rose); }
   return pdf.save({ useObjectStreams: true });
 }

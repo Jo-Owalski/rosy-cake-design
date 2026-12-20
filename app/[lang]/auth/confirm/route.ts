@@ -1,0 +1,34 @@
+import { createClient } from "@/lib/supabase/server";
+import { type EmailOtpType } from "@supabase/supabase-js";
+import { redirect } from "next/navigation";
+import { type NextRequest } from "next/server";
+import { localeFromPath, defaultLocale, withLocale } from "@/lib/i18n/config";
+
+export async function GET(request: NextRequest) {
+  const { searchParams, pathname } = new URL(request.url);
+  const locale = localeFromPath(pathname) ?? defaultLocale;
+  const token_hash = searchParams.get("token_hash");
+  const type = searchParams.get("type") as EmailOtpType | null;
+  // Project change: only same-site relative paths, prefixed with the locale.
+  const rawNext = searchParams.get("next") ?? "/";
+  const next = withLocale(locale, rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/");
+
+  if (token_hash && type) {
+    const supabase = await createClient();
+
+    const { error } = await supabase.auth.verifyOtp({
+      type,
+      token_hash,
+    });
+    if (!error) {
+      // redirect user to specified redirect URL or root of app
+      redirect(next);
+    } else {
+      // redirect the user to an error page with some instructions
+      redirect(withLocale(locale, `/auth/error?error=${encodeURIComponent(error?.message ?? "")}`));
+    }
+  }
+
+  // redirect the user to an error page with some instructions
+  redirect(withLocale(locale, `/auth/error?error=${encodeURIComponent("No token hash or type")}`));
+}

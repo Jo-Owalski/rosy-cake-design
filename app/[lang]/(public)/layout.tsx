@@ -1,0 +1,48 @@
+import { Suspense } from "react";
+import { CartProvider } from "@/components/cart/cart-context";
+import { SiteHeader } from "@/components/layout/site-header";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { brandCss, readState } from "@/lib/data";
+import { loadCart } from "@/lib/cart-server";
+import { localizeSettings } from "@/lib/i18n/content";
+import { getDictionary, getLocale } from "@/lib/i18n/server";
+
+async function BrandAndBanner() {
+  const [s, t] = await Promise.all([readState((st) => st.settings), getDictionary()]);
+  return (
+    <>
+      <style>{brandCss(s.brand.colors)}</style>
+      {s.isDemoData && (
+        <div role="note" className="bg-ink px-4 py-2 text-center text-xs tracking-wide text-bone">
+          <strong className="font-semibold">{t.common.demo}</strong> — {t.common.demoBanner}
+        </div>
+      )}
+    </>
+  );
+}
+
+async function Footer() {
+  const locale = await getLocale();
+  const [s, t] = await Promise.all([readState((st) => localizeSettings(st.settings, locale)), getDictionary(locale)]);
+  return <SiteFooter s={s} locale={locale} t={t.footer} />;
+}
+
+export default async function PublicLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
+  const t = await getDictionary(locale);
+  const cartPromise = loadCart(locale);
+  return (
+    <CartProvider cartPromise={cartPromise}>
+      <Suspense fallback={<div className="h-8 bg-ink" />}>
+        <BrandAndBanner />
+      </Suspense>
+      <SiteHeader locale={locale} t={t} />
+      <main id="main" className="flex-1">
+        <Suspense fallback={<div className="mx-auto min-h-[60vh] max-w-6xl px-5 py-12" aria-busy="true" />}>{children}</Suspense>
+      </main>
+      <Suspense fallback={<div className="h-64 bg-chocolate" />}>
+        <Footer />
+      </Suspense>
+    </CartProvider>
+  );
+}

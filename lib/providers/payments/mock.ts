@@ -20,7 +20,7 @@ export function mockPaymentProvider(secret: string, appUrl: string): PaymentProv
     name: "mock",
     async createCheckoutSession(req: CheckoutRequest) {
       const sessionId = signMockSession(secret, req.orderId, req.amountCents, Date.now() + 30 * 60_000);
-      const url = `${appUrl}/checkout/mock?session=${encodeURIComponent(sessionId)}&return=${encodeURIComponent(req.successUrl)}`;
+      const url = `${appUrl}/${req.locale ?? "en"}/checkout/mock?session=${encodeURIComponent(sessionId)}&return=${encodeURIComponent(req.successUrl)}`;
       return { url, sessionId };
     },
   };

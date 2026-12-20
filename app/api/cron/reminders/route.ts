@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const wa = getWhatsAppProvider();
   const result = await runDueReminders(getStore(), {
     email: (m) => email.send(m),
-    whatsappTemplate: (to, template, params) => wa.sendTemplate(to, template, "en", params),
+    whatsappTemplate: (to, template, params, lang = "en") => wa.sendTemplate(to, template, lang, params),
   });
   return NextResponse.json({ email: email.name, whatsapp: wa.name, ...result });
 }

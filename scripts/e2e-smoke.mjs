@@ -19,18 +19,38 @@ try {
   const p = await ctx.newPage();
   p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
-  // 1. No horizontal overflow on key pages at 390px
-  for (const path of ["/", "/menu", "/menu/vanilla-celebration-cake", "/custom", "/policies"]) {
-    await p.goto(base + path);
-    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390, `overflow on ${path}`);
-  }
+  // 0. Locale routing: unprefixed paths redirect to a language; French browsers get /fr
+  await p.goto(base + "/menu");
+  assert.match(p.url(), /\/en\/menu$/);
+  const frCtx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: "fr-CA" });
+  const fp = await frCtx.newPage();
+  fp.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await fp.goto(base + "/");
+  assert.match(fp.url(), /\/fr$/);
+  assert.equal(await fp.getAttribute("html", "lang"), "fr-CA");
+
+  // 1. No horizontal overflow on key pages at 390px, in both languages
+  for (const lang of ["en", "fr"])
+    for (const path of ["", "/menu", "/menu/vanilla-celebration-cake", "/custom", "/policies"]) {
+      await p.goto(`${base}/${lang}${path}`);
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390, `overflow on /${lang}${path}`);
+    }
+
+  // 1b. French menu content and the language switcher keep the page and query
+  await fp.goto(base + "/fr/menu/vanilla-celebration-cake?size=var_vanilla_8");
+  assert.equal((await fp.textContent("h1"))?.trim(), "Gâteau de fête à la vanille");
+  await fp.locator('header a[hreflang="en"][data-current]:visible').first().click(); // client switcher (hydrated)
+  await fp.waitForURL(/\/en\/menu\/vanilla-celebration-cake\?size=var_vanilla_8/);
+  await fp.waitForFunction(() => document.querySelector("h1")?.textContent?.trim() === "Vanilla Celebration Cake", null, { timeout: 10000 });
+  assert.equal(await fp.getAttribute("html", "lang"), "en-CA");
+  await frCtx.close();
 
   // 2. Commerce flow: variant via URL -> add to cart -> checkout -> tracking -> mock card payment -> confirmed
-  await p.goto(base + "/menu/vanilla-celebration-cake?size=var_vanilla_8");
+  await p.goto(base + "/en/menu/vanilla-celebration-cake?size=var_vanilla_8");
   assert.equal(await p.getAttribute('[role=radio][aria-checked=true]', "aria-checked"), "true");
   await p.click("text=Add to cart");
   await p.waitForSelector("text=added to your cart");
-  await p.goto(base + "/checkout");
+  await p.goto(base + "/en/checkout");
   await p.fill("#requestedDate", nextOpenDay(9));
   await p.fill("#name", "E2E Tester");
   await p.fill("#email", "e2e@example.com");
@@ -43,7 +63,7 @@ try {
   assert.equal((await p.textContent("h1"))?.trim(), "Confirmed");
 
   // 3. Custom request with description only (no photo)
-  await p.goto(base + "/custom");
+  await p.goto(base + "/en/custom");
   await p.fill("#description", "Two tier ivory cake with sage leaves");
   await p.fill("#requestedDate", nextOpenDay(40));
   await p.fill("#name", "E2E Two");
@@ -52,12 +72,12 @@ try {
   await p.waitForURL(/sent=1/);
 
   // 4. Admin is protected, then reachable after login
-  await p.goto(base + "/admin");
-  assert.match(p.url(), /\/auth\/login/);
+  await p.goto(base + "/en/admin");
+  assert.match(p.url(), /\/en\/auth\/login/);
   await p.fill("#password", password);
   await p.click("button[type=submit]");
-  await p.waitForURL(base + "/admin");
-  for (const path of ["/admin", "/admin/orders", "/admin/catalogue", "/admin/conversations", "/admin/settings"]) {
+  await p.waitForURL(base + "/en/admin");
+  for (const path of ["/en/admin", "/en/admin/orders", "/en/admin/catalogue", "/en/admin/conversations", "/en/admin/settings", "/fr/admin", "/fr/admin/orders", "/fr/admin/settings"]) {
     await p.goto(base + path);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390, `admin overflow on ${path}`);
   }
@@ -67,7 +87,7 @@ try {
   const desk = await browser.newContext({ viewport: { width: 1366, height: 900 }, storageState: await ctx.storageState() });
   const d = await desk.newPage();
   d.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  for (const [path, name] of [["/", "home"], ["/menu", "menu"], ["/admin", "admin"], ["/admin/settings?tab=ai", "settings-ai"]]) {
+  for (const [path, name] of [["/en", "home"], ["/fr", "home-fr"], ["/en/menu", "menu"], ["/fr/menu", "menu-fr"], ["/en/admin", "admin"], ["/fr/admin", "admin-fr"], ["/en/admin/settings?tab=ai", "settings-ai"]]) {
     await d.goto(base + path);
     await d.screenshot({ path: `${process.env.SHOTS ?? "/tmp"}/${name}-1366.png` });
   }

@@ -13,8 +13,8 @@ Meta adapter, signed webhooks, private media, conversation state, AI tools, conf
 Discount rules, consent ledger, segments, email/WhatsApp campaigns, test preview and queue, delivery statuses. Acceptance: expired discount rejected, usage cap atomic, opted-out contact never sent even after audience snapshot, duplicate job does not resend, STOP suppresses channel, marketing never uses utility template.
 ## 6. Hardening
 Mobile/desktop browser tests, accessibility, performance, security, backup/restore, audit logs, cost limits, cron authentication, retention. Test provider outages, invalid signatures, malicious uploads, prompt injection, race conditions, secret rotation. Run lint/typecheck/test/build; report actual results.
-## 8. English / French (approved 2026-12-20, starts after the audit)
-No i18n library (owner choice): typed `en`/`fr` dictionaries, locale cookie + `Accept-Language` fallback, `Intl` `en-CA`/`fr-CA`, header and admin switcher. Bilingual owner-editable content (`_fr` fields), `contacts.preferred_locale`, emails, PDFs, WhatsApp templates per language, AI replies in the customer's language. Acceptance: every page and document renders in both languages with no missing keys (type-checked); switching language keeps the cart and page; a French customer receives French reminders, PDFs and template messages; French text fits at 390px.
+## 8. English / French (approved 2026-12-20, implemented 2026-12-20)
+No i18n library (owner choice): typed `en`/`fr` dictionaries, `/en` `/fr` sub-paths with cookie + `Accept-Language` redirect, `Intl` `en-CA`/`fr-CA`, header and admin switcher. Bilingual owner-editable content (`_fr` fields), `contacts.preferred_locale`, emails, PDFs, WhatsApp templates per language, AI replies in the customer's language. Acceptance: every page and document renders in both languages with no missing keys (type-checked); switching language keeps the cart and page; a French customer receives French reminders, PDFs and template messages; French text fits at 390px.
 ## 7. Live onboarding (not required for mock demo)
 Replace branding and catalogue; verify food licensing, tax, CASL/privacy, policies. Configure Supabase/Vercel, Stripe test then live, Resend verified domain, Meta number/coexistence/templates/webhooks, AI credentials. Confirm owner can reply manually and pause AI; verify payment/reminder and unsubscribe flows with controlled recipients. Enable live only after owner approval. Record blockers and rollback plan.
 
@@ -45,7 +45,11 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - **5. Promotions/communications** 🧪 promotion editor, consent ledger, segments by tag, email/WhatsApp campaigns with per-recipient consent re-check, campaign cron.
 - **6. Hardening** 🟡 security headers, rate limits (in-memory), function privilege lock-down in SQL, CSV-injection-safe export, private media CSP, browser smoke at 390/1366. ⬜ full a11y audit, persistent rate limits, backup/restore drill.
 - **7. Live onboarding** ⛔ owner inputs required.
-- **8. English/French** ⬜ planned, approach approved (no library).
+- **8. English/French** 🧪 implemented in mock mode (no library, Next.js guide): `/en` + `/fr` sub-path routing with `lang()` root param, proxy redirect by cookie/`Accept-Language`, header + admin switcher keeping page and query, typed storefront + admin dictionaries, French overlays for products/sizes/categories/settings/campaigns with English fallback, customer language on contacts (checkout, request, import column, WhatsApp detection) and orders, reminders/campaigns/owner templates/PDFs/Stripe Checkout/assistant in the customer's language, STOP/ARRÊT, sitemap alternates, additive migration `20261220150000_i18n.sql`. French demo menu and policies. ⛔ owner review of French wording; Meta templates approved in `fr`; migration not applied.
+
+## Verified results (2026-12-20, cloud workspace, Node 22.23, after phase 8 English/French)
+- `npx eslint .` → 0 problems · `npx tsc --noEmit` → OK · `npx vitest run` → **87/87 passed** (9 files; new `i18n.test.ts`: dictionary key/placeholder parity, locale routing, Accept-Language, error translation, content fallback, French demo menu, money format, saved customer language, import column, French reminder email, campaign per-language send, assistant language rule, WhatsApp detection without flipping, French PDF) · `next build` → OK (each page prerendered for `en` and `fr`).
+- `npm run e2e` (Chrome, 390px + 1366px) → PASS: `/menu` → `/en/menu`, French browser → `/fr` with `lang="fr-CA"`, no overflow on 5 storefront pages in both languages and 8 admin pages (EN + FR), French product page, switcher keeps page + query, full mock purchase, request, admin login, no console errors.
 
 ## Verified results (2026-12-20, cloud workspace, Node 22.23, after audit)
 - `npx eslint .` → 0 problems · `npx tsc --noEmit` → OK · `npx vitest run` → **70/70 passed** (8 files: domain, services, auth, conversations, ai, commerce, documents, routes) · `next build` → OK (37 routes, Cache Components + partial prerendering).
@@ -59,6 +63,7 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - 2026-12-20 — **Tailwind 4** for the starter (owner chose upgrade over keeping Tailwind 3).
 - 2026-12-20 — **Cache Components on** (starter default); the earlier `false` was reverted as unauthorized.
 - 2026-12-20 — **English + French** required everywhere (owner); **no i18n library**, Next.js dictionary pattern (owner chose on the decision card).
+- 2026-12-20 — EN/FR uses **sub-path URLs** (`/en`, `/fr`) as in the Next.js guide instead of a cookie only: static prerendering per language and separate URLs for search engines. Meta template language codes `en` and `fr`. Demo databases get the seed's French text added (never overwritten).
 - 2026-12-20 — Owner access is invite-only: starter sign-up pages removed; owners are added in Supabase Auth + `admin_profiles`.
 - 2026-12-20 — AI models via the **Vercel AI Gateway** (part of the AI SDK, no extra provider package); registry: mock, Claude Haiku 5.5, Claude Sonnet 5.5 (IDs to re-verify before live).
 - 2026-12-20 — Analytics bars are plain CSS (no chart library added).
@@ -68,7 +73,7 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 
 ## Next steps (in order)
 1. Owner review of this audit; sync verified on the PC (`npm install --legacy-peer-deps=false`, `npm run check`).
-2. Phase 8: English/French.
+2. Owner review of the French wording (storefront, admin, PDFs, reminder texts, demo menu and policies).
 3. Supabase repository adapter (`lib/db/supabase.ts`) using the RPCs; apply both migrations to a hosted **test** project (owner action).
 4. Provider test-mode onboarding (Stripe test, Resend domain, Meta test number + coexistence echo test, AI Gateway key).
 5. CI workflow; persistent rate limiting.

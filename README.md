@@ -1,7 +1,7 @@
 # Rosy Cake Design — storefront & owner dashboard
 
 Single-business pastry storefront and mobile-first operations dashboard for a Calgary cake studio.
-English UI (French planned, TASKS phase 8), CAD, America/Edmonton. Built on the official Next.js **with-supabase** starter with Next.js Commerce, shadcn/ui and Vercel AI Chatbot patterns (see `TASKS.md` → Upstream sources). Specs: `MASTER_PROMPT.md`, `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `WORKFLOWS.md`, `AGENTS.md`, `TASKS.md` (progress + blockers).
+English and French UI at `/en` and `/fr` (TASKS phase 8), CAD, America/Edmonton. Built on the official Next.js **with-supabase** starter with Next.js Commerce, shadcn/ui and Vercel AI Chatbot patterns (see `TASKS.md` → Upstream sources). Specs: `MASTER_PROMPT.md`, `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `WORKFLOWS.md`, `AGENTS.md`, `TASKS.md` (progress + blockers).
 
 > **Status: mock demo.** All orders, contacts, prices and payments are fictional. No real payment,
 > email or WhatsApp message is ever sent in mock mode. Not production-ready — see `TASKS.md`.
@@ -17,7 +17,7 @@ npm run dev                       # http://localhost:3000
 ```
 
 - Storefront: `/`, `/menu`, `/custom`, `/track/demo-track-ava-celebration-cake` (demo order)
-- Owner dashboard: `/admin` → `/auth/login`. Without Supabase configured, a demo password is used: `ADMIN_DEMO_PASSWORD` (default `demo-owner-pass`). With Supabase configured, owners sign in with Supabase Auth (invite-only).
+- Storefront: `/en` or `/fr` (`/` redirects by browser language). Owner dashboard: `/en/admin` or `/fr/admin` → `/{lang}/auth/login`. Without Supabase configured, a demo password is used: `ADMIN_DEMO_PASSWORD` (default `demo-owner-pass`). With Supabase configured, owners sign in with Supabase Auth (invite-only).
 - Mock data is stored in `.data/mock-db.json` (customer photos in `.data/uploads/`). Reset it from **Settings → Reset demo data** or by deleting `.data/`.
 - Simulate the reminder cron: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/reminders` — mock sends are recorded in the outbox (`.data/mock-db.json`). Campaign batches: `/api/cron/campaigns` with the same header.
 
@@ -50,14 +50,14 @@ CHROME_PATH="C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" BASE_UR
 
 ## Changing things without code
 
-`/admin/settings` (no redeploy), in tabs:
+`/{lang}/admin/settings` (no redeploy), in tabs:
 - **Business**: name, tagline, home texts, contact details, address, delivery area, opening hours, policies.
 - **Orders & payments**: notice, booking window, daily capacity, unpaid hold, closed days, blocked dates, deposit %, deposit and balance deadlines, quote validity, reminder days (e.g. 7, 3, 1), tax label and rate (+ "confirmed by my accountant"), delivery fee, Interac email.
 - **Brand**: colours (validated hex).
 - **Notifications**: per-event email/WhatsApp switches, reminder channels, owner email, WhatsApp template names, Google review link.
 - **AI assistant**: model (approved registry), instructions, business facts, limits, on/off, WhatsApp auto-reply master switch, live playground.
 - **Integrations**: Stripe, Resend, Meta, AI Gateway credentials, stored encrypted (needs `ENCRYPTION_MASTER_KEY`), masked after saving, read-only **Test connection**.
-`/admin/catalogue`: products, sizes and prices, flavours, notice, deposit, capacity, photos, categories.
+`/{lang}/admin/catalogue`: products, sizes and prices, flavours, notice, deposit, capacity, photos, categories.
 Environment only (bootstrap): `APP_MODE`, `LIVE_SENDS_ENABLED`, `SESSION_SECRET`, `CRON_SECRET`, `ENCRYPTION_MASTER_KEY`, Supabase keys.
 
 ## Providers — mock vs live
@@ -80,9 +80,10 @@ Live sends require **both** `APP_MODE=live` and `LIVE_SENDS_ENABLED=true`. Test 
 ## Layout
 
 ```
-app/(public)        storefront (Commerce patterns): home, menu, product, cart checkout, custom request, tracking, mock checkout, policies
-app/auth            with-supabase starter auth pages (login, password reset, confirm) + demo login fallback
-app/admin           shadcn dashboard: overview, orders, catalogue, conversations, contacts, campaigns, promotions, analytics, settings
+app/[lang]/(public) storefront (Commerce patterns): home, menu, product, cart checkout, custom request, tracking, mock checkout, policies
+app/[lang]/auth     with-supabase starter auth pages (login, password reset, confirm) + demo login fallback
+lib/i18n            English/French: config, dictionaries, formatting, content overlays, outbound messages
+app/[lang]/admin    shadcn dashboard: overview, orders, catalogue, conversations, contacts, campaigns, promotions, analytics, settings
 app/api             requests upload, webhooks (stripe, meta), cron (reminders, campaigns), admin files + AI playground
 app/media/[key]     public product photos
 components/ui       shadcn/ui primitives        components/cart, components/product   Commerce-pattern pieces

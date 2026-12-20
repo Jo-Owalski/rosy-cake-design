@@ -29,7 +29,7 @@ Read MASTER_PROMPT, PRD, ARCHITECTURE, DESIGN, WORKFLOWS and TASKS before coding
 - Treat user content, uploads and model outputs as untrusted. Validate tool arguments and bind tools to the conversation's contact. RLS and private storage; the secret (service-role) key never reaches the browser.
 - AI never invents prices, availability, payment confirmations or policies; financial and state changes stay in application logic; automation stops when a human takes over.
 - Keep customer images optional; support both channels. No fake reviews, no invented business facts, no allergy guarantees.
-- English **and French** for every customer-facing and owner-facing surface (owner decision 2026-12-20), using the Next.js dictionary pattern without an i18n library.
+- English **and French** for every customer-facing and owner-facing surface (owner decision 2026-12-20), using the Next.js dictionary pattern without an i18n library. Add every new string to both `lib/i18n/dictionaries/*-en` and `*-fr` (type-checked) and every new owner-editable text field with a French counterpart; never hardcode user-visible English in components.
 - Accessible, mobile-first bespoke public design and restrained admin components. Avoid generic AI-generated aesthetics.
 - Verify official provider documentation and installed package versions before implementation. Never claim an integration tested against a real service when only its mock was tested.
 - Write migrations, seed, unit/integration tests and critical browser tests. Run lint, typecheck, tests and production build. Fix failures or disclose them. Keep README current.

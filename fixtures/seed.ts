@@ -61,6 +61,27 @@ export function defaultSettings(): BusinessSettings {
       title: "Cakes made for the moments you'll keep.",
       body: "Celebration cakes, cupcakes and custom designs, baked to order. Tell us about your day and we'll design around it.",
     },
+    fr: {
+      tagline: "Gâteaux sur mesure et pâtisserie, Calgary",
+      serviceArea: "Calgary et les communautés voisines (paramètre de démonstration)",
+      taxLabel: "TPS 5 %",
+      openingHours: [
+        { day: "mar.–ven.", hours: "10 h – 18 h" },
+        { day: "sam.", hours: "9 h – 15 h" },
+        { day: "dim.–lun.", hours: "Fermé" },
+      ],
+      policies: [
+        { title: "Commandes et délais", body: "Les gâteaux standards demandent au moins 3 jours de préavis. Les gâteaux sur mesure et de mariage sont confirmés par soumission. (Politique de démonstration — à remplacer avant le lancement.)" },
+        { title: "Acomptes et paiement", body: "Un acompte confirme votre date. Le solde est dû avant la cueillette ou la livraison. Nous acceptons la carte, le virement Interac et le comptant. (Politique de démonstration.)" },
+        { title: "Allergènes", body: "Notre cuisine manipule le blé, les produits laitiers, les œufs, les noix et le soya. Nous ne pouvons garantir qu'aucun produit est exempt d'allergènes. Parlez-nous de vos besoins alimentaires et nous vous conseillerons honnêtement." },
+        { title: "Modifications et annulations", body: "Communiquez avec nous le plus tôt possible. Les acomptes peuvent être non remboursables à l'approche de la date. (Politique de démonstration — à faire valider par l'entreprise.)" },
+      ],
+      hero: {
+        eyebrow: "Atelier de gâteaux à Calgary",
+        title: "Des gâteaux pour les moments qu'on garde.",
+        body: "Gâteaux de fête, cupcakes et créations sur mesure, préparés sur commande. Parlez-nous de votre journée et nous créerons autour d'elle.",
+      },
+    },
     ai: {
       model: "mock/assistant",
       instructions:
@@ -91,10 +112,10 @@ export function defaultSettings(): BusinessSettings {
 
 export function seedCategories(): Category[] {
   return [
-    { id: "cat_cakes", slug: "cakes", name: "Celebration cakes", description: "Order online with a deposit.", service: "standard", position: 1, published: true },
-    { id: "cat_cupcakes", slug: "cupcakes", name: "Cupcakes", description: "By the dozen.", service: "standard", position: 2, published: true },
-    { id: "cat_custom", slug: "custom", name: "Custom & wedding", description: "Designed with you, priced by quote.", service: "custom", position: 3, published: true },
-    { id: "cat_catering", slug: "catering", name: "Catering", description: "Dessert tables, priced by quote.", service: "catering", position: 4, published: true },
+    { id: "cat_cakes", slug: "cakes", name: "Celebration cakes", description: "Order online with a deposit.", fr: { name: "Gâteaux de fête", description: "Commandez en ligne avec un acompte." }, service: "standard", position: 1, published: true },
+    { id: "cat_cupcakes", slug: "cupcakes", name: "Cupcakes", description: "By the dozen.", fr: { name: "Cupcakes", description: "À la douzaine." }, service: "standard", position: 2, published: true },
+    { id: "cat_custom", slug: "custom", name: "Custom & wedding", description: "Designed with you, priced by quote.", fr: { name: "Sur mesure et mariage", description: "Conçus avec vous, prix sur soumission." }, service: "custom", position: 3, published: true },
+    { id: "cat_catering", slug: "catering", name: "Catering", description: "Dessert tables, priced by quote.", fr: { name: "Traiteur", description: "Tables de desserts, prix sur soumission." }, service: "catering", position: 4, published: true },
   ];
 }
 
@@ -110,8 +131,8 @@ export function seedProducts(): Product[] {
         "Our everyday celebration cake: three layers of vanilla bean sponge with Swiss meringue buttercream. Choose your size and flavour of filling, and add a short inscription.",
       pricing: "fixed",
       variants: [
-        { id: "var_vanilla_6", label: '6" round', servings: "8–10 servings", priceCents: 8500 },
-        { id: "var_vanilla_8", label: '8" round', servings: "14–18 servings", priceCents: 12000 },
+        { id: "var_vanilla_6", label: '6" round', servings: "8–10 servings", fr: { label: 'Rond 6"', servings: "8 à 10 portions" }, priceCents: 8500 },
+        { id: "var_vanilla_8", label: '8" round', servings: "14–18 servings", fr: { label: 'Rond 8"', servings: "14 à 18 portions" }, priceCents: 12000 },
       ],
       flavours: ["Vanilla bean", "Raspberry", "Salted caramel"],
       allowsInscription: true,
@@ -123,6 +144,13 @@ export function seedProducts(): Product[] {
       placeholderTone: "rose",
       images: [],
       allergenNote: "Contains wheat, dairy, eggs.",
+      fr: {
+        name: "Gâteau de fête à la vanille",
+        summary: "Génoise à la vanille de Madagascar, crème au beurre soyeuse et fleurs fraîches.",
+        description: "Notre gâteau de fête de tous les jours : trois étages de génoise à la vanille et crème au beurre meringuée suisse. Choisissez la taille et la garniture, et ajoutez une courte inscription.",
+        allergenNote: "Contient du blé, des produits laitiers et des œufs.",
+        flavours: ["Vanille", "Framboise", "Caramel salé"],
+      },
     },
     {
       id: "prd_choc",
@@ -133,8 +161,8 @@ export function seedProducts(): Product[] {
       description: "Rich chocolate sponge with chocolate buttercream and a dark ganache finish. (Demo product.)",
       pricing: "fixed",
       variants: [
-        { id: "var_choc_6", label: '6" round', servings: "8–10 servings", priceCents: 9500 },
-        { id: "var_choc_8", label: '8" round', servings: "14–18 servings", priceCents: 13500 },
+        { id: "var_choc_6", label: '6" round', servings: "8–10 servings", fr: { label: 'Rond 6"', servings: "8 à 10 portions" }, priceCents: 9500 },
+        { id: "var_choc_8", label: '8" round', servings: "14–18 servings", fr: { label: 'Rond 8"', servings: "14 à 18 portions" }, priceCents: 13500 },
       ],
       flavours: ["Chocolate", "Chocolate & cherry"],
       allowsInscription: true,
@@ -146,6 +174,13 @@ export function seedProducts(): Product[] {
       placeholderTone: "chocolate",
       images: [],
       allergenNote: "Contains wheat, dairy, eggs, soy.",
+      fr: {
+        name: "Gâteau au chocolat noir et ganache",
+        summary: "Étages de cacao intense et coulis de ganache brillante.",
+        description: "Génoise au chocolat, crème au beurre au chocolat et finition de ganache noire. (Produit de démonstration.)",
+        allergenNote: "Contient du blé, des produits laitiers, des œufs et du soya.",
+        flavours: ["Chocolat", "Chocolat et cerise"],
+      },
     },
     {
       id: "prd_cupcakes",
@@ -155,7 +190,7 @@ export function seedProducts(): Product[] {
       summary: "Twelve cupcakes, one flavour per dozen.",
       description: "A dozen cupcakes with piped buttercream. Mix several dozens for parties.",
       pricing: "fixed",
-      variants: [{ id: "var_cup_12", label: "12 cupcakes", servings: "12 pieces", priceCents: 3600 }],
+      variants: [{ id: "var_cup_12", label: "12 cupcakes", servings: "12 pieces", fr: { label: "12 cupcakes", servings: "12 morceaux" }, priceCents: 3600 }],
       flavours: ["Vanilla", "Chocolate", "Pistachio", "Lemon"],
       allowsInscription: false,
       leadTimeDays: 2,
@@ -166,6 +201,13 @@ export function seedProducts(): Product[] {
       placeholderTone: "sage",
       images: [],
       allergenNote: "Contains wheat, dairy, eggs. Pistachio contains tree nuts.",
+      fr: {
+        name: "Cupcakes — à la douzaine",
+        summary: "Douze cupcakes, une saveur par douzaine.",
+        description: "Une douzaine de cupcakes garnis de crème au beurre. Combinez plusieurs douzaines pour vos fêtes.",
+        allergenNote: "Contient du blé, des produits laitiers et des œufs. La pistache contient des noix.",
+        flavours: ["Vanille", "Chocolat", "Pistache", "Citron"],
+      },
     },
     {
       id: "prd_wedding",
@@ -186,6 +228,12 @@ export function seedProducts(): Product[] {
       placeholderTone: "brass",
       images: [],
       allergenNote: "Discussed during design.",
+      fr: {
+        name: "Gâteaux de mariage",
+        summary: "Créations à étages conçues avec vous, prix sur soumission.",
+        description: "Chaque gâteau de mariage est conçu ensemble : étages, saveurs, finition et fleurs. Donnez-nous votre date et vos idées, et nous vous enverrons une soumission.",
+        allergenNote: "Discuté pendant la conception.",
+      },
     },
     {
       id: "prd_catering",
@@ -206,6 +254,12 @@ export function seedProducts(): Product[] {
       placeholderTone: "sage",
       images: [],
       allergenNote: "Discussed during planning.",
+      fr: {
+        name: "Traiteur de desserts",
+        summary: "Tables de desserts et plateaux de pâtisseries pour vos événements.",
+        description: "Des fêtes de bureau aux mariages, nous montons des tables de desserts selon le nombre d'invités et votre thème. Prix sur soumission.",
+        allergenNote: "Discuté pendant la planification.",
+      },
     },
   ];
 }
@@ -218,7 +272,7 @@ export function seedState(now: Date = new Date()): DbState {
   const contacts: Contact[] = [
     { id: "con_ava", name: "Ava Demo", phoneE164: "+14035550101", email: "ava.demo@example.com", tags: ["demo"], createdAt: iso },
     { id: "con_noah", name: "Noah Sample", phoneE164: "+14035550102", email: "noah.sample@example.com", tags: ["demo", "wedding"], createdAt: iso },
-    { id: "con_lea", name: "Léa Fictive", phoneE164: "+15875550103", email: null, tags: ["demo"], createdAt: iso },
+    { id: "con_lea", name: "Léa Fictive", phoneE164: "+15875550103", email: null, tags: ["demo"], createdAt: iso, preferredLocale: "fr" },
   ];
   const vanilla = products[0];
   const line = { productId: vanilla.id, variantId: vanilla.variants[0].id, name: vanilla.name, unitPriceCents: 8500, quantity: 1, lineTotalCents: 8500 };
@@ -297,7 +351,7 @@ export function seedState(now: Date = new Date()): DbState {
       { id: "msg_4", conversationId: "cnv_lea", direction: "out", origin: "assistant", providerMessageId: "wamid.demo4", status: "delivered", body: "Hello! Cupcakes are $36 a dozen and need 2 days' notice. Saturday is open for orders — you can order at our website or tell me the flavour and quantity.", mediaKeys: [], createdAt: iso },
     ],
     campaigns: [
-      { id: "cmp_demo", name: "Valentine's preview (demo)", channel: "email", subject: "Valentine's cakes are open for orders", body: "Hi {{name}}, our Valentine's menu is open. Reply STOP to unsubscribe.", templateName: null, segment: { tags: [] }, status: "draft", createdAt: iso, queuedAt: null },
+      { id: "cmp_demo", name: "Valentine's preview (demo)", channel: "email", subject: "Valentine's cakes are open for orders", body: "Hi {{name}}, our Valentine's menu is open. Reply STOP to unsubscribe.", fr: { subject: "Les gâteaux de la Saint-Valentin sont en commande", body: "Bonjour {{name}}, notre menu de la Saint-Valentin est ouvert. Répondez ARRÊT pour vous désabonner." }, templateName: null, segment: { tags: [] }, status: "draft", createdAt: iso, queuedAt: null },
     ],
     campaignRecipients: [],
     credentials: [],

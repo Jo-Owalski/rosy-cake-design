@@ -7,21 +7,22 @@ import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-export function MobileMenu({ items }: { items: { href: string; label: string }[] }) {
+export function MobileMenu({ items, title, openLabel, navLabel, children }: { items: { href: string; label: string }[]; title: string; openLabel: string; navLabel: string; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu"><Menu className="size-5" /></Button>
+        <Button variant="ghost" size="icon" className="md:hidden" aria-label={openLabel}><Menu className="size-5" /></Button>
       </SheetTrigger>
       <SheetContent side="left" className="bg-ivory">
-        <SheetHeader><SheetTitle className="font-display text-2xl font-normal">Menu</SheetTitle></SheetHeader>
-        <nav aria-label="Mobile">
+        <SheetHeader><SheetTitle className="font-display text-2xl font-normal">{title}</SheetTitle></SheetHeader>
+        <nav aria-label={navLabel}>
           <ul className="grid gap-1 px-4">
-            {[{ href: "/", label: "Home" }, ...items].map((n) => (
+            {items.map((n) => (
               <li key={n.href}><Link href={n.href} onClick={() => setOpen(false)} className="block rounded-md px-2 py-3 text-lg hover:bg-shell">{n.label}</Link></li>
             ))}
           </ul>
+          {children && <div className="mt-4 border-t border-line px-4 pt-2">{children}</div>}
         </nav>
       </SheetContent>
     </Sheet>

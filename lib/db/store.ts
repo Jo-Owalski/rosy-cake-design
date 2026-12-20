@@ -20,7 +20,7 @@ export class Store {
     const file = path.join(dir, "mock-db.json");
     if (existsSync(file)) {
       const data = JSON.parse(readFileSync(file, "utf8")) as DbState;
-      if (data.version === seedState().version) return new Store(data, file);
+      if (data.version === seedState().version) return new Store(addDemoFrench(data), file);
       // Older demo schema: keep a backup, never silently discard it, then reseed.
       renameSync(file, path.join(dir, `mock-db.v${data.version ?? 1}.backup.json`));
     }
@@ -58,4 +58,25 @@ export class Store {
     writeFileSync(tmp, JSON.stringify(this.state, null, 2));
     renameSync(tmp, this.file);
   }
+}
+
+/**
+ * Demo databases created before English/French existed get the seed's French text added,
+ * only where a record still has the seed id and has no French yet. Nothing is overwritten or removed.
+ */
+export function addDemoFrench(data: DbState): DbState {
+  const seed = seedState();
+  if (!data.settings?.isDemoData) return data;
+  const fill = <T extends { id: string; fr?: unknown }>(rows: T[] | undefined, from: T[]) => {
+    for (const row of rows ?? []) {
+      const src = from.find((x) => x.id === row.id);
+      if (src?.fr && row.fr === undefined) row.fr = structuredClone(src.fr);
+    }
+  };
+  fill(data.categories, seed.categories);
+  fill(data.products, seed.products);
+  for (const p of data.products ?? []) fill(p.variants, seed.products.find((x) => x.id === p.id)?.variants ?? []);
+  fill(data.campaigns, seed.campaigns);
+  if (data.settings && data.settings.fr === undefined) data.settings.fr = structuredClone(seed.settings.fr);
+  return data;
 }

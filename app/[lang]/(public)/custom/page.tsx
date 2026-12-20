@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { RequestForm } from "@/components/forms/request-form";
+import { readState } from "@/lib/data";
+import { addDays, localDate } from "@/lib/domain/dates";
+import { fmt } from "@/lib/i18n/format";
+import { getDictionary, getLocale } from "@/lib/i18n/server";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getDictionary();
+  return { title: t.meta.customTitle, description: t.meta.customDescription };
+}
+
+export default async function CustomPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+  const { type } = await searchParams;
+  const kind = type === "catering" ? "catering" : "custom";
+  const locale = await getLocale();
+  const t = await getDictionary(locale);
+  const { lead, deliveryEnabled } = await readState((s) => {
+    const cats = s.categories.filter((c) => c.service === kind).map((c) => c.slug);
+    const leads = s.products.filter((p) => cats.includes(p.category)).map((p) => p.leadTimeDays ?? s.settings.defaultLeadTimeDays);
+    return { lead: leads.length ? Math.max(...leads) : s.settings.defaultLeadTimeDays, deliveryEnabled: s.settings.deliveryEnabled };
+  });
+  return (
+    <div className="mx-auto grid max-w-6xl gap-12 px-5 py-12 md:grid-cols-[0.8fr_1.2fr]">
+      <div>
+        <p className="eyebrow">{kind === "catering" ? t.custom.cateringEyebrow : t.custom.customEyebrow}</p>
+        <h1 className="mt-2 font-display text-5xl">{kind === "catering" ? t.custom.cateringTitle : t.custom.customTitle}</h1>
+        <p className="mt-5 text-muted-foreground">{t.custom.intro}</p>
+        <ol className="mt-8 space-y-4 text-sm">
+          <li><strong>{t.custom.step1}</strong> {t.custom.step1Body}</li>
+          <li><strong>{t.custom.step2}</strong> {t.custom.step2Body}</li>
+          <li><strong>{t.custom.step3}</strong> {t.custom.step3Body}</li>
+        </ol>
+        <p className="mt-8 text-sm text-muted-foreground">{fmt(t.custom.notice, { days: lead })}</p>
+      </div>
+      <div className="border border-line bg-ivory p-5 sm:p-8">
+        <RequestForm kind={kind} locale={locale} t={t.custom} common={t.common} minDate={addDays(localDate(), lead)} deliveryEnabled={deliveryEnabled} />
+      </div>
+    </div>
+  );
+}

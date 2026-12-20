@@ -12,7 +12,7 @@ Maintain these seven Markdown files as durable project memory. If any are missin
 
 
 ## Languages
-The product is bilingual: English and French on the storefront, admin, emails, PDFs, WhatsApp messages/templates and AI replies, with a language switcher and a stored language per customer (owner decision 2026-12-20; no i18n library, Next.js dictionary pattern).
+The product is bilingual: English and French on the storefront, admin, emails, PDFs, WhatsApp messages/templates and AI replies, with a language switcher and a stored language per customer (owner decision 2026-12-20; no i18n library, Next.js dictionary pattern; `/en` and `/fr` URLs).
 
 ## Execution status
 Started 2026-12-20. On 2026-12-20 the owner ordered a mandatory audit: the first build used a blank create-next-app scaffold, which was not authorized. The app was migrated onto the official with-supabase starter with Commerce, shadcn/ui and AI Chatbot patterns. See TASKS.md "Audit 2026-12-20" and the progress log for results, decisions and blockers.

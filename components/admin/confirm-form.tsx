@@ -7,12 +7,13 @@ import {
 import { Button } from "@/components/ui/button";
 
 /** Irreversible or money-related admin actions go through an explicit confirmation dialog. */
-export function ConfirmForm({ action, trigger, title, description, confirmLabel, children, destructive, triggerVariant = "outline" }: {
+export function ConfirmForm({ action, trigger, title, description, confirmLabel, cancelLabel = "Cancel", children, destructive, triggerVariant = "outline" }: {
   action: (form: FormData) => void | Promise<void>;
   trigger: string;
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel?: string;
   children?: React.ReactNode;
   destructive?: boolean;
   triggerVariant?: "outline" | "destructive" | "default" | "secondary" | "ghost";
@@ -30,7 +31,7 @@ export function ConfirmForm({ action, trigger, title, description, confirmLabel,
           </AlertDialogHeader>
           {children}
           <AlertDialogFooter>
-            <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+            <AlertDialogCancel type="button">{cancelLabel}</AlertDialogCancel>
             <Button type="submit" variant={destructive ? "destructive" : "default"}>{confirmLabel}</Button>
           </AlertDialogFooter>
         </form>

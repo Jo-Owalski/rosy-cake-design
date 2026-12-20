@@ -1,6 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasEnvVars } from "../utils";
+import { localeFromPath, stripLocale, withLocale, defaultLocale } from "../i18n/config";
+
+/** Project change: admin paths live under the locale segment (/en/admin, /fr/admin). */
+function isAdminPath(pathname: string) {
+  return stripLocale(pathname).startsWith("/admin");
+}
+function loginUrl(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  url.pathname = withLocale(localeFromPath(request.nextUrl.pathname) ?? defaultLocale, "/auth/login");
+  url.search = "";
+  return url;
+}
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -12,11 +24,8 @@ export async function updateSession(request: NextRequest) {
   if (!hasEnvVars) {
     // Demo mode (no Supabase): optimistic check only. The signed demo cookie is fully
     // verified by requireAdmin() in every admin page, action and route handler.
-    if (request.nextUrl.pathname.startsWith("/admin") && !request.cookies.get("rcd_demo_admin")) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/auth/login";
-      url.search = "";
-      return NextResponse.redirect(url);
+    if (isAdminPath(request.nextUrl.pathname) && !request.cookies.get("rcd_demo_admin")) {
+      return NextResponse.redirect(loginUrl(request));
     }
     return supabaseResponse;
   }
@@ -57,10 +66,8 @@ export async function updateSession(request: NextRequest) {
 
   // Project change: the storefront is public; only the owner dashboard requires a session.
   // Authorization (admin_profiles membership) is re-checked server-side in lib/auth/admin.ts.
-  if (!user && request.nextUrl.pathname.startsWith("/admin")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    return NextResponse.redirect(url);
+  if (!user && isAdminPath(request.nextUrl.pathname)) {
+    return NextResponse.redirect(loginUrl(request));
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.

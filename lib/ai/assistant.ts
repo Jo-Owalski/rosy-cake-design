@@ -9,8 +9,9 @@ export async function generateAssistantReply(
   store: Store,
   input: { conversationId: string; contactId: string; gatewayKey: string | undefined; onHumanReview: (reason: string) => Promise<void> },
 ): Promise<string> {
-  const { settings, history } = store.read((s) => ({
+  const { settings, history, locale } = store.read((s) => ({
     settings: s.settings,
+    locale: s.contacts.find((c) => c.id === input.contactId)?.preferredLocale ?? "en",
     history: s.messages.filter((m) => m.conversationId === input.conversationId).slice(-12),
   }));
   // Minimize personal data: only message text is sent, no phone/email.
@@ -19,7 +20,7 @@ export async function generateAssistantReply(
   );
   const result = await generateText({
     model: getAssistantModel(settings.ai.model, input.gatewayKey),
-    instructions: assistantInstructions(settings),
+    instructions: assistantInstructions(settings, locale),
     messages,
     tools: assistantTools(store, { contactId: input.contactId, conversationId: input.conversationId, mode: "whatsapp", onHumanReview: input.onHumanReview }),
     stopWhen: isStepCount(settings.ai.maxStepsPerReply),

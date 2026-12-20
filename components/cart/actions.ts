@@ -8,6 +8,7 @@ import { z } from "zod";
 import { getStore } from "@/lib/db";
 import { addToCart, updateCartLine } from "@/lib/services/cart";
 import { DomainError } from "@/lib/services/common";
+import { requestLocale, translateError } from "@/lib/i18n/server";
 
 const CART_COOKIE = "rcd_cart";
 
@@ -21,13 +22,14 @@ const addSchema = z.object({
 
 export async function addItem(_prev: string | undefined, form: FormData): Promise<string | undefined> {
   const parsed = addSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return "Please choose a size.";
+  const locale = await requestLocale();
+  if (!parsed.success) return translateError("Please choose a size.", locale);
   const jar = await cookies();
   try {
     const id = await addToCart(getStore(), jar.get(CART_COOKIE)?.value, parsed.data);
     jar.set(CART_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 });
   } catch (e) {
-    return e instanceof DomainError ? e.message : "Could not add to cart.";
+    return translateError(e instanceof DomainError ? e.message : "Could not add to cart.", locale);
   }
   revalidatePath("/", "layout");
   return "added";

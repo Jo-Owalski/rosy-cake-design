@@ -10,28 +10,33 @@ import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail,
 } from "@/components/ui/sidebar";
+import { withLocale, type Locale } from "@/lib/i18n/config";
+import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 
-const GROUPS = [
-  { label: "Shop", items: [
-    { href: "/admin", label: "Overview", icon: LayoutDashboard },
-    { href: "/admin/orders", label: "Orders & quotes", icon: ClipboardList },
-    { href: "/admin/catalogue", label: "Catalogue", icon: Cake },
-    { href: "/admin/promotions", label: "Promotions", icon: Tag },
-    { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+type NavT = AdminDictionary["nav"];
+const groups = (t: NavT, L: (p: string) => string) => [
+  { label: t.shop, items: [
+    { href: L("/admin"), label: t.overview, icon: LayoutDashboard },
+    { href: L("/admin/orders"), label: t.orders, icon: ClipboardList },
+    { href: L("/admin/catalogue"), label: t.catalogue, icon: Cake },
+    { href: L("/admin/promotions"), label: t.promotions, icon: Tag },
+    { href: L("/admin/analytics"), label: t.analytics, icon: BarChart3 },
   ] },
-  { label: "Customers", items: [
-    { href: "/admin/conversations", label: "Conversations", icon: MessagesSquare },
-    { href: "/admin/contacts", label: "Contacts", icon: Contact },
-    { href: "/admin/campaigns", label: "Campaigns", icon: Megaphone },
+  { label: t.customers, items: [
+    { href: L("/admin/conversations"), label: t.conversations, icon: MessagesSquare },
+    { href: L("/admin/contacts"), label: t.contacts, icon: Contact },
+    { href: L("/admin/campaigns"), label: t.campaigns, icon: Megaphone },
   ] },
-  { label: "Business", items: [{ href: "/admin/settings", label: "Settings", icon: Settings }] },
+  { label: t.business, items: [{ href: L("/admin/settings"), label: t.settings, icon: Settings }] },
 ];
 
-function NavGroups({ pathname }: { pathname: string | null }) {
-  const active = (href: string) => pathname !== null && (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+function NavGroups({ pathname, locale, t }: { pathname: string | null; locale: Locale; t: NavT }) {
+  const L = (p: string) => withLocale(locale, p);
+  const home = L("/admin");
+  const active = (href: string) => pathname !== null && (href === home ? pathname === home : pathname.startsWith(href));
   return (
     <>
-      {GROUPS.map((g) => (
+      {groups(t, L).map((g) => (
         <SidebarGroup key={g.label}>
           <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -51,15 +56,15 @@ function NavGroups({ pathname }: { pathname: string | null }) {
   );
 }
 
-function ActiveNav() {
-  return <NavGroups pathname={usePathname()} />;
+function ActiveNav({ locale, t }: { locale: Locale; t: NavT }) {
+  return <NavGroups pathname={usePathname()} locale={locale} t={t} />;
 }
 
-export function AppSidebar({ mode, footer }: { mode: string; footer: React.ReactNode }) {
+export function AppSidebar({ mode, footer, locale, t }: { mode: string; footer: React.ReactNode; locale: Locale; t: NavT }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <Link href="/admin" className="flex items-center gap-2 px-1 py-1.5">
+        <Link href={withLocale(locale, "/admin")} className="flex items-center gap-2 px-1 py-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo.svg" alt="" width={36} height={36} className="size-9 shrink-0" />
           <span className="truncate font-display text-lg uppercase tracking-[0.14em] group-data-[collapsible=icon]:hidden">Rosy Cake</span>
@@ -67,8 +72,8 @@ export function AppSidebar({ mode, footer }: { mode: string; footer: React.React
       </SidebarHeader>
       <SidebarContent>
         {/* The active-link highlight needs the URL, so it streams in; links work immediately. */}
-        <Suspense fallback={<NavGroups pathname={null} />}>
-          <ActiveNav />
+        <Suspense fallback={<NavGroups pathname={null} locale={locale} t={t} />}>
+          <ActiveNav locale={locale} t={t} />
         </Suspense>
       </SidebarContent>
       <SidebarFooter>

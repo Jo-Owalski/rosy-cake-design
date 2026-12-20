@@ -4,6 +4,7 @@ import type { PaymentRecord, RefundRecord } from "@/lib/domain/payments";
 import type { Promotion } from "@/lib/domain/promotions";
 import type { ConsentEvent, Channel } from "@/lib/domain/consent";
 import type { Totals } from "@/lib/domain/pricing";
+import type { Locale } from "@/lib/i18n/config";
 
 export type NotificationEvent = "orderReceived" | "quoteSent" | "paymentReceived" | "orderReady" | "paymentReminder" | "ownerNewRequest";
 
@@ -49,6 +50,15 @@ export interface BusinessSettings {
   taxValidated: boolean;
   whatsappAutoReplyEnabled: boolean;
   googleReviewUrl: string;
+  /** French versions of owner-edited storefront text. Missing fields fall back to English. */
+  fr?: {
+    tagline?: string;
+    serviceArea?: string;
+    taxLabel?: string;
+    openingHours?: { day: string; hours: string }[];
+    policies?: { title: string; body: string }[];
+    hero?: { eyebrow: string; title: string; body: string };
+  };
 }
 
 export interface Category {
@@ -59,6 +69,7 @@ export interface Category {
   service: "standard" | "custom" | "catering";
   position: number;
   published: boolean;
+  fr?: { name?: string; description?: string };
 }
 
 export interface ProductImage {
@@ -75,6 +86,7 @@ export interface Variant {
   label: string;
   servings: string;
   priceCents: Cents;
+  fr?: { label?: string; servings?: string };
 }
 
 export interface Product {
@@ -97,6 +109,8 @@ export interface Product {
   placeholderTone: "rose" | "sage" | "chocolate" | "brass";
   images: ProductImage[];
   allergenNote: string;
+  /** French text; flavours are parallel to the English list (same order). */
+  fr?: { name?: string; summary?: string; description?: string; allergenNote?: string; flavours?: string[] };
 }
 
 export interface Contact {
@@ -106,6 +120,8 @@ export interface Contact {
   email: string | null;
   tags: string[];
   createdAt: string;
+  /** Language for emails, PDFs, WhatsApp templates and AI replies. Default "en". */
+  preferredLocale?: Locale;
 }
 
 export interface OrderItem {
@@ -145,6 +161,8 @@ export interface Order {
   id: string;
   number: string;
   source: "website" | "whatsapp" | "manual";
+  /** Language the order was placed in (copied from the customer). Default "en". */
+  locale?: Locale;
   kind: "standard" | "custom" | "catering";
   contactId: string;
   status: OrderStatus;
@@ -194,7 +212,7 @@ export interface Invoice {
     balanceCents: Cents;
     payments?: PaymentRecord[];
     refunds?: RefundRecord[];
-    business: Pick<BusinessSettings, "brand" | "address" | "contactEmail" | "contactPhone" | "taxLabel"> & { interacEmail?: string };
+    business: Pick<BusinessSettings, "brand" | "address" | "contactEmail" | "contactPhone" | "taxLabel"> & { interacEmail?: string; taxLabelFr?: string };
   };
   issuedAt: string;
 }
@@ -281,6 +299,8 @@ export interface Campaign {
   /** WhatsApp marketing requires an approved Meta *marketing* template. */
   templateName: string | null;
   segment: { tags: string[] };
+  /** Optional French text for contacts whose preferred language is French (English otherwise). */
+  fr?: { subject?: string; body?: string };
   status: "draft" | "queued" | "sending" | "sent";
   createdAt: string;
   queuedAt: string | null;

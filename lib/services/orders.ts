@@ -1,4 +1,5 @@
 import type { Store } from "@/lib/db/store";
+import type { Locale } from "@/lib/i18n/config";
 import type { DbState, Order, OrderMedia, Quote } from "@/lib/db/types";
 import { checkRequestedDate, addDays, localDate } from "@/lib/domain/dates";
 import { canTransition, type OrderStatus } from "@/lib/domain/orders";
@@ -38,6 +39,8 @@ export interface StandardOrderInput {
   promoCode?: string;
   marketingEmail?: boolean;
   marketingWhatsapp?: boolean;
+  /** Language of the storefront the customer used. */
+  locale?: Locale;
   source?: Order["source"];
 }
 
@@ -144,7 +147,7 @@ export async function createStandardOrder(store: Store, input: StandardOrderInpu
       depositBps,
     });
 
-    const contact = upsertContact(s, { name: input.name, phone: input.phone, email: input.email });
+    const contact = upsertContact(s, { name: input.name, phone: input.phone, email: input.email, locale: input.locale });
     if (input.marketingEmail && contact.email) recordConsent(s, contact.id, "email", true, "website order form", "unticked-by-default checkbox");
     if (input.marketingWhatsapp && contact.phoneE164) recordConsent(s, contact.id, "whatsapp", true, "website order form", "unticked-by-default checkbox");
 
@@ -154,6 +157,7 @@ export async function createStandardOrder(store: Store, input: StandardOrderInpu
       {
         kind: "standard",
         source: input.source ?? "website",
+        locale: input.locale ?? contact.preferredLocale ?? "en",
         contactId: contact.id,
         requestedDate: input.requestedDate,
         status: "awaiting_deposit",
@@ -178,6 +182,7 @@ export async function createStandardOrder(store: Store, input: StandardOrderInpu
 }
 
 export interface RequestInput {
+  locale?: Locale;
   kind: "custom" | "catering";
   requestedDate: string;
   name: string;
@@ -206,7 +211,7 @@ export async function createRequest(store: Store, input: RequestInput, now = new
       now,
     });
     if (!date.ok) throw new DomainError(date.reason, "date");
-    const contact = upsertContact(s, { name: input.name, phone: input.phone, email: input.email });
+    const contact = upsertContact(s, { name: input.name, phone: input.phone, email: input.email, locale: input.locale });
     if (input.marketingEmail && contact.email) recordConsent(s, contact.id, "email", true, "website request form", "unticked-by-default checkbox");
     const { token, hash } = newToken();
     const order = baseOrder(
@@ -214,6 +219,7 @@ export async function createRequest(store: Store, input: RequestInput, now = new
       {
         kind: input.kind,
         source: input.source ?? "website",
+        locale: input.locale ?? contact.preferredLocale ?? "en",
         contactId: contact.id,
         requestedDate: input.requestedDate,
         fulfillment: input.fulfillment,
