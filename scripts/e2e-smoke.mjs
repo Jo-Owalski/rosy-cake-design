@@ -54,6 +54,7 @@ try {
   await p.fill("#requestedDate", nextOpenDay(9));
   await p.fill("#name", "E2E Tester");
   await p.fill("#email", "e2e@example.com");
+  await p.fill("#phone", "403 555 0142"); // contact phone is required; WhatsApp = same by default
   await p.click("button[type=submit]");
   await p.waitForURL(/\/track\//);
   await p.click("text=Pay by card");
