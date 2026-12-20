@@ -2,7 +2,7 @@ import type { AdminDictionary } from "./types";
 
 /** Owner dashboard dictionary (French, Canada). Mirrors admin-en.ts (type-checked). */
 const adminFr: AdminDictionary = {
-  layout: { dashboard: "Tableau de bord", ownerDashboard: "Tableau de bord", live: "Mode réel", mock: "Mode simulé", modes: "Stripe {stripe} · courriel {resend} · WhatsApp {meta} · IA {ai}", logout: "Se déconnecter", viewShop: "Voir la boutique" },
+  layout: { dashboard: "Tableau de bord", ownerDashboard: "Tableau de bord", live: "Mode réel", mock: "Mode simulé", modes: "Stripe {stripe} · courriel {resend} · WhatsApp {meta} · IA {ai}", logout: "Se déconnecter", viewShop: "Voir la boutique", language: "Langue", switchLanguage: "View the dashboard in English" },
   nav: { shop: "Boutique", customers: "Clients", business: "Entreprise", overview: "Aperçu", orders: "Commandes et soumissions", catalogue: "Catalogue", promotions: "Promotions", analytics: "Statistiques", conversations: "Conversations", contacts: "Contacts", campaigns: "Campagnes", settings: "Réglages" },
   common: { cancel: "Annuler", save: "Enregistrer", search: "Rechercher", status: "Statut", filter: "Filtrer", email: "Courriel", phone: "Téléphone", date: "Date", type: "Type", description: "Description", name: "Nom", none: "–", demoData: "données de démonstration", via: "par {source}", due: "{amount} dû" },
   status: {

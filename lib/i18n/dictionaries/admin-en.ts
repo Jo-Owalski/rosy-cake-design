@@ -1,6 +1,6 @@
 /** Owner dashboard dictionary (English). French in admin-fr.ts must mirror every key. */
 const adminEn = {
-  layout: { dashboard: "Dashboard", ownerDashboard: "Owner dashboard", live: "Live mode", mock: "Mock mode", modes: "Stripe {stripe} · email {resend} · WhatsApp {meta} · AI {ai}", logout: "Log out", viewShop: "View shop" },
+  layout: { dashboard: "Dashboard", ownerDashboard: "Owner dashboard", live: "Live mode", mock: "Mock mode", modes: "Stripe {stripe} · email {resend} · WhatsApp {meta} · AI {ai}", logout: "Log out", viewShop: "View shop", language: "Language", switchLanguage: "Voir le tableau de bord en français" },
   nav: { shop: "Shop", customers: "Customers", business: "Business", overview: "Overview", orders: "Orders & quotes", catalogue: "Catalogue", promotions: "Promotions", analytics: "Analytics", conversations: "Conversations", contacts: "Contacts", campaigns: "Campaigns", settings: "Settings" },
   common: { cancel: "Cancel", save: "Save", search: "Search", status: "Status", filter: "Filter", email: "Email", phone: "Phone", date: "Date", type: "Type", description: "Description", name: "Name", none: "–", demoData: "demo data", via: "via {source}", due: "{amount} due" },
   status: {

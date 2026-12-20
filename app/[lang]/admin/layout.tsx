@@ -10,7 +10,7 @@ import { env } from "@/lib/config/env";
 import { providerModes } from "@/lib/providers";
 import Link from "next/link";
 import { LanguageSwitcher, LanguageSwitcherFallback } from "@/components/layout/language-switcher";
-import { localeName, withLocale } from "@/lib/i18n/config";
+import { withLocale } from "@/lib/i18n/config";
 import { fmt } from "@/lib/i18n/format";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
 
@@ -30,7 +30,6 @@ async function ModeLabel() {
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
-  const other = locale === "en" ? "fr" : "en";
   return (
     <SidebarProvider>
       <AppSidebar locale={locale} t={a.nav} mode={a.layout.ownerDashboard} footer={<LogoutButton className="w-full justify-start" label={a.layout.logout} />} />
@@ -40,8 +39,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Separator orientation="vertical" className="mr-2 h-4" />
           <Suspense fallback={null}><ModeLabel /></Suspense>
           <div className="ml-auto flex items-center gap-4 text-sm">
-            <Suspense fallback={<LanguageSwitcherFallback target={other} text={localeName[other]} />}>
-              <LanguageSwitcher target={other} text={localeName[other]} label={localeName[other]} />
+            <Suspense fallback={<LanguageSwitcherFallback current={locale} label={a.layout.language} otherLabel={a.layout.switchLanguage} />}>
+              <LanguageSwitcher current={locale} label={a.layout.language} otherLabel={a.layout.switchLanguage} />
             </Suspense>
             <Link href={withLocale(locale, "/")} className="hidden hover:text-rose sm:inline">{a.layout.viewShop}</Link>
           </div>

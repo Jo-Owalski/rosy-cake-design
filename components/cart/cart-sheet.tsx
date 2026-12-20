@@ -25,8 +25,8 @@ export function CartSheet({ locale, t }: { locale: Locale; t: Dictionary["cart"]
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon" className="relative rounded-full" aria-label={cart.count === 1 ? t.openOne : fmt(t.open, { count: cart.count })}>
-          <ShoppingBag className="size-4" />
+        <Button variant="outline" size="icon" className="relative size-11 rounded-full bg-ivory lg:size-10" aria-label={cart.count === 1 ? t.openOne : fmt(t.open, { count: cart.count })}>
+          <ShoppingBag className="size-5" />
           {cart.count > 0 && <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-rose text-[11px] font-semibold text-white">{cart.count}</span>}
         </Button>
       </SheetTrigger>
