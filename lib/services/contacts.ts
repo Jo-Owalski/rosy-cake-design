@@ -143,3 +143,60 @@ export async function setContactNumbers(store: Store, contactId: string, input: 
     audit(s, actor, "contact.numbers", c.id, { whatsapp: !!whatsappE164 });
   });
 }
+
+export type ConsentInfo = { granted: boolean; at: string | null; source: string | null };
+export type ContactListParams = { q?: string; tag?: string; lang?: string; email?: string; whatsapp?: string; sort?: string; page?: number; pageSize?: number };
+export type ContactRow = { contact: Contact; email: ConsentInfo; whatsapp: ConsentInfo; orders: number; conversationId: string | null };
+
+const SORTS = ["name", "-name", "created", "-created", "orders", "-orders"] as const;
+export type ContactSort = (typeof SORTS)[number];
+
+/** Marketing consent on a channel: latest event, unless suppressed (STOP / unsubscribe). */
+export function consentInfo(s: Readonly<DbState>, contactId: string, channel: Channel): ConsentInfo {
+  const last = s.consentEvents.filter((e) => e.contactId === contactId && e.channel === channel).at(-1);
+  const suppressed = s.suppressions.some((x) => x.contactId === contactId && x.channel === channel);
+  return last?.status === "granted" && !suppressed ? { granted: true, at: last.at, source: last.source } : { granted: false, at: null, source: null };
+}
+
+/**
+ * Server-side list for the contacts table: search (name, email, phone, WhatsApp, tag), filters
+ * (tag, language, consent per channel), sort and pages of 20. Unknown values are ignored.
+ */
+export function listContacts(s: Readonly<DbState>, p: ContactListParams = {}) {
+  const q = (p.q ?? "").toLowerCase().trim();
+  const digits = q.replace(/\D/g, "");
+  const yesNo = (v?: string) => (v === "yes" ? true : v === "no" ? false : undefined);
+  const wantEmail = yesNo(p.email);
+  const wantWa = yesNo(p.whatsapp);
+  let rows: ContactRow[] = s.contacts.map((c) => ({
+    contact: c,
+    email: consentInfo(s, c.id, "email"),
+    whatsapp: consentInfo(s, c.id, "whatsapp"),
+    orders: s.orders.filter((o) => o.contactId === c.id).length,
+    conversationId: s.conversations.find((x) => x.contactId === c.id)?.id ?? null,
+  }));
+  rows = rows.filter(({ contact: c, email, whatsapp }) => {
+    if (q) {
+      const text = `${c.name} ${c.email ?? ""} ${c.tags.join(" ")}`.toLowerCase();
+      const numbers = `${c.phoneE164 ?? ""} ${c.whatsappE164 ?? ""}`.replace(/\D/g, "");
+      if (!text.includes(q) && !(digits.length >= 3 && numbers.includes(digits))) return false;
+    }
+    if (p.tag && !c.tags.includes(p.tag)) return false;
+    if ((p.lang === "en" || p.lang === "fr") && (c.preferredLocale ?? "en") !== p.lang) return false;
+    if (wantEmail !== undefined && email.granted !== wantEmail) return false;
+    if (wantWa !== undefined && whatsapp.granted !== wantWa) return false;
+    return true;
+  });
+  const sort: ContactSort = (SORTS as readonly string[]).includes(p.sort ?? "") ? (p.sort as ContactSort) : "-created";
+  const dir = sort.startsWith("-") ? -1 : 1;
+  const key = sort.replace("-", "");
+  rows.sort((a, b) => {
+    const v = key === "name" ? a.contact.name.localeCompare(b.contact.name, "fr") : key === "orders" ? a.orders - b.orders : a.contact.createdAt.localeCompare(b.contact.createdAt);
+    return v * dir || a.contact.id.localeCompare(b.contact.id);
+  });
+  const pageSize = p.pageSize ?? 20;
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, Math.floor(p.page ?? 1)), pages);
+  return { rows: rows.slice((page - 1) * pageSize, page * pageSize), total, page, pages, pageSize, sort, tags: [...new Set(s.contacts.flatMap((c) => c.tags))].sort() };
+}

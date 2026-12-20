@@ -34,7 +34,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   const { rows, capacity } = await readAdmin((s) => ({
     rows: s.orders
       .map((o) => ({ o, c: s.contacts.find((c) => c.id === o.contactId)!, b: orderBalance(s, o.id) }))
-      .filter(({ o, c }) => (!sp.status || o.status === sp.status) && (!q || [o.number, c.name, c.email ?? "", c.phoneE164 ?? "", o.description].join(" ").toLowerCase().includes(q)))
+      .filter(({ o, c }) => (!sp.status || o.status === sp.status) && (!sp.contact || o.contactId === sp.contact) && (!q || [o.number, c.name, c.email ?? "", c.phoneE164 ?? "", o.description].join(" ").toLowerCase().includes(q)))
       .sort((a, b) => a.o.requestedDate.localeCompare(b.o.requestedDate)),
     capacity: s.settings.dailyCapacity,
   }));

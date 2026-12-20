@@ -78,6 +78,7 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - 2026-12-20 — French term for pickup = « Retrait » (verb « récupérer »), never « cueillette » (owner).
 - 2026-12-20 — Contact phone and WhatsApp number are separate (contacts.whatsapp_e164, additive migration 20261220160000 written, not applied); all WhatsApp sends use the WhatsApp number; phones validated to E.164 server-side; separate WhatsApp Business number in Business settings (owner request).
 - 2026-12-20 — WhatsApp templates are stored records with Meta submission and status check (owner click only, audited, mock-simulated); campaigns pick an approved MARKETING template from a list; tags chosen from existing contact tags (owner request). Meta template API not tested against Meta.
+- 2026-12-20 — Admin lists use a server-side data table (URL params, no table library; @tanstack/react-table not added): contacts done; orders, catalogue, campaigns and promotions to follow (owner request).
 - 2026-12-20 — Admin create/edit forms open in modals (Dialog for short forms, right Sheet for product, campaign and contact import); WhatsApp template names move from Settings → Notifications to a dedicated Admin → WhatsApp templates page (single source `settings.whatsappTemplates`) (owner request).
 
 ## Next steps (in order)

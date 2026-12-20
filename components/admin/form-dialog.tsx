@@ -15,8 +15,11 @@ const PENDING = "rcd-pending-form";
  * redirects back with ?msg= or ?error=: on ?msg= the modal closes (FlashToast shows the
  * toast); on ?error= it stays open and repeats the error inside the modal.
  */
-export function FormDialog({ trigger, title, description, kind = "dialog", triggerVariant = "outline", triggerSize = "sm", defaultOpen = false, children }: {
-  trigger: React.ReactNode;
+export function FormDialog({ trigger, title, description, kind = "dialog", triggerVariant = "outline", triggerSize = "sm", defaultOpen = false, open: openProp, onOpenChange: onOpenProp, children }: {
+  /** Omit when the modal is opened from elsewhere (e.g. a row action menu) through `open`. */
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description?: string;
   kind?: "dialog" | "sheet";
@@ -26,7 +29,9 @@ export function FormDialog({ trigger, title, description, kind = "dialog", trigg
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [inner, setInner] = useState(defaultOpen);
+  const open = openProp ?? inner;
+  const setOpen = (v: boolean) => { onOpenProp?.(v); if (openProp === undefined) setInner(v); };
   const [error, setError] = useState<string | null>(null);
   const params = useSearchParams();
   const msg = params.get("msg");
@@ -40,20 +45,24 @@ export function FormDialog({ trigger, title, description, kind = "dialog", trigg
     if (!open && !pending) return;
     if (pending && (msg || err)) sessionStorage.removeItem(PENDING);
     // Syncing with the server action's redirect result (an external system), not derived render state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (msg) { setOpen(false); setError(null); }
-    else if (err) { setOpen(true); setError(err); }
-  }, [msg, err, open, key]);
+    const apply = (v: boolean, e: string | null) => {
+      onOpenProp?.(v);
+      if (openProp === undefined) setInner(v);
+      setError(e);
+    };
+    if (msg) apply(false, null);
+    else if (err) apply(true, err);
+  }, [msg, err, open, key, onOpenProp, openProp]);
   const remember = () => sessionStorage.setItem(PENDING, key);
 
   const onOpenChange = (next: boolean) => { setOpen(next); if (!next) setError(null); };
-  const button = <Button type="button" variant={triggerVariant} size={triggerSize}>{trigger}</Button>;
+  const button = trigger ? <Button type="button" variant={triggerVariant} size={triggerSize}>{trigger}</Button> : null;
   const alert = error ? <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null;
 
   if (kind === "sheet")
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetTrigger asChild>{button}</SheetTrigger>
+        {button && <SheetTrigger asChild>{button}</SheetTrigger>}
         <SheetContent side="right" className="w-full gap-0 overflow-y-auto sm:max-w-2xl" onSubmitCapture={remember}>
           <SheetHeader className="border-b border-line">
             <SheetTitle className="font-display text-2xl">{title}</SheetTitle>
@@ -66,7 +75,7 @@ export function FormDialog({ trigger, title, description, kind = "dialog", trigg
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>{button}</DialogTrigger>
+      {button && <DialogTrigger asChild>{button}</DialogTrigger>}
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" onSubmitCapture={remember}>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">{title}</DialogTitle>
