@@ -155,6 +155,8 @@ const adminFr: AdminDictionary = {
     byQuote: "sur soumission",
     photos: "Photos",
     remove: "Retirer",
+    removePhotoTitle: "Retirer cette photo?",
+    removePhotoDescription: "La photo est retirée de la fiche produit. Pour l'afficher de nouveau, il faudra la téléverser encore une fois.",
     photoLabel: "Photo (JPEG, PNG, WebP, 8 Mo max.)",
     alt: "Texte alternatif",
     altPlaceholder: "Gâteau ivoire à deux étages avec des roses",

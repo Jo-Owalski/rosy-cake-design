@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/admin/fields";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,7 +53,7 @@ function CampaignForm({ c, ctx }: { c?: Campaign; ctx: FormCtx }) {
           <div className="grid gap-2"><Label htmlFor={`${id}-bfr`}>{t.bodyFr}</Label><Textarea id={`${id}-bfr`} name="bodyFr" lang="fr" defaultValue={c?.fr?.body} className="min-h-28" /></div>
         </div>
       </details>
-      <StickyFormFooter><Button>{t.saveDraft}</Button></StickyFormFooter>
+      <StickyFormFooter><SubmitButton className="ml-auto">{t.saveDraft}</SubmitButton></StickyFormFooter>
     </form>
   );
 }
@@ -103,7 +103,7 @@ export default async function Campaigns() {
                   <FormDialog kind="sheet" trigger={a.common.edit} title={c.name}>
                     <CampaignForm c={c} ctx={ctx} />
                   </FormDialog>
-                  {c.channel === "email" && <form action={testCampaignAction.bind(null, c.id)}><Button size="sm" variant="outline">{t.test}</Button></form>}
+                  {c.channel === "email" && <form action={testCampaignAction.bind(null, c.id)}><SubmitButton size="sm" variant="outline">{t.test}</SubmitButton></form>}
                   <ConfirmForm action={queueCampaignAction.bind(null, c.id)} trigger={fmt(t.sendTo, { n: audienceCount })} triggerVariant="default" title={fmt(t.confirmTitle, { name: c.name, n: audienceCount })} description={t.confirmDescription} confirmLabel={t.confirm} cancelLabel={a.common.cancel}>
                     <input type="hidden" name="confirmedCount" value={audienceCount} />
                   </ConfirmForm>

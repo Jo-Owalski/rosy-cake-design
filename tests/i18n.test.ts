@@ -197,3 +197,24 @@ describe("WhatsApp template specs", () => {
     expect(JSON.stringify([fr, adminFr]).toLowerCase()).not.toContain("cueillette");
   });
 });
+
+describe("no English left on French pages", () => {
+  const ENGLISH = /\b(Save|Cancel|Edit|Delete|Search|Submit|Close|Loading|Settings|Preview|Previous|Next|Reset|Upload|Remove)\b/;
+  const values = (o: unknown, path = ""): [string, string][] =>
+    typeof o === "string" ? [[path, o]] : o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => values(v, path ? `${path}.${k}` : k)) : [];
+
+  it("French dictionaries contain no common English UI words", () => {
+    const hits = [...values(fr, "fr"), ...values(adminFr, "adminFr")].filter(([path, v]) => ENGLISH.test(v) && !/switchTo|switchLanguage/.test(path));
+    expect(hits).toEqual([]);
+  });
+
+  it("admin and storefront components have no hard-coded English button text", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const files: string[] = [];
+    const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith(".tsx")) files.push(p); } };
+    ["app", "components"].forEach(walk);
+    const literal = />\s*(Save|Cancel|Edit|Delete|Search|Submit|Close|Preview|Previous|Next|Reset)\s*</;
+    expect(files.filter((f) => !f.includes(`${join("components", "ui")}`) && literal.test(readFileSync(f, "utf8")))).toEqual([]);
+  });
+});

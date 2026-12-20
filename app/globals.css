@@ -126,6 +126,8 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground; -webkit-font-smoothing: antialiased; line-height: 1.6; }
   :focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+  /* Required fields: a quiet asterisk after the label (label followed by, or grouped with, a required control). */
+  :where(div):has(> [data-slot="label"]):has(> [required], > div > [required]) > [data-slot="label"]::after { content: " *"; color: var(--rose); font-weight: 600; }
   h1, h2, h3, h4 { font-weight: 600; text-wrap: balance; }
   p, li, dd { text-wrap: pretty; }
   ::selection { background: var(--shell); color: var(--rose-deep); }

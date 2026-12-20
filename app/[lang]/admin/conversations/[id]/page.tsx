@@ -1,6 +1,6 @@
+import { SubmitButton } from "@/components/admin/fields";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { MockNote, PageHeader, StatusBadge } from "@/components/admin/ui";
@@ -36,7 +36,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         <div className="flex items-center gap-2">
           <StatusBadge status={d.c.mode} />
           <form action={takeoverAction.bind(null, d.c.id, d.c.mode === "auto" ? "human" : "auto")}>
-            <Button size="sm" variant={d.c.mode === "auto" ? "default" : "outline"}>{d.c.mode === "auto" ? t.takeOver : t.handBack}</Button>
+            <SubmitButton size="sm" variant={d.c.mode === "auto" ? "default" : "outline"}>{d.c.mode === "auto" ? t.takeOver : t.handBack}</SubmitButton>
           </form>
         </div>
       </PageHeader>
@@ -58,7 +58,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
               <Textarea name="body" required maxLength={2000} placeholder={open ? t.writeReply : fmt(t.windowClosed, { template: d.template })} aria-label={t.reply} />
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">{t.replyNote}</p>
-                <Button size="sm">{t.send}</Button>
+                <SubmitButton size="sm">{t.send}</SubmitButton>
               </div>
             </form>
           </CardContent>

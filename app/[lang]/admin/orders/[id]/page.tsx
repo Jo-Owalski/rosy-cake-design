@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmForm } from "@/components/admin/confirm-form";
 import { FormDialog } from "@/components/admin/form-dialog";
+import { FormActions, MoneyInput, PercentInput, SubmitButton } from "@/components/admin/fields";
 import { MockNote, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
 import { readAdmin } from "@/lib/admin/run";
 import { nextStatuses, ORDER_STATUSES } from "@/lib/domain/orders";
@@ -91,11 +91,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                   <form action={quoteAction.bind(null, order.id)} className="grid gap-3">
                     <div className="grid gap-2"><Label htmlFor="lines">{t.linesLabel}</Label><Textarea id="lines" name="lines" required className="font-mono text-sm" placeholder={t.linesPlaceholder} /></div>
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="grid gap-2"><Label htmlFor="depositPct">{t.depositPct}</Label><Input id="depositPct" name="depositPct" type="number" min={0} max={100} placeholder={t.defaultPlaceholder} /></div>
+                      <div className="grid gap-2"><Label htmlFor="depositPct">{t.depositPct}</Label><PercentInput id="depositPct" name="depositPct" placeholder={t.defaultPlaceholder} /></div>
                       <div className="grid gap-2"><Label htmlFor="validDays">{t.validDays}</Label><Input id="validDays" name="validDays" type="number" min={1} max={60} placeholder={String(settings.quoteValidityDays)} /></div>
                     </div>
                     <div className="grid gap-2"><Label htmlFor="notes">{t.noteToCustomer}</Label><Input id="notes" name="notes" /></div>
-                    <div><Button>{t.saveQuote}</Button></div>
+                    <FormActions><SubmitButton>{t.saveQuote}</SubmitButton></FormActions>
                   </form>
                 </FormDialog>
               </CardContent>
@@ -145,11 +145,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                     <form action={paymentAction.bind(null, order.id)} className="grid gap-3">
                       <div className="grid grid-cols-2 gap-2">
                         <select name="method" className={selectClass} aria-label={t.method}><option value="interac">{t.interac}</option><option value="cash">{t.cash}</option></select>
-                        <Input name="amount" defaultValue={(dueNowCents / 100).toFixed(2)} aria-label={t.amountCad} />
+                        <MoneyInput name="amount" required defaultValue={(dueNowCents / 100).toFixed(2)} aria-label={t.amountCad} />
                       </div>
                       <Input name="reference" required placeholder={t.referencePlaceholder} aria-label={t.reference} />
-                      <label className="flex items-start gap-2 text-xs"><input type="checkbox" name="verified" required className="mt-0.5" />{t.verified}</label>
-                      <div><Button>{t.recordPayment}</Button></div>
+                      <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="verified" required className="mt-0.5 size-4 accent-[var(--rose)]" />{t.verified}</label>
+                      <FormActions><SubmitButton>{t.recordPayment}</SubmitButton></FormActions>
                     </form>
                     </FormDialog>
                     </div>
@@ -158,7 +158,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                     <div className="mt-3">
                       <ConfirmForm action={refundAction.bind(null, order.id)} trigger={t.refundTrigger} title={t.refundTrigger} description={t.refundDescription} confirmLabel={t.refundConfirm} cancelLabel={a.common.cancel} destructive>
                         <select name="paymentId" className={selectClass} aria-label={t.payment}>{payments.map((p) => <option key={p.id} value={p.id}>{formatCAD(p.amountCents)} · {t.methods[p.method]}</option>)}</select>
-                        <Input name="amount" placeholder={t.amount} aria-label={t.refundAmount} required />
+                        <MoneyInput name="amount" placeholder={t.amount} aria-label={t.refundAmount} required />
                         <Input name="reason" placeholder={t.reason} aria-label={t.reason} required />
                       </ConfirmForm>
                     </div>
@@ -175,15 +175,15 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                 <ul className="mb-3 text-sm">{invoices.map((i) => <li key={i.id}><a className="underline" href={`/api/admin/invoice/${i.id}`} target="_blank" rel="noreferrer">{a.docs[i.kind]} {i.number}</a> <span className="text-xs text-muted-foreground">{i.issuedAt.slice(0, 10)}</span></li>)}</ul>
               )}
               <div className="flex flex-wrap gap-2">
-                {latestQuote && <form action={docAction}><input type="hidden" name="kind" value="quote" /><Button size="sm" variant="outline">{t.issueQuote}</Button></form>}
-                {order.totals && <form action={docAction}><input type="hidden" name="kind" value="invoice" /><Button size="sm" variant="outline">{t.issueInvoice}</Button></form>}
-                {order.totals && outstandingCents === 0 && paidCents > 0 && <form action={docAction}><input type="hidden" name="kind" value="final_invoice" /><Button size="sm" variant="outline">{t.issueFinal}</Button></form>}
+                {latestQuote && <form action={docAction}><input type="hidden" name="kind" value="quote" /><SubmitButton size="sm" variant="outline">{t.issueQuote}</SubmitButton></form>}
+                {order.totals && <form action={docAction}><input type="hidden" name="kind" value="invoice" /><SubmitButton size="sm" variant="outline">{t.issueInvoice}</SubmitButton></form>}
+                {order.totals && outstandingCents === 0 && paidCents > 0 && <form action={docAction}><input type="hidden" name="kind" value="final_invoice" /><SubmitButton size="sm" variant="outline">{t.issueFinal}</SubmitButton></form>}
               </div>
               {payments.length > 0 && (
                 <form action={docAction} className="mt-3 flex gap-2">
                   <input type="hidden" name="kind" value="receipt" />
                   <select name="paymentId" className={selectClass} aria-label={t.receiptFor}>{payments.map((p) => <option key={p.id} value={p.id}>{formatCAD(p.amountCents)} · {t.methods[p.method]} · {p.verifiedAt?.slice(0, 10)}</option>)}</select>
-                  <Button size="sm" variant="outline">{t.receipt}</Button>
+                  <SubmitButton size="sm" variant="outline">{t.receipt}</SubmitButton>
                 </form>
               )}
               <p className="mt-3 text-xs text-muted-foreground">{fmt(t.frozenNote, { language: a.languages[order.locale ?? "en"] })}</p>
@@ -200,7 +200,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                   <optgroup label={t.override}>{ORDER_STATUSES.filter((s) => !next.includes(s) && s !== order.status && s !== "cancelled").map((s) => <option key={s} value={s}>{a.status[s]}</option>)}</optgroup>
                 </select>
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="override" /> {t.allowOverride}</label>
-                <Button size="sm" variant="outline">{t.updateStatus}</Button>
+                <SubmitButton size="sm" variant="outline">{t.updateStatus}</SubmitButton>
               </form>
               {order.status !== "cancelled" && (
                 <div className="mt-3">

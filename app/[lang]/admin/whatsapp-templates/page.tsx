@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { FormActions, SubmitButton } from "@/components/admin/fields";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,7 +78,7 @@ function EditForm({ r, t, a }: { r: WhatsappTemplateRecord; t: T; a: AdminDictio
         </fieldset>
       ))}
       <p className="text-xs text-muted-foreground">{t.bodyHint}</p>
-      <div><Button>{a.common.save}</Button></div>
+      <FormActions><SubmitButton>{a.common.save}</SubmitButton></FormActions>
     </form>
   );
 }
@@ -141,7 +141,7 @@ export default async function WhatsappTemplates() {
                           <ConfirmForm action={submitWhatsappTemplateAction.bind(null, r.key)} trigger={anySubmitted ? t.resubmitAction : t.submitAction} triggerVariant="outline" title={fmt(t.submitTitle, { name: r.name })} description={t.submitDescription} confirmLabel={t.submitConfirm} cancelLabel={a.common.cancel} />
                         )}
                         {anySubmitted && (
-                          <form action={refreshWhatsappTemplateAction.bind(null, r.key)}><Button size="sm" variant="ghost">{t.refreshAction}</Button></form>
+                          <form action={refreshWhatsappTemplateAction.bind(null, r.key)}><SubmitButton size="sm" variant="ghost">{t.refreshAction}</SubmitButton></form>
                         )}
                       </div>
                     </TableCell>

@@ -1,9 +1,10 @@
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
+import { PageHeader, StatusBadge } from "@/components/admin/ui";
 import { FormDialog } from "@/components/admin/form-dialog";
+import { DiscountFields, FormActions, MoneyInput, SubmitButton, SwitchField } from "@/components/admin/fields";
+import { localDate } from "@/lib/domain/dates";
 import { readAdmin } from "@/lib/admin/run";
 import { createPromotionAction, promotionToggleAction } from "../_actions/customers";
 import { formatMoney, formatPercentBps } from "@/lib/i18n/format";
@@ -26,14 +27,13 @@ export default async function Promotions() {
           <form action={createPromotionAction} className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2 sm:col-span-2"><Label htmlFor="pn">{a.common.name}</Label><Input id="pn" name="name" required /></div>
             <div className="grid gap-2"><Label htmlFor="pc">{t.code}</Label><Input id="pc" name="code" placeholder="SPRING10" /></div>
-            <div className="grid gap-2"><Label htmlFor="pk">{a.common.type}</Label><select id="pk" name="kind" className={selectClass}><option value="percent">{t.percent}</option><option value="fixed">{t.fixed}</option></select></div>
-            <div className="grid gap-2"><Label htmlFor="pv">{t.value}</Label><Input id="pv" name="value" required /></div>
-            <div className="grid gap-2"><Label htmlFor="pm">{t.minSpend}</Label><Input id="pm" name="minSpend" defaultValue="0" /></div>
-            <div className="grid gap-2"><Label htmlFor="ps">{t.starts}</Label><Input id="ps" name="startsAt" type="date" /></div>
-            <div className="grid gap-2"><Label htmlFor="pe">{t.ends}</Label><Input id="pe" name="endsAt" type="date" /></div>
+            <DiscountFields labels={{ type: a.common.type, percent: t.percent, fixed: t.fixed, value: t.value }} />
+            <div className="grid gap-2"><Label htmlFor="pm">{t.minSpend}</Label><MoneyInput id="pm" name="minSpend" defaultValue="0.00" /></div>
+            <div className="grid gap-2"><Label htmlFor="ps">{t.starts}</Label><Input id="ps" name="startsAt" type="date" min={localDate()} /></div>
+            <div className="grid gap-2"><Label htmlFor="pe">{t.ends}</Label><Input id="pe" name="endsAt" type="date" min={localDate()} /></div>
             <div className="grid gap-2"><Label htmlFor="pu">{t.limit}</Label><Input id="pu" name="usageLimit" type="number" min={1} /></div>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="showOnStorefront" />{t.storefront}</label>
-            <div className="sm:col-span-2"><Button>{t.create}</Button></div>
+            <SwitchField name="showOnStorefront" label={t.storefront} className="sm:col-span-2" />
+            <FormActions><SubmitButton>{t.create}</SubmitButton></FormActions>
           </form>
         </FormDialog>
       </PageHeader>
@@ -50,7 +50,7 @@ export default async function Promotions() {
                 <TableCell>{p.usageCount}{p.usageLimit ? ` / ${p.usageLimit}` : ""}</TableCell>
                 <TableCell className="text-xs">{p.startsAt?.slice(0, 10) ?? "–"} → {p.endsAt?.slice(0, 10) ?? "–"}</TableCell>
                 <TableCell><StatusBadge status={p.active ? "active" : "paused"} /></TableCell>
-                <TableCell><form action={promotionToggleAction.bind(null, p.id)}><Button size="sm" variant="ghost">{p.active ? t.pause : t.activate}</Button></form></TableCell>
+                <TableCell><form action={promotionToggleAction.bind(null, p.id)}><SubmitButton size="sm" variant="ghost">{p.active ? t.pause : t.activate}</SubmitButton></form></TableCell>
               </TableRow>
             ))}
           </TableBody>

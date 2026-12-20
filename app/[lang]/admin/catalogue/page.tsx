@@ -1,11 +1,12 @@
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
 import { FormDialog, StickyFormFooter } from "@/components/admin/form-dialog";
+import { ConfirmForm } from "@/components/admin/confirm-form";
+import { FormActions, PercentInput, SubmitButton, SwitchField } from "@/components/admin/fields";
 import { readAdmin } from "@/lib/admin/run";
 import type { Category, Product } from "@/lib/db/types";
 import { removeProductImageAction, saveCategoryAction, saveProductAction, uploadProductImageAction } from "../_actions/catalogue";
@@ -36,13 +37,13 @@ function ProductForm({ p, categories, t }: { p?: Product; categories: Category[]
       <div className="grid gap-2"><Label htmlFor={`${id}-all`}>{t.allergen}</Label><Input id={`${id}-all`} name="allergenNote" defaultValue={p?.allergenNote ?? t.allergenDefault} /></div>
       <div className="grid grid-cols-3 gap-3 md:col-span-2">
         <div className="grid gap-2"><Label htmlFor={`${id}-lead`}>{t.notice}</Label><Input id={`${id}-lead`} name="leadTimeDays" type="number" min={0} defaultValue={p?.leadTimeDays ?? ""} placeholder={t.defaultPlaceholder} /></div>
-        <div className="grid gap-2"><Label htmlFor={`${id}-dep`}>{t.depositPct}</Label><Input id={`${id}-dep`} name="depositPct" type="number" min={0} max={100} defaultValue={p?.depositBps != null ? p.depositBps / 100 : ""} placeholder={t.defaultPlaceholder} /></div>
+        <div className="grid gap-2"><Label htmlFor={`${id}-dep`}>{t.depositPct}</Label><PercentInput id={`${id}-dep`} name="depositPct" defaultValue={p?.depositBps != null ? p.depositBps / 100 : ""} placeholder={t.defaultPlaceholder} /></div>
         <div className="grid gap-2"><Label htmlFor={`${id}-cap`}>{t.capacity}</Label><Input id={`${id}-cap`} name="capacityUnits" type="number" min={0} defaultValue={p?.capacityUnits ?? 1} /></div>
       </div>
       <div className="flex flex-wrap gap-5 text-sm md:col-span-2">
-        <label className="flex items-center gap-2"><input type="checkbox" name="published" defaultChecked={p?.published ?? false} />{t.published}</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="featured" defaultChecked={p?.featured} />{t.featured}</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="allowsInscription" defaultChecked={p?.allowsInscription} />{t.inscription}</label>
+        <SwitchField idPrefix={id} name="published" label={t.published} defaultChecked={p?.published ?? false} />
+        <SwitchField idPrefix={id} name="featured" label={t.featured} defaultChecked={p?.featured} />
+        <SwitchField idPrefix={id} name="allowsInscription" label={t.inscription} defaultChecked={p?.allowsInscription} />
       </div>
       <details className="rounded-md border border-line bg-ivory/60 p-3 md:col-span-2" open={!!p?.fr}>
         <summary className="cursor-pointer text-sm font-medium">{t.french}</summary>
@@ -56,12 +57,12 @@ function ProductForm({ p, categories, t }: { p?: Product; categories: Category[]
           <div className="grid gap-2"><Label htmlFor={`${id}-flav-fr`}>{t.flavoursFr}</Label><Input id={`${id}-flav-fr`} name="flavoursFr" lang="fr" defaultValue={p?.fr?.flavours?.join(", ")} /></div>
         </div>
       </details>
-      <StickyFormFooter><Button>{p ? t.save : t.create}</Button></StickyFormFooter>
+      <StickyFormFooter><SubmitButton className="ml-auto">{p ? t.save : t.create}</SubmitButton></StickyFormFooter>
     </form>
   );
 }
 
-function ProductPhotos({ p, t }: { p: Product; t: CatT }) {
+function ProductPhotos({ p, t, cancel }: { p: Product; t: CatT; cancel: string }) {
   return (
     <div className="border-t border-line pt-4">
       <p className="mb-2 text-sm font-medium">{t.photos}</p>
@@ -69,14 +70,14 @@ function ProductPhotos({ p, t }: { p: Product; t: CatT }) {
         {p.images.map((img) => (
           <div key={img.id} className="w-28 text-xs">
             <div className="relative aspect-[4/5] overflow-hidden bg-shell"><Image src={img.src} alt={img.alt} fill sizes="112px" className="object-cover" /></div>
-            <form action={removeProductImageAction.bind(null, p.id, img.id)}><button className="mt-1 underline">{t.remove}</button></form>
+            <div className="mt-1"><ConfirmForm action={removeProductImageAction.bind(null, p.id, img.id)} trigger={t.remove} triggerVariant="ghost" title={t.removePhotoTitle} description={t.removePhotoDescription} confirmLabel={t.remove} cancelLabel={cancel} destructive /></div>
           </div>
         ))}
       </div>
       <form action={uploadProductImageAction.bind(null, p.id)} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div className="grid gap-1"><Label htmlFor={`${p.id}-img`} className="text-xs">{t.photoLabel}</Label><Input id={`${p.id}-img`} name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></div>
         <div className="grid gap-1"><Label htmlFor={`${p.id}-alt`} className="text-xs">{t.alt}</Label><Input id={`${p.id}-alt`} name="alt" required placeholder={t.altPlaceholder} /></div>
-        <Button size="sm" variant="outline">{t.upload}</Button>
+        <SubmitButton size="sm" variant="outline">{t.upload}</SubmitButton>
       </form>
     </div>
   );
@@ -94,8 +95,8 @@ function CategoryForm({ c, categories, t, a }: { c?: Category; categories: Categ
         <select id={`${id}-s`} name="service" defaultValue={c?.service ?? "standard"} className={selectClass}><option value="standard">{t.serviceStandard}</option><option value="custom">{t.serviceCustom}</option><option value="catering">{t.serviceCatering}</option></select>
       </div>
       <div className="grid gap-1"><Label htmlFor={`${id}-p`}>{t.position}</Label><Input id={`${id}-p`} name="position" type="number" min={0} defaultValue={c?.position ?? categories.length} /></div>
-      <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="published" defaultChecked={c?.published ?? true} />{t.visible}</label>
-      <div className="sm:col-span-2"><Button>{c ? a.common.save : t.add}</Button></div>
+      <SwitchField idPrefix={id} name="published" label={t.visible} defaultChecked={c?.published ?? true} className="sm:col-span-2" />
+      <FormActions><SubmitButton>{c ? a.common.save : t.add}</SubmitButton></FormActions>
     </form>
   );
 }
@@ -132,7 +133,7 @@ export default async function Catalogue() {
                 <FormDialog kind="sheet" trigger={a.common.edit} title={p.name}>
                   <div className="grid gap-6">
                     <ProductForm p={p} categories={categories} t={t} />
-                    <ProductPhotos p={p} t={t} />
+                    <ProductPhotos p={p} t={t} cancel={a.common.cancel} />
                   </div>
                 </FormDialog>
               </span>

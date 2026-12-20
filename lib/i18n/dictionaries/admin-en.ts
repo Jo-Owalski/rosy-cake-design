@@ -153,6 +153,8 @@ const adminEn = {
     byQuote: "by quote",
     photos: "Photos",
     remove: "Remove",
+    removePhotoTitle: "Remove this photo?",
+    removePhotoDescription: "The photo is taken off the product page. To show it again you will need to upload it again.",
     photoLabel: "Photo (JPEG, PNG, WebP, max 8 MB)",
     alt: "Alt text",
     altPlaceholder: "Two-tier ivory cake with roses",

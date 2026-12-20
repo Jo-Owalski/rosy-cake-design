@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AiPlayground } from "@/components/admin/ai-playground";
 import { ConfirmForm } from "@/components/admin/confirm-form";
+import { FormActions, MoneyInput, PercentInput, SubmitButton, SwitchField } from "@/components/admin/fields";
 import { MockNote, PageHeader, selectClass } from "@/components/admin/ui";
 import { readAdmin } from "@/lib/admin/run";
 import { assistantModels } from "@/lib/ai/models";
@@ -29,7 +29,7 @@ const TABS = ["business", "orders", "brand", "notifications", "ai", "integration
 const EVENTS: NotificationEvent[] = ["orderReceived", "quoteSent", "paymentReceived", "orderReady", "paymentReminder", "ownerNewRequest"];
 
 function F({ id, label, children, className }: { id: string; label: string; children: React.ReactNode; className?: string }) {
-  return <div className={`grid gap-2 ${className ?? ""}`}><Label htmlFor={id}>{label}</Label>{children}</div>;
+  return <div className={`grid min-w-0 gap-2 ${className ?? ""}`}><Label htmlFor={id}>{label}</Label>{children}</div>;
 }
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -77,7 +77,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <F id="policiesFr" label={t.policies}><Textarea id="policiesFr" name="policiesFr" lang="fr" className="min-h-40" defaultValue={s.fr?.policies?.map((p) => `${p.title}\n${p.body}`).join("\n---\n")} /></F>
                 </div>
               </details>
-              <div><Button>{t.saveBusiness}</Button></div>
+              <FormActions><SubmitButton>{t.saveBusiness}</SubmitButton></FormActions>
             </form>
             {env().APP_MODE === "mock" && (
               <div className="mt-6 border-t border-line pt-4">
@@ -89,7 +89,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         <TabsContent value="orders" className="mt-4">
           <Card><CardContent>
-            <form action={saveOrdersAction} className="grid gap-4 md:grid-cols-3">
+            <form action={saveOrdersAction} className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <F id="defaultLeadTimeDays" label={t.lead}><Input id="defaultLeadTimeDays" name="defaultLeadTimeDays" type="number" defaultValue={s.defaultLeadTimeDays} /></F>
               <F id="maxDaysAhead" label={t.ahead}><Input id="maxDaysAhead" name="maxDaysAhead" type="number" defaultValue={s.maxDaysAhead} /></F>
               <F id="dailyCapacity" label={t.capacity}><Input id="dailyCapacity" name="dailyCapacity" type="number" defaultValue={s.dailyCapacity} /></F>
@@ -98,7 +98,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <div className="flex flex-wrap gap-3 text-sm">{t.days.map((d, i) => <label key={d} className="flex items-center gap-1"><input type="checkbox" name="closedWeekdays" value={i} defaultChecked={s.closedWeekdays.includes(i)} />{d}</label>)}</div>
               </fieldset>
               <F id="blockedDates" label={t.blocked} className="md:col-span-3"><Input id="blockedDates" name="blockedDates" defaultValue={s.blockedDates.join(", ")} /></F>
-              <F id="depositPct" label={t.depositPct}><Input id="depositPct" name="depositPct" type="number" step="0.01" defaultValue={s.defaultDepositBps / 100} /></F>
+              <F id="depositPct" label={t.depositPct}><PercentInput id="depositPct" name="depositPct" required defaultValue={s.defaultDepositBps / 100} /></F>
               <F id="depositDueDaysAfterAcceptance" label={t.depositDue}><Input id="depositDueDaysAfterAcceptance" name="depositDueDaysAfterAcceptance" type="number" defaultValue={s.depositDueDaysAfterAcceptance} /></F>
               <F id="balanceDueDaysBefore" label={t.balanceDue}><Input id="balanceDueDaysBefore" name="balanceDueDaysBefore" type="number" defaultValue={s.balanceDueDaysBefore} /></F>
               <F id="quoteValidityDays" label={t.quoteValid}><Input id="quoteValidityDays" name="quoteValidityDays" type="number" defaultValue={s.quoteValidityDays} /></F>
@@ -106,14 +106,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <F id="interacEmail" label={t.interac}><Input id="interacEmail" name="interacEmail" type="email" defaultValue={s.interacEmail} /></F>
               <F id="taxLabel" label={t.taxLabel}><Input id="taxLabel" name="taxLabel" defaultValue={s.taxLabel} /></F>
               <F id="taxLabelFr" label={t.taxLabelFr}><Input id="taxLabelFr" name="taxLabelFr" lang="fr" defaultValue={s.fr?.taxLabel} placeholder="TPS" /></F>
-              <F id="taxPct" label={t.taxPct}><Input id="taxPct" name="taxPct" type="number" step="0.01" defaultValue={s.taxBps / 100} /></F>
-              <F id="deliveryFee" label={t.deliveryFee}><Input id="deliveryFee" name="deliveryFee" defaultValue={(s.deliveryFeeCents / 100).toFixed(2)} /></F>
+              <F id="taxPct" label={t.taxPct}><PercentInput id="taxPct" name="taxPct" required defaultValue={s.taxBps / 100} /></F>
+              <F id="deliveryFee" label={t.deliveryFee}><MoneyInput id="deliveryFee" name="deliveryFee" defaultValue={(s.deliveryFeeCents / 100).toFixed(2)} /></F>
               <div className="flex flex-col gap-2 text-sm md:col-span-3">
-                <label className="flex items-center gap-2"><input type="checkbox" name="deliveryEnabled" defaultChecked={s.deliveryEnabled} />{t.offerDelivery}</label>
-                <label className="flex items-center gap-2"><input type="checkbox" name="taxValidated" defaultChecked={s.taxValidated} />{t.taxConfirmed}</label>
+                <SwitchField name="deliveryEnabled" label={t.offerDelivery} defaultChecked={s.deliveryEnabled} />
+                <SwitchField name="taxValidated" label={t.taxConfirmed} defaultChecked={s.taxValidated} />
               </div>
               {!s.taxValidated && <div className="md:col-span-3"><MockNote>{t.taxNote}</MockNote></div>}
-              <div><Button>{t.saveOrders}</Button></div>
+              <FormActions><SubmitButton>{t.saveOrders}</SubmitButton></FormActions>
             </form>
           </CardContent></Card>
         </TabsContent>
@@ -124,7 +124,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               {(Object.entries(s.brand.colors) as [string, string][]).map(([k, v]) => (
                 <F key={k} id={k} label={k}><div className="flex items-center gap-2"><input type="color" id={k} name={k} defaultValue={v} className="h-9 w-12 cursor-pointer border border-line" /><span className="font-mono text-xs">{v}</span></div></F>
               ))}
-              <div className="sm:col-span-2 md:col-span-4"><Button>{t.saveColours}</Button></div>
+              <FormActions><SubmitButton>{t.saveColours}</SubmitButton></FormActions>
             </form>
           </CardContent></Card>
         </TabsContent>
@@ -145,7 +145,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <F id="googleReviewUrl" label={t.review}><Input id="googleReviewUrl" name="googleReviewUrl" defaultValue={s.googleReviewUrl} /></F>
               </div>
               <p className="text-sm"><Link href={withLocale(locale, "/admin/whatsapp-templates")} className="font-medium text-rose underline">{a.templates.title}</Link> · <span className="text-muted-foreground">{t.templatesNote}</span></p>
-              <div><Button>{t.saveNotifications}</Button></div>
+              <FormActions><SubmitButton>{t.saveNotifications}</SubmitButton></FormActions>
             </form>
           </CardContent></Card>
         </TabsContent>
@@ -160,10 +160,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <F id="maxStepsPerReply" label={t.maxSteps}><Input id="maxStepsPerReply" name="maxStepsPerReply" type="number" min={1} max={8} defaultValue={s.ai.maxStepsPerReply} /></F>
                 <F id="maxRepliesPerConversationPerDay" label={t.maxReplies}><Input id="maxRepliesPerConversationPerDay" name="maxRepliesPerConversationPerDay" type="number" min={1} max={200} defaultValue={s.ai.maxRepliesPerConversationPerDay} /></F>
               </div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={s.ai.enabled} />{t.enabled}</label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="whatsappAutoReplyEnabled" defaultChecked={s.whatsappAutoReplyEnabled} />{t.autoReply}</label>
+              <SwitchField name="enabled" label={t.enabled} defaultChecked={s.ai.enabled} />
+              <SwitchField name="whatsappAutoReplyEnabled" label={t.autoReply} defaultChecked={s.whatsappAutoReplyEnabled} />
               <p className="text-xs text-muted-foreground">{fmt(t.aiNote, { mode: modes.ai })}</p>
-              <div><Button>{t.saveAssistant}</Button></div>
+              <FormActions><SubmitButton>{t.saveAssistant}</SubmitButton></FormActions>
             </form>
           </CardContent></Card>
           <Card className="self-start"><CardHeader><CardTitle>{t.tryIt}</CardTitle></CardHeader><CardContent><AiPlayground t={a.playground} /></CardContent></Card>
@@ -180,9 +180,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     const c = creds.find((x) => x.name === n);
                     return <F key={n} id={n} label={n}><Input id={n} name={n} type="password" autoComplete="off" placeholder={c ? fmt(t.saved, { last4: c.last4, date: c.rotatedAt.slice(0, 10) }) : t.notSaved} disabled={!masterKeySet} /></F>;
                   })}
-                  <div className="flex gap-2 md:col-span-2"><Button size="sm" disabled={!masterKeySet}>{t.saveEncrypted}</Button></div>
+                  <div className="flex gap-2 md:col-span-2"><SubmitButton size="sm" disabled={!masterKeySet}>{t.saveEncrypted}</SubmitButton></div>
                 </form>
-                <form action={testConnectionAction.bind(null, p)}><Button size="sm" variant="outline">{t.test}</Button></form>
+                <form action={testConnectionAction.bind(null, p)}><SubmitButton size="sm" variant="outline">{t.test}</SubmitButton></form>
               </CardContent>
             </Card>
           ))}

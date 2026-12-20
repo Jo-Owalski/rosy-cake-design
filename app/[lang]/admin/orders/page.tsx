@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Empty, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
 import { FormDialog } from "@/components/admin/form-dialog";
 import { PhoneFields } from "@/components/forms/phone-fields";
+import { FormActions, SubmitButton } from "@/components/admin/fields";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 import { readAdmin } from "@/lib/admin/run";
 import { addDays, localDate } from "@/lib/domain/dates";
@@ -101,12 +102,12 @@ function ManualOrderForm({ t, a, locale }: { t: AdminDictionary["orders"]; a: Ad
             <div className="grid gap-2"><Label htmlFor="m-name">{t.customerName}</Label><Input id="m-name" name="name" required /></div>
             <PhoneFields idPrefix="m-" className="sm:col-span-2" labels={{ phone: a.common.phoneContact, phoneHint: a.common.phoneHint, whatsapp: a.common.whatsapp, whatsappHint: a.common.whatsappHint, same: a.common.whatsappSame }} />
             <div className="grid gap-2"><Label htmlFor="m-email">{a.common.email}</Label><Input id="m-email" name="email" type="email" /></div>
-            <div className="grid gap-2"><Label htmlFor="m-date">{a.common.date}</Label><Input id="m-date" name="requestedDate" type="date" required /></div>
+            <div className="grid gap-2"><Label htmlFor="m-date">{a.common.date}</Label><Input id="m-date" name="requestedDate" type="date" required min={localDate()} /></div>
             <div className="grid gap-2"><Label htmlFor="m-kind">{a.common.type}</Label><select id="m-kind" name="kind" className={selectClass}><option value="custom">{t.customCake}</option><option value="catering">{t.catering}</option></select></div>
             <div className="grid gap-2"><Label htmlFor="m-source">{t.cameVia}</Label><select id="m-source" name="source" className={selectClass}><option value="manual">{t.phoneInPerson}</option><option value="whatsapp">{t.whatsapp}</option></select></div>
             <div className="grid gap-2"><Label htmlFor="m-locale">{t.language}</Label><select id="m-locale" name="locale" defaultValue={locale} className={selectClass}><option value="en">English</option><option value="fr">Français</option></select></div>
             <div className="grid gap-2 sm:col-span-2"><Label htmlFor="m-desc">{a.common.description}</Label><Textarea id="m-desc" name="description" required /></div>
-            <div className="sm:col-span-2"><Button>{t.create}</Button></div>
+            <FormActions><SubmitButton>{t.create}</SubmitButton></FormActions>
           </form>
   );
 }

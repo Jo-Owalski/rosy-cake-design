@@ -1,3 +1,4 @@
+import { FormActions, SubmitButton } from "@/components/admin/fields";
 import { Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -63,7 +64,7 @@ function actionsFor(r: ContactRow, a: AdminDictionary, locale: Locale): RowActio
       content: (
         <form action={contactNumbersAction.bind(null, c.id)} className="grid gap-3">
           <PhoneFields idPrefix={`${c.id}-`} defaultPhone={c.phoneE164 ?? ""} defaultWhatsapp={c.whatsappE164 ?? ""} labels={{ phone: a.common.phoneContact, phoneHint: a.common.phoneHint, whatsapp: a.common.whatsapp, whatsappHint: a.common.whatsappHint, same: a.common.whatsappSame }} />
-          <div className="flex justify-end"><Button>{a.common.save}</Button></div>
+          <FormActions><SubmitButton>{a.common.save}</SubmitButton></FormActions>
         </form>
       ),
     },
@@ -73,7 +74,7 @@ function actionsFor(r: ContactRow, a: AdminDictionary, locale: Locale): RowActio
         <form action={tagsAction.bind(null, c.id)} className="grid gap-3">
           <Label htmlFor={`tags-${c.id}`}>{t.tags}</Label>
           <Input id={`tags-${c.id}`} name="tags" defaultValue={c.tags.join(", ")} placeholder={t.tagsPlaceholder} />
-          <div className="flex justify-end"><Button>{a.common.save}</Button></div>
+          <FormActions><SubmitButton>{a.common.save}</SubmitButton></FormActions>
         </form>
       ),
     },
@@ -199,7 +200,7 @@ function ImportDialog({ locale, t, a, csv, tags, rows, newRows }: { locale: Loca
           <form action={previewImportAction} className="grid gap-3">
             <Textarea name="csv" defaultValue={csv ?? "name,phone,email\n"} className="min-h-28 font-mono text-xs" aria-label={t.csv} />
             <Input name="tags" defaultValue={tags} placeholder={t.tagsPlaceholder} className="max-w-sm" aria-label={t.tags} />
-            <div><Button variant="outline">{t.preview}</Button></div>
+            <FormActions><SubmitButton variant="outline">{t.preview}</SubmitButton></FormActions>
           </form>
           {data.rows && (
             <>
@@ -210,7 +211,7 @@ function ImportDialog({ locale, t, a, csv, tags, rows, newRows }: { locale: Loca
               <form action={commitImportAction} className="mt-4">
                 <input type="hidden" name="csv" value={csv} />
                 <input type="hidden" name="tags" value={tags ?? ""} />
-                <Button disabled={newRows === 0}>{fmt(t.importN, { n: newRows })}</Button>
+                <SubmitButton disabled={newRows === 0}>{fmt(t.importN, { n: newRows })}</SubmitButton>
               </form>
             </>
           )}
