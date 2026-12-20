@@ -327,6 +327,10 @@ const adminEn = {
     limit: "Usage limit",
     storefront: "Mention on the storefront",
     create: "Create",
+    searchPlaceholder: "Search name or code",
+    empty: "No promotions yet. Create a code or an automatic discount.",
+    copyCode: "Copy code",
+    codeCopied: "Code copied",
   },
   analytics: {
     title: "Analytics",

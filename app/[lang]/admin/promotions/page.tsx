@@ -7,19 +7,36 @@ import { DiscountFields, FormActions, MoneyInput, SubmitButton, SwitchField } fr
 import { localDate } from "@/lib/domain/dates";
 import { readAdmin } from "@/lib/admin/run";
 import { createPromotionAction, promotionToggleAction } from "../_actions/customers";
-import { formatMoney, formatPercentBps } from "@/lib/i18n/format";
+import { fmt, formatDay, formatMoney, formatPercentBps } from "@/lib/i18n/format";
+import { DataTableToolbar } from "@/components/admin/data-table/toolbar";
+import { Pagination, SortHeader, TableEmpty } from "@/components/admin/data-table/parts";
+import { RowActions, type RowAction } from "@/components/admin/data-table/row-actions";
+import { listPromotions } from "@/lib/services/admin-lists";
+import type { Promotion } from "@/lib/domain/promotions";
+import { withLocale } from "@/lib/i18n/config";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
   return { title: (await getAdminDictionary()).promotions.title };
 }
 
-export default async function Promotions() {
-  const promos = await readAdmin((s) => s.promotions);
+export default async function Promotions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const list = await readAdmin((s) => listPromotions(s, sp));
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
   const t = a.promotions;
+  const tb = a.table;
   const formatCAD = (c: number) => formatMoney(c, locale);
+  const base = withLocale(locale, "/admin/promotions");
+  const keys = ["q", "state", "kind", "sort"] as const;
+  const params = Object.fromEntries(keys.map((k) => [k, sp[k]]));
+  const sortProps = { current: list.sort, base, params, sortLabel: tb.sortBy };
+  const filtered = keys.some((k) => k !== "sort" && sp[k]);
+  const discount = (p: Promotion) => (p.kind === "percent" ? `${formatPercentBps(p.value, locale)}${locale === "fr" ? "\u00a0%" : "%"}` : formatCAD(p.value));
+  const day = (iso: string | null) => (iso ? formatDay(iso.slice(0, 10), locale) : "–");
+  const toggle = (p: Promotion) => <form action={promotionToggleAction.bind(null, p.id)}><SubmitButton size="sm" variant="outline">{p.active ? t.pause : t.activate}</SubmitButton></form>;
+  const actions = (p: Promotion): RowAction[] => (p.code ? [{ kind: "copy", label: t.copyCode, value: p.code, done: t.codeCopied }] : []);
   return (
     <>
       <PageHeader title={t.title} description={t.description}>
@@ -37,25 +54,66 @@ export default async function Promotions() {
           </form>
         </FormDialog>
       </PageHeader>
-      <div className="border border-line bg-card">
-        <Table>
-          <TableHeader><TableRow><TableHead>{a.common.name}</TableHead><TableHead>{t.code}</TableHead><TableHead>{t.discount}</TableHead><TableHead>{t.minimum}</TableHead><TableHead>{t.used}</TableHead><TableHead>{t.dates}</TableHead><TableHead>{a.common.status}</TableHead><TableHead /></TableRow></TableHeader>
-          <TableBody>
-            {promos.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell>{p.name}</TableCell>
-                <TableCell className="font-mono text-xs">{p.code ?? t.automatic}</TableCell>
-                <TableCell>{p.kind === "percent" ? `${formatPercentBps(p.value, locale)}${locale === "fr" ? "\u00a0%" : "%"}` : formatCAD(p.value)}</TableCell>
-                <TableCell>{formatCAD(p.minSpendCents)}</TableCell>
-                <TableCell>{p.usageCount}{p.usageLimit ? ` / ${p.usageLimit}` : ""}</TableCell>
-                <TableCell className="text-xs">{p.startsAt?.slice(0, 10) ?? "–"} → {p.endsAt?.slice(0, 10) ?? "–"}</TableCell>
-                <TableCell><StatusBadge status={p.active ? "active" : "paused"} /></TableCell>
-                <TableCell><form action={promotionToggleAction.bind(null, p.id)}><SubmitButton size="sm" variant="ghost">{p.active ? t.pause : t.activate}</SubmitButton></form></TableCell>
-              </TableRow>
+      <DataTableToolbar
+        searchLabel={a.common.search}
+        searchPlaceholder={t.searchPlaceholder}
+        resetLabel={tb.reset}
+        filters={[
+          { key: "state", label: tb.state, options: [{ value: "", label: tb.any }, { value: "active", label: tb.active }, { value: "paused", label: tb.paused }] },
+          { key: "kind", label: tb.type, options: [{ value: "", label: tb.allTypes }, { value: "percent", label: t.percent }, { value: "fixed", label: t.fixed }] },
+        ]}
+      />
+      {list.total === 0 ? (
+        <TableEmpty>{filtered ? tb.noResults : t.empty}</TableEmpty>
+      ) : (
+        <>
+          <div className="hidden overflow-auto rounded-lg border border-line bg-card md:block">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead><SortHeader label={a.common.name} sortKey="name" {...sortProps} /></TableHead>
+                  <TableHead>{t.code}</TableHead>
+                  <TableHead>{t.discount}</TableHead>
+                  <TableHead>{t.minimum}</TableHead>
+                  <TableHead><SortHeader label={t.used} sortKey="used" {...sortProps} /></TableHead>
+                  <TableHead><SortHeader label={t.dates} sortKey="ends" {...sortProps} /></TableHead>
+                  <TableHead>{a.common.status}</TableHead>
+                  <TableHead className="text-right"><span className="sr-only">{tb.actions}</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {list.rows.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="font-medium">{p.name}</TableCell>
+                    <TableCell className="font-mono text-xs">{p.code ?? t.automatic}</TableCell>
+                    <TableCell className="tabular-nums">{discount(p)}</TableCell>
+                    <TableCell className="tabular-nums">{formatCAD(p.minSpendCents)}</TableCell>
+                    <TableCell className="tabular-nums">{p.usageCount}{p.usageLimit ? ` / ${p.usageLimit}` : ""}</TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">{day(p.startsAt)} → {day(p.endsAt)}</TableCell>
+                    <TableCell><StatusBadge status={p.active ? "active" : "paused"} /></TableCell>
+                    <TableCell><div className="flex items-center justify-end gap-1">{toggle(p)}{actions(p).length > 0 && <RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} />}</div></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <ul className="grid gap-2 md:hidden">
+            {list.rows.map((p) => (
+              <li key={p.id} className="rounded-lg border border-line bg-card p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{p.name}</p>
+                    <p className="text-xs text-muted-foreground"><span className="font-mono">{p.code ?? t.automatic}</span> · {discount(p)} · {p.usageCount}{p.usageLimit ? ` / ${p.usageLimit}` : ""}</p>
+                  </div>
+                  {actions(p).length > 0 && <RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} />}
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2"><StatusBadge status={p.active ? "active" : "paused"} />{toggle(p)}</div>
+              </li>
             ))}
-          </TableBody>
-        </Table>
-      </div>
+          </ul>
+          <Pagination page={list.page} pages={list.pages} total={list.total} base={base} params={params} labels={{ total: tb.promotionsTotal, page: tb.page, previous: tb.previous, next: tb.next }} />
+        </>
+      )}
     </>
   );
 }

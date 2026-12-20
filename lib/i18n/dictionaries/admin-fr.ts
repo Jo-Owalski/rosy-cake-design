@@ -329,6 +329,10 @@ const adminFr: AdminDictionary = {
     limit: "Limite d'utilisation",
     storefront: "Mentionner sur la boutique",
     create: "Créer",
+    searchPlaceholder: "Rechercher un nom ou un code",
+    empty: "Aucune promotion pour l'instant. Créez un code ou un rabais automatique.",
+    copyCode: "Copier le code",
+    codeCopied: "Code copié",
   },
   analytics: {
     title: "Statistiques",
