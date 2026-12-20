@@ -1,26 +1,103 @@
 @import "tailwindcss";
 
+/*
+ * Brand tokens derived from the supplied logo (Rosewood palette).
+ * Rose is a signature accent, never the dominant surface. Admin can override
+ * brand colors at runtime (validated) — they are injected as CSS variables in layout.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --rose: #8e4a52;
+  --rose-deep: #5a2f34;
+  --shell: #f2e4de;
+  --ink: #2a2624;
+  --bone: #f7f0ec;
+  --ivory: #fcf9f6;
+  --sage: #6f7d5c;
+  --sage-soft: #e3e7d9;
+  --chocolate: #4a3328;
+  --brass: #b08d57;
+  --muted: #6b605b;
+  --line: #e6d9d2;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-rose: var(--rose);
+  --color-rose-deep: var(--rose-deep);
+  --color-shell: var(--shell);
+  --color-ink: var(--ink);
+  --color-bone: var(--bone);
+  --color-ivory: var(--ivory);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --color-chocolate: var(--chocolate);
+  --color-brass: var(--brass);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --font-display: var(--font-cormorant);
+  --font-sans: var(--font-figtree);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--bone);
+  color: var(--ink);
 }
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--rose);
+  font-weight: 600;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.7rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+.btn-primary { background: var(--rose); color: #fff; }
+.btn-primary:hover { background: var(--rose-deep); }
+.btn-ghost { border: 1px solid var(--ink); color: var(--ink); }
+.btn-ghost:hover { background: var(--ink); color: var(--bone); }
+.btn-light { background: var(--ivory); color: var(--ink); }
+.btn-light:hover { background: var(--shell); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.field { display: grid; gap: 0.35rem; }
+.field label, .field legend { font-size: 0.875rem; font-weight: 600; }
+.field .hint { font-size: 0.8rem; color: var(--muted); }
+.input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #cdbfb7;
+  background: #fff;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  font-size: 1rem;
+}
+.input:focus-visible { outline: 2px solid var(--rose); outline-offset: 1px; border-color: var(--rose); }
+textarea.input { min-height: 120px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .rise-2 { animation-delay: 0.12s; }
+  .rise-3 { animation-delay: 0.24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 }

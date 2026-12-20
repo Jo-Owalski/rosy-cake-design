@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.example
+
+# mock data store and private uploads
+/.data/
+
+# leftover transfer archive
+/.sync-rosy-src.tgz

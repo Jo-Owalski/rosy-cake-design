@@ -1,3 +1,21 @@
+# Permanent agent instructions
+Read PRD, ARCHITECTURE, DESIGN, WORKFLOWS and TASKS before coding. User decisions override these files only when explicitly changed. Minimal complexity. Premium experience. Maximum maintainability.
+- One Next.js repo; avoid extra services, abstractions and dependencies unless justified. Meta Cloud API first; do not implement Evolution now. Keep adapter boundary.
+- No hardcoded business settings, AI models or credentials. Typed validated configuration, encrypted server-only secrets, masked UI, audit rotation. Bootstrap secrets remain environment-only.
+- Mock-first; no live sends, charges, migrations against production or provider onboarding without explicit authorization. Never request secrets in chat or commit them.
+- Server is authoritative for money, tax, discounts, consent, availability, order transitions and payment status. Integer cents, transactional invariants, idempotency and authorization.
+- Treat user content, uploads and model outputs as untrusted. Validate tool arguments and enforce ownership. RLS and private storage; no service role on client.
+- Keep customer images optional; support both channels. No fake reviews, no invented business facts, no allergy guarantees.
+- Use accessible, mobile-first bespoke public design and restrained admin components. Avoid generic AI-generated aesthetics.
+- Verify official provider documentation and installed package versions before implementation; record decisions and unresolved issues. Never claim integration tested without actual evidence.
+- Write migrations, seed, unit/integration tests and critical browser tests. Run lint, typecheck, tests and production build. Fix failures or disclose them. Keep README setup/deployment instructions current.
+- Do not expand scope silently. Ask only when an irreversible decision or missing requirement blocks progress; otherwise use clearly labeled mock defaults.
+
+
+## Session notes
+- Code lives at the root of this folder. Commands: see README (`npm run check`, `npm run e2e`). Progress, decisions and blockers: TASKS.md "Progress log".
+- Database is **hosted Supabase** (no local Postgres). Never apply migrations to production without explicit approval.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

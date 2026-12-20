@@ -1,0 +1,73 @@
+import type { DbState, Contact } from "@/lib/db/types";
+import type { Channel } from "@/lib/domain/consent";
+import { normalizeEmail, normalizePhone } from "@/lib/domain/phone";
+import { DomainError, newId } from "./common";
+
+/** Match on normalized phone first, then email. Never merge two existing contacts silently. */
+export function findContact(s: DbState, phoneE164: string | null, email: string | null): Contact | undefined {
+  return (phoneE164 && s.contacts.find((c) => c.phoneE164 === phoneE164)) || (email ? s.contacts.find((c) => c.email === email) : undefined) || undefined;
+}
+
+export function upsertContact(s: DbState, input: { name: string; phone?: string; email?: string }): Contact {
+  const phoneE164 = input.phone ? normalizePhone(input.phone) : null;
+  if (input.phone && !phoneE164) throw new DomainError("Enter a valid phone number.");
+  const email = input.email ? normalizeEmail(input.email) : null;
+  if (!phoneE164 && !email) throw new DomainError("Give us a phone number or an email so we can reach you.");
+  const existing = findContact(s, phoneE164, email);
+  if (existing) {
+    existing.phoneE164 ??= phoneE164;
+    existing.email ??= email;
+    return existing;
+  }
+  const contact: Contact = { id: newId("con"), name: input.name.trim(), phoneE164, email, tags: [], createdAt: new Date().toISOString() };
+  s.contacts.push(contact);
+  return contact;
+}
+
+export function recordConsent(s: DbState, contactId: string, channel: Channel, granted: boolean, source: string, evidence: string) {
+  s.consentEvents.push({ contactId, channel, status: granted ? "granted" : "revoked", source, evidence, at: new Date().toISOString() });
+  if (!granted && !s.suppressions.some((x) => x.contactId === contactId && x.channel === channel)) {
+    s.suppressions.push({ contactId, channel, at: new Date().toISOString() });
+  }
+}
+
+export interface ImportRow {
+  line: number;
+  name: string;
+  phone: string;
+  email: string;
+  status: "new" | "duplicate_existing" | "duplicate_in_file" | "invalid";
+  normalizedPhone: string | null;
+  matchContactId: string | null;
+  reason?: string;
+}
+
+/** Preview only: nothing is written. Marketing consent is never imported implicitly. */
+export function previewContactImport(s: Readonly<DbState>, csv: string): ImportRow[] {
+  const lines = csv.split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return [];
+  const header = lines[0].toLowerCase().split(",").map((h) => h.trim());
+  const idx = (k: string) => header.indexOf(k);
+  const seen = new Set<string>();
+  return lines.slice(1).map((raw, i) => {
+    const cols = raw.split(",").map((c) => c.trim());
+    const name = cols[idx("name")] ?? "";
+    const phone = cols[idx("phone")] ?? "";
+    const email = (cols[idx("email")] ?? "").toLowerCase();
+    const normalizedPhone = phone ? normalizePhone(phone) : null;
+    const row: ImportRow = { line: i + 2, name, phone, email, status: "new", normalizedPhone, matchContactId: null };
+    if (!name || (!normalizedPhone && !email)) return { ...row, status: "invalid", reason: "Needs a name and a valid phone or email" };
+    const key = normalizedPhone ?? email;
+    if (seen.has(key)) return { ...row, status: "duplicate_in_file" };
+    seen.add(key);
+    const match = findContact(s as DbState, normalizedPhone, email || null);
+    if (match) return { ...row, status: "duplicate_existing", matchContactId: match.id };
+    return row;
+  });
+}
+
+export function contactsToCsv(s: Readonly<DbState>): string {
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const rows = s.contacts.map((c) => [c.name, c.phoneE164 ?? "", c.email ?? "", c.tags.join(" ")].map(esc).join(","));
+  return ["name,phone,email,tags", ...rows].join("\n");
+}
