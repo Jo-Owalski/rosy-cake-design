@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { BusinessSettings } from "@/lib/db/types";
 import { withLocale, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries/types";
+import { whatsappLink } from "@/lib/domain/phone";
 
 export function SiteFooter({ s, locale, t }: { s: BusinessSettings; locale: Locale; t: Dictionary["footer"] }) {
   return (
@@ -16,6 +17,7 @@ export function SiteFooter({ s, locale, t }: { s: BusinessSettings; locale: Loca
           <p>{s.address}</p>
           <p><a className="underline-offset-4 hover:underline" href={`mailto:${s.contactEmail}`}>{s.contactEmail}</a></p>
           <p>{s.contactPhone}</p>
+          {s.whatsappBusinessE164 && <p><a className="underline underline-offset-4 hover:text-brass" href={whatsappLink(s.whatsappBusinessE164)} target="_blank" rel="noopener noreferrer">{t.whatsapp}</a></p>}
         </div>
         <div className="text-sm">
           <p className="eyebrow mb-2 !text-brass">{t.hours}</p>

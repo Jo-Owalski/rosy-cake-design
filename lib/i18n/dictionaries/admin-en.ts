@@ -2,7 +2,7 @@
 const adminEn = {
   layout: { dashboard: "Dashboard", ownerDashboard: "Owner dashboard", live: "Live mode", mock: "Mock mode", modes: "Stripe {stripe} · email {resend} · WhatsApp {meta} · AI {ai}", logout: "Log out", viewShop: "View shop", language: "Language", switchLanguage: "Voir le tableau de bord en français" },
   nav: { shop: "Shop", customers: "Customers", business: "Business", overview: "Overview", orders: "Orders & quotes", catalogue: "Catalogue", promotions: "Promotions", analytics: "Analytics", conversations: "Conversations", contacts: "Contacts", campaigns: "Campaigns", settings: "Settings", templates: "WhatsApp templates" },
-  common: { cancel: "Cancel", save: "Save", edit: "Edit", close: "Close", search: "Search", status: "Status", filter: "Filter", email: "Email", phone: "Phone", date: "Date", type: "Type", description: "Description", name: "Name", none: "–", demoData: "demo data", via: "via {source}", due: "{amount} due" },
+  common: { cancel: "Cancel", save: "Save", edit: "Edit", close: "Close", phoneContact: "Phone (contact)", phoneHint: "Canada or US: 10 digits. Other countries: start with + and the country code.", whatsapp: "WhatsApp number", whatsappHint: "Reminders and WhatsApp messages go to this number.", whatsappSame: "WhatsApp number is the same as the phone", search: "Search", status: "Status", filter: "Filter", email: "Email", phone: "Phone", date: "Date", type: "Type", description: "Description", name: "Name", none: "–", demoData: "demo data", via: "via {source}", due: "{amount} due" },
   status: {
     requested: "Requested", quoted: "Quote sent", awaiting_deposit: "Awaiting deposit", confirmed: "Confirmed", in_production: "In production", ready: "Ready", fulfilled: "Fulfilled", cancelled: "Cancelled",
     unpaid: "Unpaid", partial: "Partially paid", paid: "Paid", refunded: "Refunded", disputed: "Disputed",
@@ -226,6 +226,7 @@ const adminEn = {
     preview: "Preview import",
     line: "Line",
     phoneE164: "Phone (E.164)",
+    numbersFor: "Phone and WhatsApp: {name}",
     result: "Result",
     importN: "Import {n} new contact(s)",
     importStatus: { new: "New", duplicate_existing: "Already a contact", duplicate_in_file: "Duplicate in file", invalid: "Invalid" },
@@ -304,7 +305,9 @@ const adminEn = {
     heroTitle: "Home: headline",
     heroBody: "Home: intro",
     contactEmail: "Contact email",
-    phone: "Phone / WhatsApp",
+    phone: "Phone shown on the site (calls)",
+    whatsappBusiness: "WhatsApp Business number",
+    whatsappBusinessHint: "The number customers write to on WhatsApp, with + and the country code (e.g. +1 403 555 0100). Shown on the site as a WhatsApp link. Leave empty to hide it.",
     address: "Pickup address",
     serviceArea: "Delivery area",
     hours: "Opening hours (Day | hours, one per line)",

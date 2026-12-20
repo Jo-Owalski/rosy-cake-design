@@ -8,7 +8,8 @@ import { whatsappTemplateLanguage } from "@/lib/i18n/messages";
 export function audience(s: Readonly<DbState>, c: Pick<Campaign, "channel" | "segment">) {
   return s.contacts.filter((ct) => {
     if (c.segment.tags.length && !c.segment.tags.some((t) => ct.tags.includes(t))) return false;
-    if (c.channel === "email" ? !ct.email : !ct.phoneE164) return false;
+    // WhatsApp campaigns go to the WhatsApp number only; contacts without one are left out.
+    if (c.channel === "email" ? !ct.email : !ct.whatsappE164) return false;
     return canSend(
       s.consentEvents.filter((e) => e.contactId === ct.id),
       s.suppressions.filter((x) => x.contactId === ct.id).map((x) => x.channel),
@@ -80,7 +81,7 @@ export async function sendCampaignBatch(store: Store, senders: Senders, batch = 
       const useFr = locale === "fr" && !!c.fr?.body;
       const body = (useFr ? c.fr!.body! : c.body).replaceAll("{{name}}", ct.name.split(" ")[0] ?? "");
       const subject = useFr && c.fr?.subject ? c.fr.subject : c.subject;
-      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject, body }) : await senders.whatsappMarketing(ct.phoneE164!, c.templateName!, [ct.name.split(" ")[0] ?? ""], whatsappTemplateLanguage[locale]);
+      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject, body }) : await senders.whatsappMarketing(ct.whatsappE164!, c.templateName!, [ct.name.split(" ")[0] ?? ""], whatsappTemplateLanguage[locale]);
       await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.providerMessageId = res.id));
       out.sent++;
     } catch (e) {

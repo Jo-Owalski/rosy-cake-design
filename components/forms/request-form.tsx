@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, Choice } from "./field";
+import { PhoneFields } from "./phone-fields";
 import { fmt } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries/types";
@@ -100,9 +101,9 @@ export function RequestForm({ kind, minDate, deliveryEnabled, locale, t, common 
       {fulfillment === "delivery" && <Field id="deliveryAddress" label={t.venue}><Input id="deliveryAddress" name="deliveryAddress" /></Field>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="name" label={common.yourName} className="sm:col-span-2"><Input id="name" name="name" required autoComplete="name" /></Field>
-        <Field id="email" label={common.email}><Input id="email" name="email" type="email" autoComplete="email" /></Field>
-        <Field id="phone" label={common.phone}><Input id="phone" name="phone" type="tel" autoComplete="tel" /></Field>
+        <Field id="email" label={common.email} className="sm:col-span-2"><Input id="email" name="email" type="email" autoComplete="email" /></Field>
       </div>
+      <PhoneFields labels={{ phone: common.phoneContact, phoneHint: common.phoneHint, whatsapp: common.whatsappNumber, whatsappHint: common.whatsappHint, same: common.whatsappSame }} />
       <p className="-mt-2 text-xs text-muted-foreground">{t.reachYou}</p>
       <label className="flex gap-3 text-sm"><input type="checkbox" name="marketingEmail" className="mt-1 size-4 accent-[var(--rose)]" />{t.offersEmail}</label>
       {error && <p role="alert" className="bg-shell px-4 py-3 text-sm text-rose-deep">{error}</p>}

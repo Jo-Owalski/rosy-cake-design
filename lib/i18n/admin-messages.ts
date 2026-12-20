@@ -33,6 +33,8 @@ const fr: Record<string, string> = {
   "Move this category's products before changing how it is sold.": "Déplacez les produits de cette catégorie avant de changer son mode de vente.",
   "Notification settings saved": "Réglages des notifications enregistrés",
   "Template name saved": "Nom du modèle enregistré",
+  "Contact numbers saved": "Numéros du contact enregistrés",
+  "Another contact already uses this WhatsApp number.": "Un autre contact utilise déjà ce numéro WhatsApp.",
   "Unknown template.": "Modèle inconnu.",
   "Order and payment rules saved. They apply to new orders and quotes; issued documents keep their original figures.": "Règles de commande et de paiement enregistrées. Elles s'appliquent aux nouvelles commandes et soumissions; les documents émis gardent leurs montants d'origine.",
   "Order entered": "Commande saisie",

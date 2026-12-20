@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { runAdmin } from "@/lib/admin/run";
 import { getStore } from "@/lib/db";
 import { audit, DomainError, newId } from "@/lib/services/common";
-import { commitContactImport, parseTags, setContactTags } from "@/lib/services/contacts";
+import { commitContactImport, parseTags, setContactNumbers, setContactTags } from "@/lib/services/contacts";
+import { phoneFormFields, refineWhatsapp, whatsappInput } from "@/lib/domain/phone";
 import { sendOwnerMessage, setConversationMode } from "@/lib/services/conversations";
 import { queueCampaign, saveCampaign } from "@/lib/services/campaigns";
 import { getEmailProvider, getWhatsAppProvider } from "@/lib/providers";
@@ -38,6 +39,15 @@ export async function previewImportAction(form: FormData) {
 
 export async function commitImportAction(form: FormData) {
   return runAdmin("/admin/contacts", (actor) => commitContactImport(getStore(), String(form.get("csv") ?? "").slice(0, 20_000), parseTags(String(form.get("tags") ?? "")), actor), (n) => `${n} new contact(s) imported. No marketing consent was assumed.`);
+}
+
+const numbersSchema = z.object(phoneFormFields).superRefine(refineWhatsapp);
+
+export async function contactNumbersAction(contactId: string, form: FormData) {
+  return runAdmin("/admin/contacts", async (actor) => {
+    const d = numbersSchema.parse(Object.fromEntries(form));
+    await setContactNumbers(getStore(), contactId, { phone: d.phone, whatsapp: whatsappInput(d) }, actor);
+  }, "Contact numbers saved");
 }
 
 export async function tagsAction(contactId: string, form: FormData) {

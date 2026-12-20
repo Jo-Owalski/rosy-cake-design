@@ -4,7 +4,7 @@ import type { AdminDictionary } from "./types";
 const adminFr: AdminDictionary = {
   layout: { dashboard: "Tableau de bord", ownerDashboard: "Tableau de bord", live: "Mode réel", mock: "Mode simulé", modes: "Stripe {stripe} · courriel {resend} · WhatsApp {meta} · IA {ai}", logout: "Se déconnecter", viewShop: "Voir la boutique", language: "Langue", switchLanguage: "View the dashboard in English" },
   nav: { shop: "Boutique", customers: "Clients", business: "Entreprise", overview: "Aperçu", orders: "Commandes et soumissions", catalogue: "Catalogue", promotions: "Promotions", analytics: "Statistiques", conversations: "Conversations", contacts: "Contacts", campaigns: "Campagnes", settings: "Réglages", templates: "Modèles WhatsApp" },
-  common: { cancel: "Annuler", save: "Enregistrer", edit: "Modifier", close: "Fermer", search: "Rechercher", status: "Statut", filter: "Filtrer", email: "Courriel", phone: "Téléphone", date: "Date", type: "Type", description: "Description", name: "Nom", none: "–", demoData: "données de démonstration", via: "par {source}", due: "{amount} dû" },
+  common: { cancel: "Annuler", save: "Enregistrer", edit: "Modifier", close: "Fermer", phoneContact: "Téléphone (contact)", phoneHint: "Canada ou États-Unis : 10 chiffres. Autres pays : commencez par + et l'indicatif du pays.", whatsapp: "Numéro WhatsApp", whatsappHint: "Les rappels et les messages WhatsApp sont envoyés à ce numéro.", whatsappSame: "Le numéro WhatsApp est le même que le téléphone", search: "Rechercher", status: "Statut", filter: "Filtrer", email: "Courriel", phone: "Téléphone", date: "Date", type: "Type", description: "Description", name: "Nom", none: "–", demoData: "données de démonstration", via: "par {source}", due: "{amount} dû" },
   status: {
     requested: "Demandée", quoted: "Soumission envoyée", awaiting_deposit: "En attente de l'acompte", confirmed: "Confirmée", in_production: "En préparation", ready: "Prête", fulfilled: "Remise", cancelled: "Annulée",
     unpaid: "Non payée", partial: "Payée en partie", paid: "Payée", refunded: "Remboursée", disputed: "Contestée",
@@ -228,6 +228,7 @@ const adminFr: AdminDictionary = {
     preview: "Aperçu de l'importation",
     line: "Ligne",
     phoneE164: "Téléphone (E.164)",
+    numbersFor: "Téléphone et WhatsApp : {name}",
     result: "Résultat",
     importN: "Importer {n} nouveau(x) contact(s)",
     importStatus: { new: "Nouveau", duplicate_existing: "Déjà un contact", duplicate_in_file: "Doublon dans le fichier", invalid: "Non valide" },
@@ -306,7 +307,9 @@ const adminFr: AdminDictionary = {
     heroTitle: "Accueil : titre principal",
     heroBody: "Accueil : introduction",
     contactEmail: "Courriel de contact",
-    phone: "Téléphone / WhatsApp",
+    phone: "Téléphone affiché sur le site (appels)",
+    whatsappBusiness: "Numéro WhatsApp Business",
+    whatsappBusinessHint: "Le numéro auquel les clients écrivent sur WhatsApp, avec + et l'indicatif du pays (ex. +1 403 555 0100). Affiché sur le site sous forme de lien WhatsApp. Laissez vide pour le masquer.",
     address: "Adresse de retrait",
     serviceArea: "Zone de livraison",
     hours: "Heures d'ouverture (Jour | heures, une par ligne)",

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, Choice } from "./field";
+import { PhoneFields } from "./phone-fields";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries/types";
 
@@ -33,13 +34,11 @@ export function CheckoutForm({ minDate, deliveryEnabled, deliveryFee, t, common 
         <Field id="name" label={common.yourName} error={fe.name} className="sm:col-span-2">
           <Input id="name" name="name" required autoComplete="name" aria-describedby="name-err" />
         </Field>
-        <Field id="email" label={common.email} error={fe.email}>
+        <Field id="email" label={common.email} error={fe.email} className="sm:col-span-2">
           <Input id="email" name="email" type="email" autoComplete="email" aria-describedby="email-err" />
         </Field>
-        <Field id="phone" label={common.phone}>
-          <Input id="phone" name="phone" type="tel" autoComplete="tel" />
-        </Field>
       </div>
+      <PhoneFields labels={{ phone: common.phoneContact, phoneHint: common.phoneHint, whatsapp: common.whatsappNumber, whatsappHint: common.whatsappHint, same: common.whatsappSame }} errors={fe} />
       <Field id="notes" label={<>{t.notes} <span className="font-normal text-muted-foreground">{t.notesHint}</span></>}>
         <Textarea id="notes" name="notes" maxLength={1000} />
       </Field>

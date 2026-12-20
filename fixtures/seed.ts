@@ -28,6 +28,7 @@ export function defaultSettings(): BusinessSettings {
     isDemoData: true,
     contactEmail: "hello@example.com",
     contactPhone: "+1 403 000 0000 (demo)",
+    whatsappBusinessE164: null,
     address: "Calgary, AB — demo address, pickup details shared on confirmation",
     serviceArea: "Calgary and nearby communities (demo setting)",
     openingHours: [
@@ -270,9 +271,9 @@ export function seedState(now: Date = new Date()): DbState {
   const today = localDate(now);
   const iso = now.toISOString();
   const contacts: Contact[] = [
-    { id: "con_ava", name: "Ava Demo", phoneE164: "+14035550101", email: "ava.demo@example.com", tags: ["demo"], createdAt: iso },
-    { id: "con_noah", name: "Noah Sample", phoneE164: "+14035550102", email: "noah.sample@example.com", tags: ["demo", "wedding"], createdAt: iso },
-    { id: "con_lea", name: "Léa Fictive", phoneE164: "+15875550103", email: null, tags: ["demo"], createdAt: iso, preferredLocale: "fr" },
+    { id: "con_ava", name: "Ava Demo", phoneE164: "+14035550101", whatsappE164: "+14035550101", email: "ava.demo@example.com", tags: ["demo"], createdAt: iso },
+    { id: "con_noah", name: "Noah Sample", phoneE164: "+14035550102", whatsappE164: "+14035550102", email: "noah.sample@example.com", tags: ["demo", "wedding"], createdAt: iso },
+    { id: "con_lea", name: "Léa Fictive", phoneE164: "+15875550103", whatsappE164: "+15875550103", email: null, tags: ["demo"], createdAt: iso, preferredLocale: "fr" },
   ];
   const vanilla = products[0];
   const line = { productId: vanilla.id, variantId: vanilla.variants[0].id, name: vanilla.name, unitPriceCents: 8500, quantity: 1, lineTotalCents: 8500 };

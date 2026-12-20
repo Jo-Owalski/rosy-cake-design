@@ -34,6 +34,8 @@ export interface StandardOrderInput {
   deliveryAddress?: string;
   name: string;
   phone?: string;
+  /** WhatsApp number given in this request (the phone when "same as my phone" is ticked). */
+  whatsapp?: string;
   email?: string;
   notes?: string;
   promoCode?: string;
@@ -147,9 +149,9 @@ export async function createStandardOrder(store: Store, input: StandardOrderInpu
       depositBps,
     });
 
-    const contact = upsertContact(s, { name: input.name, phone: input.phone, email: input.email, locale: input.locale });
+    const contact = upsertContact(s, { name: input.name, phone: input.phone, whatsapp: input.whatsapp, email: input.email, locale: input.locale });
     if (input.marketingEmail && contact.email) recordConsent(s, contact.id, "email", true, "website order form", "unticked-by-default checkbox");
-    if (input.marketingWhatsapp && contact.phoneE164) recordConsent(s, contact.id, "whatsapp", true, "website order form", "unticked-by-default checkbox");
+    if (input.marketingWhatsapp && contact.whatsappE164) recordConsent(s, contact.id, "whatsapp", true, "website order form", "unticked-by-default checkbox");
 
     const { token, hash } = newToken();
     const order = baseOrder(
@@ -187,6 +189,7 @@ export interface RequestInput {
   requestedDate: string;
   name: string;
   phone?: string;
+  whatsapp?: string;
   email?: string;
   description: string;
   dietaryNotes?: string;
@@ -211,7 +214,7 @@ export async function createRequest(store: Store, input: RequestInput, now = new
       now,
     });
     if (!date.ok) throw new DomainError(date.reason, "date");
-    const contact = upsertContact(s, { name: input.name, phone: input.phone, email: input.email, locale: input.locale });
+    const contact = upsertContact(s, { name: input.name, phone: input.phone, whatsapp: input.whatsapp, email: input.email, locale: input.locale });
     if (input.marketingEmail && contact.email) recordConsent(s, contact.id, "email", true, "website request form", "unticked-by-default checkbox");
     const { token, hash } = newToken();
     const order = baseOrder(

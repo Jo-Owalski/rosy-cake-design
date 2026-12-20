@@ -3,6 +3,7 @@ import { ProductImage } from "@/components/product-image";
 import { PlaceholderArt } from "@/components/placeholder-art";
 import { Button } from "@/components/ui/button";
 import { readState } from "@/lib/data";
+import { whatsappLink } from "@/lib/domain/phone";
 import { withLocale } from "@/lib/i18n/config";
 import { localizeCategory, localizeProduct, localizeSettings } from "@/lib/i18n/content";
 import { fmt, formatMoney } from "@/lib/i18n/format";
@@ -130,7 +131,8 @@ export default async function HomePage() {
           </div>
           <dl className="grid gap-4 self-center text-sm">
             <div><dt className="font-semibold">{t.common.email}</dt><dd><a className="underline underline-offset-4" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></dd></div>
-            <div><dt className="font-semibold">{t.common.phone}</dt><dd>{settings.contactPhone}</dd></div>
+            <div><dt className="font-semibold">{t.common.phoneContact}</dt><dd>{settings.contactPhone}</dd></div>
+            {settings.whatsappBusinessE164 && <div><dt className="font-semibold">WhatsApp</dt><dd><a className="underline underline-offset-4" href={whatsappLink(settings.whatsappBusinessE164)} target="_blank" rel="noopener noreferrer">{t.common.whatsappUs}</a></dd></div>}
             <div><dt className="font-semibold">{t.home.serviceArea}</dt><dd>{settings.serviceArea}</dd></div>
           </dl>
         </div>

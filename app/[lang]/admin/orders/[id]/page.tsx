@@ -116,6 +116,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             <CardContent className="text-sm">
               <p className="font-medium">{contact.name}</p>
               <p>{contact.phoneE164 ?? t.noPhone}</p>
+              <p className="text-muted-foreground">WhatsApp · {contact.whatsappE164 ?? "–"}</p>
               <p>{contact.email ?? t.noEmail}</p>
               {conversation && <Link className="mt-2 inline-block underline" href={L(`/admin/conversations/${conversation.id}`)}>{t.openConversation}</Link>}
             </CardContent>

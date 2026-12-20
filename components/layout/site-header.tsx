@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Clock, Phone } from "lucide-react";
+import { Clock, MessageCircle, Phone } from "lucide-react";
+import { whatsappLink } from "@/lib/domain/phone";
 import { MobileMenu } from "./mobile-menu";
 import { HeaderNav, HeaderNavFallback, HeaderShell, type NavItem } from "./header-nav";
 import { LanguageSwitcher, LanguageSwitcherFallback } from "./language-switcher";
@@ -27,6 +28,9 @@ async function MenuContact({ locale, t }: { locale: Locale; t: Dictionary }) {
     <div className="rounded-2xl border border-line bg-ivory p-4 text-sm">
       <p className="font-display text-lg">{t.nav.contact}</p>
       <p className="mt-2 flex items-center gap-2"><Phone className="size-4 text-rose" aria-hidden /><a href={`tel:${s.contactPhone.replace(/[^+\d]/g, "")}`} className="underline">{s.contactPhone}</a></p>
+      {s.whatsappBusinessE164 && (
+        <p className="mt-2 flex items-center gap-2"><MessageCircle className="size-4 text-rose" aria-hidden /><a href={whatsappLink(s.whatsappBusinessE164)} target="_blank" rel="noopener noreferrer" className="underline">{t.common.whatsappUs}</a></p>
+      )}
       {s.openingHours.length > 0 && (
         <div className="mt-2 flex gap-2">
           <Clock className="mt-0.5 size-4 shrink-0 text-rose" aria-hidden />

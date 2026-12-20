@@ -20,7 +20,7 @@ export class Store {
     const file = path.join(dir, "mock-db.json");
     if (existsSync(file)) {
       const data = JSON.parse(readFileSync(file, "utf8")) as DbState;
-      if (data.version === seedState().version) return new Store(addDemoFrench(data), file);
+      if (data.version === seedState().version) return new Store(addWhatsappNumbers(addDemoFrench(data)), file);
       // Older demo schema: keep a backup, never silently discard it, then reseed.
       renameSync(file, path.join(dir, `mock-db.v${data.version ?? 1}.backup.json`));
     }
@@ -78,5 +78,15 @@ export function addDemoFrench(data: DbState): DbState {
   for (const p of data.products ?? []) fill(p.variants, seed.products.find((x) => x.id === p.id)?.variants ?? []);
   fill(data.campaigns, seed.campaigns);
   if (data.settings && data.settings.fr === undefined) data.settings.fr = structuredClone(seed.settings.fr);
+  return data;
+}
+
+/**
+ * Contacts saved before the WhatsApp number existed: their WhatsApp number is their phone,
+ * only where the field is missing (undefined). An explicit null or another number is kept.
+ */
+export function addWhatsappNumbers(data: DbState): DbState {
+  for (const c of data.contacts ?? []) if (c.whatsappE164 === undefined) c.whatsappE164 = c.phoneE164;
+  if (data.settings && data.settings.whatsappBusinessE164 === undefined) data.settings.whatsappBusinessE164 = null;
   return data;
 }

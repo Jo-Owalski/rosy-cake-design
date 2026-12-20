@@ -1,5 +1,5 @@
 import type { Store } from "@/lib/db/store";
-import type { Conversation, DbState, Message } from "@/lib/db/types";
+import type { Contact, Conversation, DbState, Message } from "@/lib/db/types";
 import { isStopMessage } from "@/lib/domain/consent";
 import { localDate } from "@/lib/domain/dates";
 import type { WhatsAppInbound, WhatsAppProvider, WhatsAppStatus } from "@/lib/providers/whatsapp";
@@ -16,6 +16,23 @@ function conversationFor(s: DbState, contactId: string, provider: Conversation["
     s.conversations.push(c);
   }
   return c;
+}
+
+/**
+ * Inbound WhatsApp sender → contact: match the WhatsApp number first, then the contact phone
+ * (and record it as their WhatsApp number), else create a WhatsApp contact.
+ */
+export function whatsappContact(s: DbState, fromE164: string, now: Date): Contact {
+  const byWhatsapp = s.contacts.find((c) => c.whatsappE164 === fromE164);
+  if (byWhatsapp) return byWhatsapp;
+  const byPhone = s.contacts.find((c) => c.phoneE164 === fromE164);
+  if (byPhone) {
+    byPhone.whatsappE164 = fromE164;
+    return byPhone;
+  }
+  const contact: Contact = { id: newId("con"), name: "WhatsApp contact", phoneE164: fromE164, whatsappE164: fromE164, email: null, tags: ["whatsapp"], createdAt: now.toISOString() };
+  s.contacts.push(contact);
+  return contact;
 }
 
 export function withinServiceWindow(c: Pick<Conversation, "lastInboundAt">, now = new Date()) {
@@ -44,11 +61,7 @@ export async function handleInbound(store: Store, msg: WhatsAppInbound, deps: In
       const ours = s.messages.some((m) => m.providerMessageId === msg.providerMessageId && m.direction === "out");
       if (ours) return { duplicate: true as const }; // our own send echoed back
       // Echo recipient is the customer; owner typed in the Business app → human takeover.
-      let contact = s.contacts.find((c) => c.phoneE164 === msg.fromE164);
-      if (!contact) {
-        contact = { id: newId("con"), name: "WhatsApp contact", phoneE164: msg.fromE164, email: null, tags: ["whatsapp"], createdAt: now.toISOString() };
-        s.contacts.push(contact);
-      }
+      const contact = whatsappContact(s, msg.fromE164, now);
       const conv = conversationFor(s, contact.id, "meta", now);
       conv.mode = "human";
       conv.takeoverReason = "Owner replied from the WhatsApp Business app";
@@ -58,11 +71,7 @@ export async function handleInbound(store: Store, msg: WhatsAppInbound, deps: In
       return { duplicate: false as const, conversationId: conv.id, contactId: contact.id, respond: false };
     }
 
-    let contact = s.contacts.find((c) => c.phoneE164 === msg.fromE164);
-    if (!contact) {
-      contact = { id: newId("con"), name: "WhatsApp contact", phoneE164: msg.fromE164, email: null, tags: ["whatsapp"], createdAt: now.toISOString() };
-      s.contacts.push(contact);
-    }
+    const contact = whatsappContact(s, msg.fromE164, now);
     // Learn the language from the first clear message; never flip a saved preference automatically.
     if (!contact.preferredLocale && msg.text) {
       const detected = detectLocale(msg.text);
@@ -120,7 +129,7 @@ export async function handleInbound(store: Store, msg: WhatsAppInbound, deps: In
   const still = store.read((s) => {
     const c = s.conversations.find((x) => x.id === step1.conversationId)!;
     const contact = s.contacts.find((x) => x.id === step1.contactId)!;
-    return { ok: s.settings.whatsappAutoReplyEnabled && s.settings.ai.enabled && withinServiceWindow(c, now), to: contact.phoneE164!, humanOnly: c.mode === "human" };
+    return { ok: s.settings.whatsappAutoReplyEnabled && s.settings.ai.enabled && withinServiceWindow(c, now) && !!contact.whatsappE164, to: contact.whatsappE164 ?? "", humanOnly: c.mode === "human" };
   });
   // An escalation in this same turn still sends the assistant's hand-over sentence.
   if (!still.ok || (still.humanOnly && !escalatedHere)) return { duplicate: false, replied: false };
@@ -159,7 +168,7 @@ export async function sendOwnerMessage(store: Store, provider: WhatsAppProvider,
     const c = s.conversations.find((x) => x.id === conversationId);
     if (!c) throw new DomainError("Conversation not found", "not_found");
     const contact = s.contacts.find((x) => x.id === c.contactId);
-    return { c, to: contact?.phoneE164, lang: whatsappTemplateLanguage[contact?.preferredLocale ?? "en"], templates: s.settings.whatsappTemplates };
+    return { c, to: contact?.whatsappE164, lang: whatsappTemplateLanguage[contact?.preferredLocale ?? "en"], templates: s.settings.whatsappTemplates };
   });
   if (!ctx.to) throw new DomainError("This contact has no WhatsApp number.");
   const text = body.trim().slice(0, 2000);

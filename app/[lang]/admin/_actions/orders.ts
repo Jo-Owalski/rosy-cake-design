@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { phoneFormFields, refineWhatsapp, whatsappInput } from "@/lib/domain/phone";
 import { runAdmin } from "@/lib/admin/run";
 import { getStore } from "@/lib/db";
 import { DomainError } from "@/lib/services/common";
@@ -67,16 +68,16 @@ const manualSchema = z.object({
   kind: z.enum(["custom", "catering"]),
   requestedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
   name: z.string().trim().min(2).max(80),
-  phone: z.string().max(30).optional(),
+  ...phoneFormFields,
   email: z.string().max(120).optional(),
   description: z.string().trim().min(5).max(3000),
   source: z.enum(["manual", "whatsapp"]).default("manual"),
   locale: z.enum(["en", "fr"]).default("en"),
-});
+}).superRefine(refineWhatsapp);
 
 export async function manualOrderAction(form: FormData) {
   return runAdmin("/admin/orders", async () => {
     const d = manualSchema.parse(Object.fromEntries(form));
-    await createRequest(getStore(), { ...d, phone: d.phone || undefined, email: d.email || undefined, fulfillment: "pickup", media: [], source: d.source });
+    await createRequest(getStore(), { ...d, whatsapp: whatsappInput(d), email: d.email || undefined, fulfillment: "pickup", media: [], source: d.source });
   }, "Order entered");
 }

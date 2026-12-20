@@ -61,7 +61,7 @@ export function assistantTools(store: Store, ctx: { contactId: string; conversat
           return d.toISOString().slice(0, 10);
         });
         try {
-          const r = await createRequest(store, { kind, requestedDate: date ?? fallbackDate, name: contact.name, phone: contact.phoneE164 ?? undefined, email: contact.email ?? undefined, description, fulfillment: "pickup", media: [], source: "whatsapp" });
+          const r = await createRequest(store, { kind, requestedDate: date ?? fallbackDate, name: contact.name, phone: contact.phoneE164 ?? undefined, whatsapp: contact.whatsappE164 ?? undefined, email: contact.email ?? undefined, description, fulfillment: "pickup", media: [], source: "whatsapp" });
           return { number: r.number, note: date ? "" : "Date to confirm with the owner" };
         } catch (e) {
           return { error: e instanceof Error ? e.message : "could not create request" };

@@ -8,6 +8,7 @@ import { audit, DomainError } from "@/lib/services/common";
 import { CREDENTIAL_FIELDS, setCredential } from "@/lib/services/credentials";
 import { aiSettingsSchema } from "@/lib/providers/ai";
 import { dollarsToCents } from "@/lib/domain/money";
+import { normalizePhone } from "@/lib/domain/phone";
 import { providerHealthChecks } from "@/lib/providers";
 import { seedState } from "@/fixtures/seed";
 import type { NotificationEvent, StoredCredential } from "@/lib/db/types";
@@ -28,6 +29,7 @@ const businessSchema = z.object({
   heroBody: z.string().max(400),
   contactEmail: z.string().email(),
   contactPhone: z.string().max(40),
+  whatsappBusiness: z.string().trim().max(30).default("").refine((v) => !v || !!normalizePhone(v), "Enter a valid WhatsApp Business number (with +1 or your country code)."),
   address: z.string().max(200),
   serviceArea: z.string().max(200),
   openingHours: z.string().max(600),
@@ -64,7 +66,7 @@ export async function saveBusinessAction(form: FormData) {
     await save("business", actor, (s) => {
       Object.assign(s.settings.brand, { name: d.name, tagline: d.tagline });
       s.settings.hero = { eyebrow: d.heroEyebrow, title: d.heroTitle, body: d.heroBody };
-      Object.assign(s.settings, { contactEmail: d.contactEmail, contactPhone: d.contactPhone, address: d.address, serviceArea: d.serviceArea, openingHours: hours, policies });
+      Object.assign(s.settings, { contactEmail: d.contactEmail, contactPhone: d.contactPhone, whatsappBusinessE164: d.whatsappBusiness ? normalizePhone(d.whatsappBusiness) : null, address: d.address, serviceArea: d.serviceArea, openingHours: hours, policies });
       s.settings.fr = { ...s.settings.fr, ...frFields };
     });
   }, "Business details saved. Live on the storefront now.");

@@ -13,6 +13,7 @@ import { env } from "@/lib/config/env";
 import { getPaymentProvider } from "@/lib/providers";
 import { verifyMockSession } from "@/lib/providers/payments/mock";
 import { rateLimit } from "@/lib/rate-limit";
+import { phoneFormFields, refineWhatsapp, whatsappInput } from "@/lib/domain/phone";
 import { cartIdFromCookie, forgetCart } from "@/components/cart/actions";
 import { withLocale } from "@/lib/i18n/config";
 import { requestLocale, translateError } from "@/lib/i18n/server";
@@ -26,13 +27,13 @@ const checkoutSchema = z.object({
   fulfillment: z.enum(["pickup", "delivery"]),
   deliveryAddress: opt(z.string().max(200)),
   name: z.string().trim().min(2, "Enter your name").max(80),
-  phone: opt(z.string().max(30)),
+  ...phoneFormFields,
   email: opt(z.string().email("Enter a valid email").max(120)),
   notes: opt(z.string().max(1000)),
   promoCode: opt(z.string().max(40)),
   marketingEmail: z.literal("on").optional(),
   marketingWhatsapp: z.literal("on").optional(),
-});
+}).superRefine(refineWhatsapp);
 
 async function clientKey() {
   const h = await headers();
@@ -59,6 +60,7 @@ export async function placeCartOrder(_prev: FormState, form: FormData): Promise<
   try {
     const res = await createStandardOrder(store, {
       ...d,
+      whatsapp: whatsappInput(d),
       lines: cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity, flavour: l.flavour ?? undefined, inscription: l.inscription ?? undefined })),
       marketingEmail: d.marketingEmail === "on",
       marketingWhatsapp: d.marketingWhatsapp === "on",

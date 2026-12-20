@@ -9,9 +9,12 @@ import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 import { readAdmin } from "@/lib/admin/run";
 import { canSend } from "@/lib/domain/consent";
 import { previewContactImport, type ImportRow } from "@/lib/services/contacts";
-import { commitImportAction, previewImportAction, tagsAction } from "../_actions/customers";
+import { commitImportAction, contactNumbersAction, previewImportAction, tagsAction } from "../_actions/customers";
+import { PhoneFields } from "@/components/forms/phone-fields";
 import { fmt } from "@/lib/i18n/format";
-import { getAdminDictionary } from "@/lib/i18n/server";
+import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
+import { translateError } from "@/lib/i18n/errors";
+import type { Locale } from "@/lib/i18n/config";
 
 export async function generateMetadata() {
   return { title: (await getAdminDictionary()).contacts.title };
@@ -20,7 +23,8 @@ export async function generateMetadata() {
 export default async function Contacts({ searchParams }: { searchParams: Promise<{ csv?: string; tags?: string; q?: string }> }) {
   const { csv, tags, q } = await searchParams;
   const query = (q ?? "").toLowerCase().trim();
-  const a = await getAdminDictionary();
+  const locale = await getLocale();
+  const a = await getAdminDictionary(locale);
   const t = a.contacts;
   const data = await readAdmin((s) => {
     const consent = (id: string, ch: "email" | "whatsapp") => canSend(s.consentEvents.filter((e) => e.contactId === id), s.suppressions.filter((x) => x.contactId === id).map((x) => x.channel), ch, "marketing");
@@ -42,12 +46,21 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
       <form className="mb-4" role="search"><Input name="q" defaultValue={q} placeholder={t.searchPlaceholder} className="max-w-xs bg-card" aria-label={t.searchLabel} /></form>
       <div className="border border-line bg-card">
         <Table>
-          <TableHeader><TableRow><TableHead>{a.common.name}</TableHead><TableHead>{a.common.phone}</TableHead><TableHead>{a.common.email}</TableHead><TableHead>{t.orders}</TableHead><TableHead>{t.consent}</TableHead><TableHead>{t.language}</TableHead><TableHead>{t.tags}</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>{a.common.name}</TableHead><TableHead>{a.common.phone} · WhatsApp</TableHead><TableHead>{a.common.email}</TableHead><TableHead>{t.orders}</TableHead><TableHead>{t.consent}</TableHead><TableHead>{t.language}</TableHead><TableHead>{t.tags}</TableHead></TableRow></TableHeader>
           <TableBody>
             {data.contacts.map(({ c, email, wa, orders }) => (
               <TableRow key={c.id}>
                 <TableCell className="font-medium">{c.name}</TableCell>
-                <TableCell>{c.phoneE164 ?? "–"}</TableCell>
+                <TableCell className="text-xs">
+                  <span className="block">{c.phoneE164 ?? "–"}</span>
+                  <span className="block text-muted-foreground">WhatsApp · {c.whatsappE164 ?? "–"}</span>
+                  <FormDialog trigger={a.common.edit} title={fmt(t.numbersFor, { name: c.name })} triggerVariant="ghost">
+                    <form action={contactNumbersAction.bind(null, c.id)} className="grid gap-3">
+                      <PhoneFields idPrefix={`${c.id}-`} defaultPhone={c.phoneE164 ?? ""} defaultWhatsapp={c.whatsappE164 ?? ""} labels={{ phone: a.common.phoneContact, phoneHint: a.common.phoneHint, whatsapp: a.common.whatsapp, whatsappHint: a.common.whatsappHint, same: a.common.whatsappSame }} />
+                      <div><Button>{a.common.save}</Button></div>
+                    </form>
+                  </FormDialog>
+                </TableCell>
                 <TableCell>{c.email ?? "–"}</TableCell>
                 <TableCell>{orders}</TableCell>
                 <TableCell className="text-xs">{fmt(t.consentLine, { email: email ? t.yes : t.no, wa: wa ? t.yes : t.no })}</TableCell>
@@ -69,12 +82,12 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
           </TableBody>
         </Table>
       </div>
-      <ImportDialog t={t} a={a} csv={csv} tags={tags} rows={data.rows} newRows={newRows} />
+      <ImportDialog locale={locale} t={t} a={a} csv={csv} tags={tags} rows={data.rows} newRows={newRows} />
     </>
   );
 }
 
-function ImportDialog({ t, a, csv, tags, rows, newRows }: { t: AdminDictionary["contacts"]; a: AdminDictionary; csv?: string; tags?: string; rows: ImportRow[] | null; newRows: number }) {
+function ImportDialog({ locale, t, a, csv, tags, rows, newRows }: { locale: Locale; t: AdminDictionary["contacts"]; a: AdminDictionary; csv?: string; tags?: string; rows: ImportRow[] | null; newRows: number }) {
   const data = { rows };
   return (
         <FormDialog kind="sheet" trigger={t.importTitle} title={t.importTitle} description={t.importDescription} defaultOpen={!!csv}>
@@ -87,7 +100,7 @@ function ImportDialog({ t, a, csv, tags, rows, newRows }: { t: AdminDictionary["
             <>
               <Table className="mt-4 text-xs">
                 <TableHeader><TableRow><TableHead>{t.line}</TableHead><TableHead>{a.common.name}</TableHead><TableHead>{t.phoneE164}</TableHead><TableHead>{t.result}</TableHead></TableRow></TableHeader>
-                <TableBody>{data.rows.map((r) => <TableRow key={r.line}><TableCell>{r.line}</TableCell><TableCell>{r.name}</TableCell><TableCell>{r.normalizedPhone ?? r.phone}</TableCell><TableCell>{t.importStatus[r.status]} {r.reason}</TableCell></TableRow>)}</TableBody>
+                <TableBody>{data.rows.map((r) => <TableRow key={r.line}><TableCell>{r.line}</TableCell><TableCell>{r.name}</TableCell><TableCell>{r.normalizedPhone ?? r.phone}</TableCell><TableCell>{t.importStatus[r.status]} {r.reason ? translateError(r.reason, locale) : ""}</TableCell></TableRow>)}</TableBody>
               </Table>
               <form action={commitImportAction} className="mt-4">
                 <input type="hidden" name="csv" value={csv} />

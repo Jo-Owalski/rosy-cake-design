@@ -5,25 +5,38 @@ import { normalizeEmail, normalizePhone } from "@/lib/domain/phone";
 import { audit, DomainError, newId } from "./common";
 import type { Locale } from "@/lib/i18n/config";
 
-/** Match on normalized phone first, then email. Never merge two existing contacts silently. */
-export function findContact(s: DbState, phoneE164: string | null, email: string | null): Contact | undefined {
-  return (phoneE164 && s.contacts.find((c) => c.phoneE164 === phoneE164)) || (email ? s.contacts.find((c) => c.email === email) : undefined) || undefined;
+/**
+ * Match on the WhatsApp number, then the phone (either number may be stored in either field),
+ * then email. Never merge two existing contacts silently.
+ */
+export function findContact(s: DbState, phoneE164: string | null, email: string | null, whatsappE164: string | null = null): Contact | undefined {
+  const byNumber = (n: string | null) => (n ? s.contacts.find((c) => c.whatsappE164 === n) ?? s.contacts.find((c) => c.phoneE164 === n) : undefined);
+  return byNumber(whatsappE164) ?? byNumber(phoneE164) ?? (email ? s.contacts.find((c) => c.email === email) : undefined);
 }
 
-export function upsertContact(s: DbState, input: { name: string; phone?: string; email?: string; locale?: Locale }): Contact {
+/**
+ * `whatsapp` is the number the customer gave for WhatsApp in this request (forms pass the phone
+ * when "same as my phone" is ticked). Numbers already on file are kept; the WhatsApp number is
+ * updated only when the customer provided one in this request.
+ */
+export function upsertContact(s: DbState, input: { name: string; phone?: string; whatsapp?: string; email?: string; locale?: Locale }): Contact {
   const phoneE164 = input.phone ? normalizePhone(input.phone) : null;
   if (input.phone && !phoneE164) throw new DomainError("Enter a valid phone number.");
+  const whatsappE164 = input.whatsapp ? normalizePhone(input.whatsapp) : null;
+  if (input.whatsapp && !whatsappE164) throw new DomainError("Enter a valid WhatsApp number.");
   const email = input.email ? normalizeEmail(input.email) : null;
   if (!phoneE164 && !email) throw new DomainError("Give us a phone number or an email so we can reach you.");
-  const existing = findContact(s, phoneE164, email);
+  const existing = findContact(s, phoneE164, email, whatsappE164);
   if (existing) {
     existing.phoneE164 ??= phoneE164;
+    if (whatsappE164) existing.whatsappE164 = whatsappE164;
+    else existing.whatsappE164 ??= null;
     existing.email ??= email;
     // The language of the customer's latest website interaction becomes their preference.
     if (input.locale) existing.preferredLocale = input.locale;
     return existing;
   }
-  const contact: Contact = { id: newId("con"), name: input.name.trim(), phoneE164, email, tags: [], createdAt: new Date().toISOString(), preferredLocale: input.locale ?? "en" };
+  const contact: Contact = { id: newId("con"), name: input.name.trim(), phoneE164, whatsappE164, email, tags: [], createdAt: new Date().toISOString(), preferredLocale: input.locale ?? "en" };
   s.contacts.push(contact);
   return contact;
 }
@@ -42,6 +55,8 @@ export interface ImportRow {
   email: string;
   status: "new" | "duplicate_existing" | "duplicate_in_file" | "invalid";
   normalizedPhone: string | null;
+  /** Optional "whatsapp" column; defaults to the phone. */
+  normalizedWhatsapp: string | null;
   matchContactId: string | null;
   /** Optional "language" column: en or fr. Anything else falls back to English. */
   locale: Locale;
@@ -61,14 +76,17 @@ export function previewContactImport(s: Readonly<DbState>, csv: string): ImportR
     const phone = cols[idx("phone")] ?? "";
     const email = (cols[idx("email")] ?? "").toLowerCase();
     const normalizedPhone = phone ? normalizePhone(phone) : null;
+    const whatsappRaw = idx("whatsapp") >= 0 ? (cols[idx("whatsapp")] ?? "") : "";
+    const normalizedWhatsapp = whatsappRaw ? normalizePhone(whatsappRaw) : normalizedPhone;
     const lang = (cols[idx("language")] ?? "").toLowerCase();
     const locale: Locale = lang === "fr" || lang.startsWith("fr") || lang === "français" || lang === "francais" ? "fr" : "en";
-    const row: ImportRow = { line: i + 2, name, phone, email, status: "new", normalizedPhone, matchContactId: null, locale };
+    const row: ImportRow = { line: i + 2, name, phone, email, status: "new", normalizedPhone, normalizedWhatsapp, matchContactId: null, locale };
     if (!name || (!normalizedPhone && !email)) return { ...row, status: "invalid", reason: "Needs a name and a valid phone or email" };
+    if (whatsappRaw && !normalizedWhatsapp) return { ...row, status: "invalid", reason: "Invalid WhatsApp number" };
     const key = normalizedPhone ?? email;
     if (seen.has(key)) return { ...row, status: "duplicate_in_file" };
     seen.add(key);
-    const match = findContact(s as DbState, normalizedPhone, email || null);
+    const match = findContact(s as DbState, normalizedPhone, email || null, normalizedWhatsapp);
     if (match) return { ...row, status: "duplicate_existing", matchContactId: match.id };
     return row;
   });
@@ -80,8 +98,8 @@ export function contactsToCsv(s: Readonly<DbState>): string {
     const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
     return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   };
-  const rows = s.contacts.map((c) => [c.name, c.phoneE164 ?? "", c.email ?? "", c.tags.join(" "), c.preferredLocale ?? "en"].map(esc).join(","));
-  return ["name,phone,email,tags,language", ...rows].join("\n");
+  const rows = s.contacts.map((c) => [c.name, c.phoneE164 ?? "", c.whatsappE164 ?? "", c.email ?? "", c.tags.join(" "), c.preferredLocale ?? "en"].map(esc).join(","));
+  return ["name,phone,whatsapp,email,tags,language", ...rows].join("\n");
 }
 
 /**
@@ -92,7 +110,7 @@ export async function commitContactImport(store: Store, csv: string, tags: strin
   return store.tx((s) => {
     const rows = previewContactImport(s, csv).filter((r) => r.status === "new");
     for (const r of rows)
-      s.contacts.push({ id: newId("con"), name: r.name, phoneE164: r.normalizedPhone, email: r.email || null, tags: [...tags], createdAt: new Date().toISOString(), preferredLocale: r.locale });
+      s.contacts.push({ id: newId("con"), name: r.name, phoneE164: r.normalizedPhone, whatsappE164: r.normalizedWhatsapp, email: r.email || null, tags: [...tags], createdAt: new Date().toISOString(), preferredLocale: r.locale });
     audit(s, actor, "contacts.import", "contacts", { inserted: rows.length });
     return rows.length;
   });
@@ -107,5 +125,21 @@ export async function setContactTags(store: Store, contactId: string, tags: stri
     if (!c) throw new DomainError("Contact not found", "not_found");
     c.tags = tags;
     audit(s, actor, "contact.tags", c.id, { count: tags.length });
+  });
+}
+
+/** Owner edits a contact's numbers. The WhatsApp number is where every WhatsApp send goes. */
+export async function setContactNumbers(store: Store, contactId: string, input: { phone: string; whatsapp?: string }, actor: string) {
+  return store.tx((s) => {
+    const c = s.contacts.find((x) => x.id === contactId);
+    if (!c) throw new DomainError("Contact not found", "not_found");
+    const phoneE164 = normalizePhone(input.phone);
+    if (!phoneE164) throw new DomainError("Enter a valid phone number.");
+    const whatsappE164 = input.whatsapp ? normalizePhone(input.whatsapp) : null;
+    if (input.whatsapp && !whatsappE164) throw new DomainError("Enter a valid WhatsApp number.");
+    if (whatsappE164 && s.contacts.some((x) => x.id !== c.id && x.whatsappE164 === whatsappE164)) throw new DomainError("Another contact already uses this WhatsApp number.");
+    c.phoneE164 = phoneE164;
+    c.whatsappE164 = whatsappE164;
+    audit(s, actor, "contact.numbers", c.id, { whatsapp: !!whatsappE164 });
   });
 }

@@ -25,7 +25,9 @@ export async function runAdmin(back: string, fn: (actor: string) => Promise<unkn
     result = await fn(actor);
   } catch (e) {
     if (e instanceof DomainError || e instanceof z.ZodError || (e instanceof Error && /amount|Enter|Credential/.test(e.message))) {
-      const msg = e instanceof z.ZodError ? `${e.issues[0].path.join(".")}: ${e.issues[0].message}` : e.message;
+      // Our own sentences ("Enter a valid phone number.") stand alone; zod's defaults get the field name.
+      const issue = e instanceof z.ZodError ? e.issues[0] : null;
+      const msg = issue ? (/^[A-Z]/.test(issue.message) ? issue.message : `${issue.path.join(".")}: ${issue.message}`) : (e as Error).message;
       redirect(withParam(back, "error", translateAdmin(msg, locale)));
     }
     throw e;

@@ -18,7 +18,10 @@ export interface BusinessSettings {
   brand: BrandSettings;
   isDemoData: boolean;
   contactEmail: string;
+  /** Phone number shown on the site (calls). */
   contactPhone: string;
+  /** WhatsApp Business number customers can write to (E.164), shown as a wa.me link. */
+  whatsappBusinessE164?: string | null;
   address: string;
   serviceArea: string;
   openingHours: { day: string; hours: string }[];
@@ -116,7 +119,10 @@ export interface Product {
 export interface Contact {
   id: string;
   name: string;
+  /** Contact number (calls, shown on documents). */
   phoneE164: string | null;
+  /** WhatsApp number: every WhatsApp send goes here, never to phoneE164. Optional for older data (backfilled on load). */
+  whatsappE164?: string | null;
   email: string | null;
   tags: string[];
   createdAt: string;

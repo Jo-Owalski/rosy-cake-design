@@ -10,8 +10,10 @@ import { customerLocale, reminderEmail, reminderTemplateParams, whatsappTemplate
 export function scheduleOrderReminders(s: DbState, order: Order, now: Date) {
   if (!order.totals || !order.balanceDueDate) return;
   const contact = s.contacts.find((c) => c.id === order.contactId);
-  // Channels are an owner setting; each needs the matching contact detail.
-  const channels = s.settings.reminderChannels.filter((c) => (c === "email" ? !!contact?.email : !!contact?.phoneE164));
+  // Channels are an owner setting; each needs the matching contact detail (WhatsApp: the
+  // WhatsApp number, never the contact phone). No usable channel but an email → email.
+  let channels = s.settings.reminderChannels.filter((c) => (c === "email" ? !!contact?.email : !!contact?.whatsappE164));
+  if (!channels.length && contact?.email) channels = ["email"];
   const kind = order.status === "awaiting_deposit" ? "deposit" : "balance";
   const dueDate = kind === "deposit" ? localDate(new Date(order.depositDueAt ?? now)) : order.balanceDueDate;
   const items = planReminders({ orderId: order.id, kind, dueDate, offsetsDays: s.settings.reminderOffsetsDays, channels, today: localDate(now) });
@@ -57,7 +59,7 @@ export async function runDueReminders(store: Store, sendersOrEmail: ReminderSend
       return { order, contact, out, dueDate, allowed, template: s.settings.whatsappTemplates.paymentReminder, locale: customerLocale(order, contact) };
     });
     const needed = ctx.allowed && reminderStillNeeded({ status: ctx.order.status, outstandingCents: ctx.out, dueDate: ctx.dueDate }, job);
-    const address = job.channel === "email" ? ctx.contact.email : ctx.contact.phoneE164;
+    const address = job.channel === "email" ? ctx.contact.email : ctx.contact.whatsappE164;
     if (!needed || !address || (job.channel === "whatsapp" && !senders.whatsappTemplate)) {
       await store.tx((s) => void (s.reminderJobs.find((j) => j.id === job.id)!.status = "suppressed"));
       results.suppressed++;

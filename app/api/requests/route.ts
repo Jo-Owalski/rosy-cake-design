@@ -5,6 +5,7 @@ import { createRequest } from "@/lib/services/orders";
 import { DomainError, newId } from "@/lib/services/common";
 import { checkUpload, MAX_IMAGES } from "@/lib/domain/uploads";
 import { rateLimit } from "@/lib/rate-limit";
+import { phoneFormFields, refineWhatsapp, whatsappInput } from "@/lib/domain/phone";
 import { putObject } from "@/lib/storage";
 import { hasLocale, negotiateLocale, withLocale } from "@/lib/i18n/config";
 import { translateError } from "@/lib/i18n/errors";
@@ -20,10 +21,10 @@ const schema = z.object({
   deliveryAddress: z.preprocess(blank, z.string().max(200).optional()),
   name: z.string().trim().min(2, "Enter your name").max(80),
   email: z.preprocess(blank, z.string().email("Enter a valid email").optional()),
-  phone: z.preprocess(blank, z.string().max(30).optional()),
+  ...phoneFormFields,
   marketingEmail: z.literal("on").optional(),
   locale: z.string().optional(),
-});
+}).superRefine(refineWhatsapp);
 
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -52,8 +53,12 @@ export async function POST(req: Request) {
     await Promise.all(uploads.map((u) => putObject("private", u.key, u.data, u.type)));
     const { locale: _ignored, ...d } = parsed.data;
     void _ignored;
+    const { whatsappSame: _same, whatsapp: _wa, ...rest } = d;
+    void _same;
+    void _wa;
     const res = await createRequest(getStore(), {
-      ...d,
+      ...rest,
+      whatsapp: whatsappInput(d),
       locale,
       marketingEmail: d.marketingEmail === "on",
       media: uploads.map((u) => ({ storageKey: u.key, contentType: u.type, bytes: u.bytes, source: "website" as const })),

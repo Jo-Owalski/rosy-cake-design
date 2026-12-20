@@ -6,7 +6,7 @@ One Next.js App Router TypeScript repository on Vercel (commercially appropriate
 UUID primary keys; timestamps UTC; local dates interpreted in America/Edmonton. Money integer CAD cents; rates in basis points. Foreign keys, unique constraints and indexes on status, date, normalized phone and external IDs.
 - business_settings, integration_settings (nonsecret), encrypted_credentials (server only), admin_profiles, audit_events.
 - categories (owner-editable, service standard/custom/catering), products, variants, product_media, carts, cart_lines, service_options, availability_rules, capacity_slots, blocked_dates.
-- contacts, contact_tags, consent_events (channel, status, source, timestamp, evidence), suppressions.
+- contacts (phone_e164 = contact number for calls and documents; whatsapp_e164 = WhatsApp number, the only number any WhatsApp send uses; both E.164, validated server-side with libphonenumber, +1 default), contact_tags, consent_events (channel, status, source, timestamp, evidence), suppressions. Business settings keep the phone shown on the site and a separate WhatsApp Business number (wa.me link).
 - orders (source, contact, fulfillment, requested date, status, currency, immutable price snapshot), order_items, order_media, quotes (version, expiry, totals, acceptance), reservations (expiry, slot, quantity).
 - payments (amount, method, state, external ID, verified_at), refunds, invoices (kind quote/invoice/receipt/final_invoice, unique number, immutable snapshot, payment/quote reference), reminder_jobs.
 - conversations (contact, provider, mode, last inbound, takeover reason), messages (direction, provider ID, origin, status, media), webhook_events (unique provider event key).
