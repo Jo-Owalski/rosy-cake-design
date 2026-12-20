@@ -15,7 +15,7 @@ export function MobileMenu({ items, title, openLabel, navLabel, children }: { it
         <Button variant="ghost" size="icon" className="md:hidden" aria-label={openLabel}><Menu className="size-5" /></Button>
       </SheetTrigger>
       <SheetContent side="left" className="bg-ivory">
-        <SheetHeader><SheetTitle className="font-display text-2xl font-normal">{title}</SheetTitle></SheetHeader>
+        <SheetHeader><SheetTitle className="font-display text-2xl font-medium">{title}</SheetTitle></SheetHeader>
         <nav aria-label={navLabel}>
           <ul className="grid gap-1 px-4">
             {items.map((n) => (

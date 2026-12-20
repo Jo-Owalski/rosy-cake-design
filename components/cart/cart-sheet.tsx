@@ -32,7 +32,7 @@ export function CartSheet({ locale, t }: { locale: Locale; t: Dictionary["cart"]
       </SheetTrigger>
       <SheetContent className="flex w-full flex-col bg-ivory sm:max-w-md">
         <SheetHeader>
-          <SheetTitle className="font-display text-3xl font-normal">{t.title}</SheetTitle>
+          <SheetTitle className="font-display text-3xl font-medium">{t.title}</SheetTitle>
           <SheetDescription>{t.description}</SheetDescription>
         </SheetHeader>
         {cart.lines.length === 0 ? (

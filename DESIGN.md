@@ -19,3 +19,6 @@ Logo: `logo files/RCK Logo (web, CSS variables).svg` → `public/brand/logo.svg`
 - Storefront rebuilt with Commerce patterns but kept the bespoke editorial look: typographic category index instead of card grids, fewer rounded corners and no gradients; logo shown with `object-contain` at its natural ratio.
 - Admin uses shadcn components mapped to the brand tokens in `app/globals.css` (`--primary: var(--rose)`, sidebar on ivory). Pink stays an accent.
 - Screens reviewed at 390px and 1366px with the browser smoke test (no horizontal overflow on storefront and admin pages).
+
+## Trial on branch `test/couleurs-police` (2026-12-20, pending owner review)
+Owner asked to try other storefront colours and a more legible heading font. Trial palette "crème et framboise": Framboise `#A83F5B` (accent/CTA, white text 5.95:1), Framboise deep `#6E2338`, Shell `#FBE7EA`, Ink `#1F1B1A` (16.36:1 on Bone), Bone `#FFF9F5`, Ivory `#FFFDFB`, Sage `#4F7A68`, Chocolate `#3B2A25`, Brass `#C49A50`, muted text `#574D49` (7.85:1). Headings: Lora (weight 500) replaces Cormorant Garamond; body stays Figtree. Not adopted until the owner approves; `main` keeps the logo palette above.

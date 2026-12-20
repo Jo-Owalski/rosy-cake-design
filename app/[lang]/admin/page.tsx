@@ -50,7 +50,7 @@ export default async function Overview() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(([k, v, hint]) => (
           <Card key={k} className="gap-1 py-4">
-            <CardHeader className="px-4"><CardDescription>{k}</CardDescription><CardTitle className="font-display text-3xl font-normal">{v}</CardTitle></CardHeader>
+            <CardHeader className="px-4"><CardDescription>{k}</CardDescription><CardTitle className="font-display text-3xl font-medium">{v}</CardTitle></CardHeader>
             {hint && <CardContent className="px-4 text-xs text-muted-foreground">{hint}</CardContent>}
           </Card>
         ))}

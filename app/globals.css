@@ -11,19 +11,19 @@
  * inherit the identity. Owner overrides (validated hex) are injected at runtime.
  */
 :root {
-  --rose: #8e4a52;
-  --rose-deep: #5a2f34;
-  --shell: #f2e4de;
-  --ink: #2a2624;
-  --bone: #f7f0ec;
-  --ivory: #fcf9f6;
-  --sage: #6f7d5c;
-  --sage-soft: #e3e7d9;
-  --chocolate: #4a3328;
-  --brass: #b08d57;
+  --rose: #a83f5b;
+  --rose-deep: #6e2338;
+  --shell: #fbe7ea;
+  --ink: #1f1b1a;
+  --bone: #fff9f5;
+  --ivory: #fffdfb;
+  --sage: #4f7a68;
+  --sage-soft: #dfeae4;
+  --chocolate: #3b2a25;
+  --brass: #c49a50;
   --berry: #7a2e45;
-  --muted-ink: #6b605b;
-  --line: #e6d9d2;
+  --muted-ink: #574d49;
+  --line: #efdde0;
 
   --radius: 0.625rem;
   --background: var(--bone);
@@ -36,13 +36,13 @@
   --primary-foreground: #ffffff;
   --secondary: var(--shell);
   --secondary-foreground: var(--rose-deep);
-  --muted: #f1ebe7;
+  --muted: #f8eeee;
   --muted-foreground: var(--muted-ink);
   --accent: var(--shell);
   --accent-foreground: var(--ink);
   --destructive: #b42318;
   --border: var(--line);
-  --input: #d9ccc4;
+  --input: #e3cfd3;
   --ring: var(--rose);
   --chart-1: var(--rose);
   --chart-2: var(--sage);
@@ -116,12 +116,13 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground; -webkit-font-smoothing: antialiased; }
+  body { @apply bg-background text-foreground; -webkit-font-smoothing: antialiased; line-height: 1.6; }
   :focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+  h1, h2, h3, h4 { font-weight: 500; }
 }
 
 @layer components {
-  .eyebrow { font-size: 0.75rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--rose); font-weight: 600; }
+  .eyebrow { font-size: 0.875rem; letter-spacing: 0.01em; color: var(--rose); font-weight: 600; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
