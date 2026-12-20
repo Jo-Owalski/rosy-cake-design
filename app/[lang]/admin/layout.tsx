@@ -33,7 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <SidebarProvider>
       <AppSidebar locale={locale} t={a.nav} mode={a.layout.ownerDashboard} footer={<LogoutButton className="w-full justify-start" label={a.layout.logout} />} />
-      <SidebarInset className="bg-bone">
+      <SidebarInset className="min-w-0 bg-bone">
         <header className="flex h-14 items-center gap-2 border-b border-line bg-ivory px-4">
           <SidebarTrigger />
           <Separator orientation="vertical" className="mr-2 h-4" />
