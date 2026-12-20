@@ -4,6 +4,7 @@ import { readState } from "@/lib/data";
 import { addDays, localDate } from "@/lib/domain/dates";
 import { fmt } from "@/lib/i18n/format";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
+import { SectionBackground } from "@/components/section-background";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -21,6 +22,8 @@ export default async function CustomPage({ searchParams }: { searchParams: Promi
     return { lead: leads.length ? Math.max(...leads) : s.settings.defaultLeadTimeDays, deliveryEnabled: s.settings.deliveryEnabled };
   });
   return (
+    <div className="relative isolate">
+    <SectionBackground section="customPage" priority overlay="bg-bone/85" />
     <div className="mx-auto grid max-w-6xl gap-12 px-5 py-12 md:grid-cols-[0.8fr_1.2fr]">
       <div>
         <p className="eyebrow">{kind === "catering" ? t.custom.cateringEyebrow : t.custom.customEyebrow}</p>
@@ -36,6 +39,7 @@ export default async function CustomPage({ searchParams }: { searchParams: Promi
       <div className="border border-line bg-ivory p-5 sm:p-8">
         <RequestForm kind={kind} locale={locale} t={t.custom} common={t.common} minDate={addDays(localDate(), lead)} deliveryEnabled={deliveryEnabled} />
       </div>
+    </div>
     </div>
   );
 }

@@ -79,6 +79,7 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - 2026-12-20 — Contact phone and WhatsApp number are separate (contacts.whatsapp_e164, additive migration 20261220160000 written, not applied); all WhatsApp sends use the WhatsApp number; phones validated to E.164 server-side; separate WhatsApp Business number in Business settings (owner request).
 - 2026-12-20 — WhatsApp templates are stored records with Meta submission and status check (owner click only, audited, mock-simulated); campaigns pick an approved MARKETING template from a list; tags chosen from existing contact tags (owner request). Meta template API not tested against Meta.
 - 2026-12-20 — Admin lists use a server-side data table (URL params, no table library; @tanstack/react-table not added): contacts, orders, catalogue, campaigns and promotions done (`lib/services/admin-lists.ts`, owner decision 16:19).
+- 2026-12-20 — Stock photos as decorative section backgrounds (owner request): 5 Unsplash-licensed photos, credits in public/images/stock/CREDITS.md; replace with the owner's own photos before launch (Blocker list).
 - 2026-12-20 — Admin create/edit forms open in modals (Dialog for short forms, right Sheet for product, campaign and contact import); WhatsApp template names move from Settings → Notifications to a dedicated Admin → WhatsApp templates page (single source `settings.whatsappTemplates`) (owner request).
 
 ## Next steps (in order)
@@ -89,6 +90,7 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 5. CI workflow; persistent rate limiting.
 
 ## Blockers / owner inputs needed
+- Real photos: section backgrounds are licensed stock (atmosphere) and products use labelled placeholders; the owner's own cake photos are needed before launch.
 - Hosted Supabase test project: URL, publishable key, secret key in `.env.local` (never in chat); first owner user invited.
 - Real catalogue, prices, photos, address, hours, policies (French versions too).
 - Tax treatment confirmed by an accountant (GST 5% is a placeholder; `taxValidated` stays false).

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProductImage } from "@/components/product-image";
 import { PlaceholderArt } from "@/components/placeholder-art";
+import { SectionBackground } from "@/components/section-background";
 import { Button } from "@/components/ui/button";
 import { readState } from "@/lib/data";
 import { whatsappLink } from "@/lib/domain/phone";
@@ -32,6 +33,8 @@ export default async function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       {/* Hero: editorial split, logo shown at its natural proportions (never stretched). */}
+      <div className="relative isolate">
+      <SectionBackground section="hero" priority overlay="bg-bone/90 md:bg-transparent md:bg-linear-to-r md:from-bone/95 md:via-bone/90 md:to-bone/55" />
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.1fr_0.9fr] md:pt-16">
         <div>
           <p className="eyebrow rise">{settings.hero.eyebrow}</p>
@@ -48,6 +51,7 @@ export default async function HomePage() {
           <span className="absolute -bottom-4 left-6 bg-sage px-4 py-2 text-sm text-ivory">{t.home.bakedInCalgary}</span>
         </div>
       </section>
+      </div>
 
       {/* Category index: a typographic list rather than another grid of cards. */}
       <nav aria-label={t.home.shopByCategory} className="border-y border-line bg-ivory">
@@ -97,17 +101,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="bg-sage text-ivory" aria-labelledby="catering">
+      <section className="relative isolate bg-sage text-ivory" aria-labelledby="catering">
+        <SectionBackground section="catering" overlay="bg-sage/90" />
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-16 md:grid-cols-[1fr_auto] md:items-end">
           <div>
-            <p className="eyebrow !text-shell">{t.home.cateringEyebrow}</p>
+            <p className="eyebrow !text-ivory">{t.home.cateringEyebrow}</p>
             <h2 id="catering" className="mt-2 font-display text-4xl md:text-5xl">{t.home.cateringTitle}</h2>
-            <p className="mt-4 max-w-xl text-ivory/85">{t.home.cateringBody}</p>
+            <p className="mt-4 max-w-xl text-ivory">{t.home.cateringBody}</p>
           </div>
           <Button asChild size="lg" variant="secondary" className="rounded-full bg-ivory text-ink hover:bg-bone"><Link href={L("/custom?type=catering")}>{t.home.cateringCta}</Link></Button>
         </div>
       </section>
 
+      <div className="relative isolate">
+      <SectionBackground section="process" overlay="bg-bone/90" />
       <section className="mx-auto max-w-6xl px-5 py-20" aria-labelledby="process">
         <p className="eyebrow">{t.home.processEyebrow}</p>
         <h2 id="process" className="mt-2 font-display text-4xl md:text-5xl">{t.home.processTitle}</h2>
@@ -121,13 +128,15 @@ export default async function HomePage() {
           ))}
         </ol>
       </section>
+      </div>
 
-      <section className="bg-shell/60" aria-labelledby="contact">
+      <section className="relative isolate bg-chocolate text-ivory" aria-labelledby="contact">
+        <SectionBackground section="contact" overlay="bg-chocolate/88" />
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-16 md:grid-cols-2">
           <div>
-            <p className="eyebrow">{t.home.contactEyebrow}</p>
+            <p className="eyebrow !text-brass">{t.home.contactEyebrow}</p>
             <h2 id="contact" className="mt-2 font-display text-4xl">{t.home.contactTitle}</h2>
-            <p className="mt-4 text-muted-foreground">{t.home.contactBody}</p>
+            <p className="mt-4 text-ivory">{t.home.contactBody}</p>
           </div>
           <dl className="grid gap-4 self-center text-sm">
             <div><dt className="font-semibold">{t.common.email}</dt><dd><a className="underline underline-offset-4" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></dd></div>
