@@ -1,0 +1,79 @@
+# Supabase adapter plan (2026-12-21)
+
+Status: plan only. Nothing has been applied to the hosted project and no code is wired yet.
+The owner chose one hosted Supabase project for now; it is treated as the future production
+database: no destructive operations, migrations only with explicit owner approval.
+
+## Where we are
+- **Connectivity (read-only check, 2026-12-21):** the project answers (`/auth/v1/health` → 200).
+  Tables `business_settings`, `orders`, `contacts` → 404 `PGRST205`: the schema is empty, no migration applied.
+- **Environment names:** `.env.local` holds the values as `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+  and `SUPABASE_SECRET_KEY`. The app (with-supabase starter) reads `NEXT_PUBLIC_SUPABASE_URL` and
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. **Keep it that way until the adapter and migrations are
+  ready:** as soon as the two `NEXT_PUBLIC_…` names are filled, admin login switches to Supabase Auth
+  (`hasEnvVars`), which would lock the owner out of the demo dashboard while the schema is empty.
+- **Data layer today:** `lib/db/store.ts` keeps one in-memory `DbState` (persisted to
+  `.data/mock-db.json`). Services take a `Store` and call `store.read(fn)` and `store.tx(fn)`; `tx`
+  serialises mutations and commits a copy only if the function succeeds. About 50 `getStore()` call
+  sites in 20 files (server actions, routes, services).
+- **Schema:** 5 migrations, 38 tables, RLS deny-by-default with `is_admin()` (membership in
+  `admin_profiles`), public read of published catalogue, RPCs `reserve_capacity`,
+  `next_invoice_number`, `redeem_promotion`, `claim_reminder_jobs`, an invoice-immutability trigger,
+  and three storage buckets (`order-media` private, `invoices` private, `product-media` public).
+
+## Approach
+1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL
+   (the SQL predates i18n, phone/WhatsApp and template work; several later fields live in the
+   `business_settings.data` jsonb). Write one additive alignment migration (`…_align_v3.sql`) for any
+   gap. Nothing is dropped or renamed.
+2. **Repository interface per aggregate** (`lib/db/repo/*`): catalogue, carts, contacts and consent,
+   orders (with items, quotes, history, reservations), payments/refunds/invoices, reminders,
+   conversations/messages, campaigns, promotions, settings and credentials, audit, outbox.
+   Two implementations: `mock` (wraps today's `Store`, so the demo keeps working) and `supabase`.
+3. **Transactions and invariants stay in the database:** capacity holds, invoice numbering,
+   promotion redemption limits and reminder job claims go through the existing RPCs (`rpc()`).
+   Multi-row writes that must be atomic (place order = contact upsert + order + items + reservation
+   + redemption + reminders) become one SQL function each (`place_order`, `accept_quote`,
+   `record_payment`, `apply_webhook_payment`), called with the secret key from server code only.
+4. **Services refactor:** services keep their rules and tests, but read and write through the
+   repositories instead of mutating `DbState`. Done aggregate by aggregate; `getStore()` returns the
+   mock or Supabase repositories by `APP_MODE`.
+5. **Server-only secret key:** `createAdminClient()` (secret key) only in server actions, route
+   handlers and cron; `import "server-only"` guards; the browser only ever sees the publishable key
+   (Supabase Auth session cookies via `proxy.ts`). Credentials for providers stay encrypted in
+   `encrypted_credentials` with `ENCRYPTION_MASTER_KEY`.
+6. **RLS assumptions:** public pages read published catalogue rows with the publishable key;
+   everything else is written by the server with the secret key (bypasses RLS by design) after
+   `requireAdmin()` or customer token checks; admin pages may read with the owner session under
+   `is_admin()`. Tests check that the publishable key cannot read orders, contacts or credentials.
+7. **Owner auth (invite-only):** owner invited from the Supabase dashboard (Authentication → Users →
+   Invite), then one row in `admin_profiles` (inserted with the owner's approval). Demo password
+   login stays only for mock mode.
+8. **Storage:** customer photos and invoices in private buckets, served by short-lived signed URLs
+   from server routes (`/media/[key]`, invoice PDF route); product photos in the public bucket.
+9. **Tests:** contract tests run the same service test suites against the mock repositories (always,
+   in CI) and against Supabase (on demand, against the hosted project with a disposable schema prefix
+   or after confirming with the owner), plus RLS tests with the publishable key.
+
+## Effort (honest estimate)
+| Step | Estimate |
+|---|---|
+| Schema audit + alignment migration | 0.5–1 day |
+| Repository interface + mock implementation (demo unchanged) | 1 day |
+| Supabase repositories + transactional SQL functions | 1.5–2 days |
+| Services refactor aggregate by aggregate, all tests green | 1–1.5 days |
+| Auth invite + admin profile, storage buckets, signed URLs | 0.5 day |
+| Contract tests against Supabase, RLS tests, browser QA | 0.5–1 day |
+| **Total** | **about 5–7 working days** |
+
+## Applying migrations to the hosted project
+| Option | What the owner does | Pros | Cons |
+|---|---|---|---|
+| 1. **SQL Editor** (Supabase dashboard) | Paste each file in order and run it; or approve me guiding step by step | No new tool; nothing to install; owner sees exactly what runs | Manual; order matters; no migration history table, so applied files are tracked in TASKS.md |
+| 2. **Supabase CLI** `supabase db push` (via `npx supabase`, used only as a migration runner, no local database) | Approve the tool; provide a personal access token or the database password **in their own terminal**, never in chat; `supabase link` once | Records history in `supabase_migrations`; same files for a future production project; repeatable | New tool (needs approval); one-time linking |
+| 3. Node script | — | — | Not possible with current dependencies: `@supabase/supabase-js` cannot run arbitrary SQL; it would need a new `pg` package (needs approval) |
+
+**Recommendation:** option 1 (SQL Editor) for this project now: no new tool, fully visible to the
+owner, and the files are additive. Before pasting, I finish the schema audit so the alignment
+migration goes in the same session; afterwards I verify every table and policy with read-only REST
+calls. If a second (production) project is added later, switch to option 2 for repeatability.
