@@ -3,6 +3,7 @@ import type { Campaign, DbState } from "@/lib/db/types";
 import { canSend } from "@/lib/domain/consent";
 import { audit, DomainError, newId } from "./common";
 import { whatsappTemplateLanguage } from "@/lib/i18n/messages";
+import { templateVariableCount } from "@/lib/domain/whatsapp-templates";
 
 /** Contacts matching the segment AND holding explicit marketing consent on the channel. */
 export function audience(s: Readonly<DbState>, c: Pick<Campaign, "channel" | "segment">) {
@@ -28,13 +29,18 @@ export async function saveCampaign(store: Store, input: Omit<Campaign, "id" | "s
       if (!t) throw new DomainError("That WhatsApp template does not exist. Choose one from the list.");
       if (t.category !== "MARKETING") throw new DomainError("WhatsApp campaigns must use a MARKETING template.");
       if (t.languages.en.status !== "approved" || t.languages.fr.status !== "approved") throw new DomainError("This template is not approved by Meta yet. Submit it in WhatsApp templates.");
+      // {{1}} is the first name (filled per person); {{2}}… are the values typed for this campaign.
+      const extra = Math.max(0, templateVariableCount(t) - 1);
+      const values = (input.templateParams ?? []).map((v) => v.trim()).slice(0, extra);
+      if (values.length < extra || values.some((v) => !v || v.length > 60)) throw new DomainError("Fill in the template values for this campaign.");
+      input = { ...input, templateParams: values };
     }
     if (input.channel === "email" && !/unsubscribe|stop/i.test(input.body)) throw new DomainError("Email campaigns must tell people how to unsubscribe.");
     if (input.channel === "email" && input.fr?.body && !/désabonner|desabonner|unsubscribe|stop|arrêt/i.test(input.fr.body)) throw new DomainError("The French email must also say how to unsubscribe (se désabonner).");
     const existing = input.id ? s.campaigns.find((c) => c.id === input.id) : undefined;
     if (existing && existing.status !== "draft") throw new DomainError("Only drafts can be edited.");
     const c: Campaign = existing ?? { id: newId("cmp"), status: "draft", createdAt: new Date().toISOString(), queuedAt: null, name: "", channel: "email", subject: "", body: "", templateName: null, segment: { tags: [] } };
-    Object.assign(c, { name: input.name, channel: input.channel, subject: input.subject, body: input.body, templateName: input.templateName, segment: input.segment, fr: input.fr?.subject || input.fr?.body ? input.fr : undefined });
+    Object.assign(c, { name: input.name, channel: input.channel, subject: input.subject, body: input.body, templateName: input.templateName, templateParams: input.channel === "whatsapp" ? input.templateParams ?? [] : [], segment: input.segment, fr: input.fr?.subject || input.fr?.body ? input.fr : undefined });
     if (!existing) s.campaigns.push(c);
     audit(s, actor, "campaign.save", c.id, {});
     return c.id;
@@ -64,6 +70,11 @@ type Senders = {
   whatsappMarketing: (to: string, template: string, params: string[], lang?: string) => Promise<{ id: string }>;
 };
 
+/** {{1}} first name, then the campaign's values, as many as the approved template has variables. */
+function whatsappParamsFor(count: number, campaign: Pick<Campaign, "templateParams">, fullName: string) {
+  return [fullName.split(" ")[0] ?? "", ...(campaign.templateParams ?? [])].slice(0, count);
+}
+
 /** Cron/worker: send a bounded batch. Consent is re-checked per recipient right before sending. */
 export async function sendCampaignBatch(store: Store, senders: Senders, batch = 50) {
   const work = store.read((s) =>
@@ -72,6 +83,8 @@ export async function sendCampaignBatch(store: Store, senders: Senders, batch = 
       .slice(0, batch)
       .map((r) => ({ r, c: s.campaigns.find((x) => x.id === r.campaignId)!, ct: s.contacts.find((x) => x.id === r.contactId)! })),
   );
+  const counts = store.read((s) => new Map((s.whatsappTemplates ?? []).map((t) => [t.name, templateVariableCount(t)])));
+  const whatsappParams = (c: Campaign, fullName: string) => whatsappParamsFor(counts.get(c.templateName ?? "") ?? 1, c, fullName);
   const out = { sent: 0, skipped: 0, failed: 0 };
   for (const { r, c, ct } of work) {
     const allowed = store.read((s) => audience(s, { channel: c.channel, segment: { tags: [] } }).some((x) => x.id === ct.id));
@@ -95,7 +108,7 @@ export async function sendCampaignBatch(store: Store, senders: Senders, batch = 
       const useFr = locale === "fr" && !!c.fr?.body;
       const body = (useFr ? c.fr!.body! : c.body).replaceAll("{{name}}", ct.name.split(" ")[0] ?? "");
       const subject = useFr && c.fr?.subject ? c.fr.subject : c.subject;
-      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject, body }) : await senders.whatsappMarketing(ct.whatsappE164!, c.templateName!, [ct.name.split(" ")[0] ?? ""], whatsappTemplateLanguage[locale]);
+      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject, body }) : await senders.whatsappMarketing(ct.whatsappE164!, c.templateName!, whatsappParams(c, ct.name), whatsappTemplateLanguage[locale]);
       await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.providerMessageId = res.id));
       out.sent++;
     } catch (e) {

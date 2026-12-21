@@ -35,7 +35,8 @@ export function reminderTemplateParams(locale: Locale, p: { name: string; orderN
   return [p.name, p.orderNumber, formatMoney(p.amountCents, locale), formatDay(p.dueDate, locale)];
 }
 
-export type WhatsappTemplateKey = "paymentReminder" | "orderUpdate" | "marketing";
+export type { SystemTemplateKey as WhatsappTemplateKey } from "@/lib/db/types";
+import type { SystemTemplateKey } from "@/lib/db/types";
 
 /**
  * The three WhatsApp templates the app sends: Meta category, the {{n}} parameters in the order
@@ -43,7 +44,7 @@ export type WhatsappTemplateKey = "paymentReminder" | "orderUpdate" | "marketing
  * Parameter lists mirror reminderTemplateParams (reminders), sendTemplate in conversations
  * (one parameter: the owner's text) and campaigns (one parameter: first name).
  */
-export const whatsappTemplateSpecs: Record<WhatsappTemplateKey, { category: "utility" | "marketing"; params: ("name" | "order" | "amount" | "due" | "text")[]; body: Record<Locale, string> }> = {
+export const whatsappTemplateSpecs: Record<SystemTemplateKey, { category: "utility" | "marketing"; params: ("name" | "order" | "amount" | "due" | "text")[]; body: Record<Locale, string> }> = {
   paymentReminder: {
     category: "utility",
     params: ["name", "order", "amount", "due"],
@@ -71,7 +72,18 @@ export const whatsappTemplateSpecs: Record<WhatsappTemplateKey, { category: "uti
 };
 
 /** Sample values for the admin preview, formatted like the real sends. */
-export function whatsappTemplateSample(key: WhatsappTemplateKey, locale: Locale, dueDate: string): string[] {
+/** Starting point for the owner's own marketing templates: a reusable promo-code message. */
+export const promoCodeTemplateSuggestion = {
+  name: "rosy_promo_code",
+  label: { en: "Promo code", fr: "Code promo" },
+  body: {
+    en: "Hi {{1}}, enjoy {{2}} off your next Rosy Cake Design order with the code {{3}}, valid until {{4}}. Order on our website. Reply STOP to stop receiving our offers.",
+    fr: "Bonjour {{1}}, profitez de {{2}} de rabais sur votre prochaine commande Rosy Cake Design avec le code {{3}}, valable jusqu'au {{4}}. Commandez sur notre site. Répondez ARRÊT pour ne plus recevoir nos offres.",
+  },
+  examples: { en: ["Marie", "15%", "SPRING15", "May 31"], fr: ["Marie", "15 %", "PRINTEMPS15", "31 mai"] },
+} as const;
+
+export function whatsappTemplateSample(key: SystemTemplateKey, locale: Locale, dueDate: string): string[] {
   if (key === "paymentReminder") return reminderTemplateParams(locale, { name: "Marie", orderNumber: "RCD-1042", amountCents: 4500, dueDate });
   if (key === "orderUpdate") return [locale === "fr" ? "Votre gâteau sera prêt à récupérer samedi à 11 h." : "Your cake is ready for pickup on Saturday at 11 am."];
   return ["Marie"];

@@ -13,9 +13,10 @@ import { aiSettingsSchema } from "@/lib/providers/ai";
 import { dollarsToCents } from "@/lib/domain/money";
 import { formatCanadianPhone, normalizeCanadianPhone } from "@/lib/domain/phone";
 import { getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
-import { refreshTemplateStatus, saveTemplate, submitTemplate } from "@/lib/services/whatsapp-templates";
+import { createCustomTemplate, deleteCustomTemplate, refreshTemplateStatus, saveTemplate, submitTemplate } from "@/lib/services/whatsapp-templates";
+import { isCustomKey, isSystemKey } from "@/lib/domain/whatsapp-templates";
 import { seedState } from "@/fixtures/seed";
-import type { NotificationEvent, StoredCredential } from "@/lib/db/types";
+import type { NotificationEvent, StoredCredential, WhatsappTemplateKey } from "@/lib/db/types";
 
 const back = (tab: string) => `/admin/settings?tab=${tab}`;
 const on = (form: FormData, k: string) => form.get(k) === "on";
@@ -148,20 +149,31 @@ export async function saveNotificationsAction(form: FormData) {
   }, "Notification settings saved");
 }
 
-const templateKeys = ["paymentReminder", "orderUpdate", "marketing"] as const;
-type TemplateKey = (typeof templateKeys)[number];
-const examples = (form: FormData, l: string) => [1, 2, 3, 4].map((n) => String(form.get(`${l}_ex${n}`) ?? "")).filter((v, i, all) => v.trim() || all.slice(i + 1).some((x) => x.trim()));
-const templateSchema = z.object({ name: z.string().trim().min(1).max(512), en_body: z.string().max(1024), fr_body: z.string().max(1024) });
+type TemplateKey = WhatsappTemplateKey;
+const examples = (form: FormData, l: string) => [1, 2, 3, 4, 5].map((n) => String(form.get(`${l}_ex${n}`) ?? "")).filter((v, i, all) => v.trim() || all.slice(i + 1).some((x) => x.trim()));
+const templateSchema = z.object({ name: z.string().trim().min(1).max(512), label: z.string().max(80).optional(), en_body: z.string().max(1024), fr_body: z.string().max(1024) });
 const checkKey = (key: string): TemplateKey => {
-  if (!(templateKeys as readonly string[]).includes(key)) throw new DomainError("Unknown template.");
+  if (!isSystemKey(key as TemplateKey) && !isCustomKey(key)) throw new DomainError("Unknown template.");
   return key as TemplateKey;
 };
+const templateEdit = (form: FormData) => {
+  const d = templateSchema.parse(Object.fromEntries(form));
+  return { name: d.name, label: d.label, languages: { en: { body: d.en_body, examples: examples(form, "en") }, fr: { body: d.fr_body, examples: examples(form, "fr") } } };
+};
+
+/** A new marketing template of the owner's own (promotions, announcements), saved as a draft. */
+export async function createWhatsappTemplateAction(form: FormData) {
+  return runAdmin("/admin/whatsapp-templates", async (actor) => createCustomTemplate(await storeFor({ whatsappTemplates: true }), templateEdit(form), actor), "Template created as a draft. Submit it to Meta when ready.");
+}
+
+export async function deleteWhatsappTemplateAction(key: TemplateKey) {
+  return runAdmin("/admin/whatsapp-templates", async (actor) => deleteCustomTemplate(await storeFor({ whatsappTemplates: true, allCampaigns: true }), checkKey(key), actor), "Template deleted");
+}
 
 /** Name and EN/FR texts. The name is mirrored into settings.whatsappTemplates (read by the senders). */
 export async function saveWhatsappTemplateAction(key: TemplateKey, form: FormData) {
   return runAdmin("/admin/whatsapp-templates", async (actor) => {
-    const d = templateSchema.parse(Object.fromEntries(form));
-    await saveTemplate(await storeFor({ whatsappTemplates: true }), checkKey(key), { name: d.name, languages: { en: { body: d.en_body, examples: examples(form, "en") }, fr: { body: d.fr_body, examples: examples(form, "fr") } } }, actor);
+    await saveTemplate(await storeFor({ whatsappTemplates: true }), checkKey(key), templateEdit(form), actor);
   }, "Template saved");
 }
 

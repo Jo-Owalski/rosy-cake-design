@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new Response("Unauthorized", { status: 401 });
   const email = await getEmailProvider("marketing");
   const wa = await getWhatsAppProvider();
-  const result = await sendCampaignBatch(await storeFor({ allCampaigns: true }), {
+  const result = await sendCampaignBatch(await storeFor({ allCampaigns: true, whatsappTemplates: true }), {
     email: (m) => email.send(m),
     whatsappMarketing: (to, template, params, lang = "en") => wa.sendMarketingTemplate(to, template, lang, params),
   });

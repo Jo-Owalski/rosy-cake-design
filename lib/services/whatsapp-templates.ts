@@ -1,17 +1,30 @@
 import type { DataStore as Store } from "@/lib/db/store";
 import type { DbState, WhatsappTemplateKey, WhatsappTemplateRecord } from "@/lib/db/types";
 import type { WhatsAppTemplateManager } from "@/lib/providers/whatsapp";
-import { defaultTemplate, TEMPLATE_KEYS, TEMPLATE_LOCALES, validateTemplate } from "@/lib/domain/whatsapp-templates";
+import { defaultTemplate, isCustomKey, isSystemKey, TEMPLATE_KEYS, TEMPLATE_LOCALES, validateTemplate } from "@/lib/domain/whatsapp-templates";
 import { whatsappTemplateLanguage } from "@/lib/i18n/messages";
 import { audit, DomainError } from "./common";
 
 /** The record for a key (older data without records gets a draft from the settings name). */
 export function templateRecord(s: Readonly<DbState>, key: WhatsappTemplateKey): WhatsappTemplateRecord {
-  return s.whatsappTemplates?.find((t) => t.key === key) ?? defaultTemplate(key, s.settings.whatsappTemplates[key]);
+  const found = s.whatsappTemplates?.find((t) => t.key === key);
+  if (found) return found;
+  if (!isSystemKey(key)) throw new DomainError("Unknown template.");
+  return defaultTemplate(key, s.settings.whatsappTemplates[key]);
+}
+
+/** The owner's own marketing templates, newest last. */
+export function customTemplates(s: Readonly<DbState>): WhatsappTemplateRecord[] {
+  return (s.whatsappTemplates ?? []).filter((t) => isCustomKey(t.key));
 }
 
 function mutableRecord(s: DbState, key: WhatsappTemplateKey): WhatsappTemplateRecord {
-  if (!TEMPLATE_KEYS.includes(key)) throw new DomainError("Unknown template.");
+  if (isCustomKey(key)) {
+    const r = s.whatsappTemplates?.find((t) => t.key === key);
+    if (!r) throw new DomainError("Unknown template.");
+    return r;
+  }
+  if (!isSystemKey(key)) throw new DomainError("Unknown template.");
   s.whatsappTemplates ??= TEMPLATE_KEYS.map((k) => defaultTemplate(k, s.settings.whatsappTemplates[k]));
   let r = s.whatsappTemplates.find((t) => t.key === key);
   if (!r) s.whatsappTemplates.push((r = defaultTemplate(key, s.settings.whatsappTemplates[key])));
@@ -27,7 +40,7 @@ async function providerCall<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export type TemplateEdit = { name: string; languages: Record<"en" | "fr", { body: string; examples: string[] }> };
+export type TemplateEdit = { name: string; label?: string; languages: Record<"en" | "fr", { body: string; examples: string[] }> };
 
 /**
  * Owner edits name and texts. A changed text goes back to draft (Meta reviews each version).
@@ -38,6 +51,8 @@ export async function saveTemplate(store: Store, key: WhatsappTemplateKey, edit:
     const r = mutableRecord(s, key);
     const next: WhatsappTemplateRecord = structuredClone(r);
     next.name = edit.name.trim();
+    if (isCustomKey(key)) next.label = (edit.label ?? r.label ?? "").trim().slice(0, 80) || next.name;
+    if ((s.whatsappTemplates ?? []).some((t) => t.key !== key && t.name === next.name)) throw new DomainError("Another template already uses this name.");
     for (const l of TEMPLATE_LOCALES) {
       const e = edit.languages[l];
       const lang = next.languages[l];
@@ -49,7 +64,7 @@ export async function saveTemplate(store: Store, key: WhatsappTemplateKey, edit:
     const errors = validateTemplate(next);
     if (errors.length) throw new DomainError(errors[0]);
     Object.assign(r, next);
-    s.settings.whatsappTemplates = { ...s.settings.whatsappTemplates, [key]: next.name };
+    if (isSystemKey(key)) s.settings.whatsappTemplates = { ...s.settings.whatsappTemplates, [key]: next.name };
     audit(s, actor, "whatsapp_template.save", key, { name: next.name });
   });
 }
@@ -90,5 +105,35 @@ export async function refreshTemplateStatus(store: Store, manager: WhatsAppTempl
       lang.lastCheckedAt = now.toISOString();
     }
     audit(s, actor, "whatsapp_template.refresh", key, { provider: manager.name, found: remote.length });
+  });
+}
+
+/** A new MARKETING template of the owner's own (promotions, announcements), as a draft. */
+export async function createCustomTemplate(store: Store, edit: TemplateEdit, actor: string) {
+  const name = edit.name.trim();
+  const key = `custom_${name.slice(0, 60)}` as WhatsappTemplateKey;
+  if (!isCustomKey(key)) throw new DomainError("Template names use lowercase letters, numbers and underscores only.");
+  return store.tx((s) => {
+    s.whatsappTemplates ??= TEMPLATE_KEYS.map((k) => defaultTemplate(k, s.settings.whatsappTemplates[k]));
+    if (s.whatsappTemplates.some((t) => t.key === key || t.name === name)) throw new DomainError("Another template already uses this name.");
+    const lang = (l: "en" | "fr") => ({ body: edit.languages[l].body.trim(), examples: edit.languages[l].examples.map((x) => x.trim()), status: "draft" as const, rejectedReason: null, metaTemplateId: null, submittedAt: null, lastCheckedAt: null });
+    const record: WhatsappTemplateRecord = { key, label: (edit.label ?? "").trim().slice(0, 80) || name, name, category: "MARKETING", languages: { en: lang("en"), fr: lang("fr") } };
+    const errors = validateTemplate(record);
+    if (errors.length) throw new DomainError(errors[0]);
+    s.whatsappTemplates.push(record);
+    audit(s, actor, "whatsapp_template.create", key, { name });
+    return key;
+  });
+}
+
+/** Only the owner's own templates can be deleted, and only when no campaign uses them. */
+export async function deleteCustomTemplate(store: Store, key: WhatsappTemplateKey, actor: string) {
+  if (!isCustomKey(key)) throw new DomainError("The app's own templates cannot be deleted.");
+  return store.tx((s) => {
+    const r = s.whatsappTemplates?.find((t) => t.key === key);
+    if (!r) throw new DomainError("Unknown template.");
+    if (s.campaigns.some((c) => c.templateName === r.name)) throw new DomainError("A campaign uses this template. Change or delete the campaign first.");
+    s.whatsappTemplates = s.whatsappTemplates!.filter((t) => t.key !== key);
+    audit(s, actor, "whatsapp_template.delete", key, { name: r.name });
   });
 }

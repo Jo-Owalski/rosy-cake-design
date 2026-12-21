@@ -68,7 +68,7 @@ export async function saveCampaignAction(campaignId: string | null, form: FormDa
   return runAdmin("/admin/campaigns", async (actor) => {
     const d = campaignSchema.parse(Object.fromEntries(form));
     const tags = form.getAll("tags").map(String).join(",");
-    return saveCampaign(await storeFor({ allCampaigns: true, whatsappTemplates: true }), { id: campaignId ?? undefined, name: d.name, channel: d.channel, subject: d.subject, body: d.body, templateName: d.channel === "whatsapp" ? d.templateName || null : null, segment: { tags: parseTags(tags) }, fr: { subject: String(form.get("subjectFr") ?? "").trim().slice(0, 150) || undefined, body: String(form.get("bodyFr") ?? "").trim().slice(0, 5000) || undefined } }, actor);
+    return saveCampaign(await storeFor({ allCampaigns: true, whatsappTemplates: true }), { id: campaignId ?? undefined, name: d.name, channel: d.channel, subject: d.subject, body: d.body, templateParams: form.getAll("templateParam").map(String), templateName: d.channel === "whatsapp" ? d.templateName || null : null, segment: { tags: parseTags(tags) }, fr: { subject: String(form.get("subjectFr") ?? "").trim().slice(0, 150) || undefined, body: String(form.get("bodyFr") ?? "").trim().slice(0, 5000) || undefined } }, actor);
   }, "Draft saved");
 }
 

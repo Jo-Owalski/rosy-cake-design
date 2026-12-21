@@ -11,6 +11,7 @@ import { listCampaigns } from "@/lib/services/admin-lists";
 import { FormActions } from "@/components/admin/fields";
 import { TemplatePicker, type TemplateOption } from "@/components/admin/template-picker";
 import { fillTemplate } from "@/lib/i18n/messages";
+import { templateVariableCount } from "@/lib/domain/whatsapp-templates";
 import { withLocale } from "@/lib/i18n/config";
 import { FormDialog, StickyFormFooter } from "@/components/admin/form-dialog";
 import { MockNote, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
@@ -37,7 +38,7 @@ function CampaignForm({ c, ctx }: { c?: Campaign; ctx: FormCtx }) {
       <div className="grid gap-2"><Label htmlFor={`${id}-n`}>{t.name}</Label><Input id={`${id}-n`} name="name" defaultValue={c?.name} required /></div>
       <div className="grid gap-2"><Label htmlFor={`${id}-c`}>{t.channel}</Label><select id={`${id}-c`} name="channel" defaultValue={c?.channel ?? "email"} className={selectClass}><option value="email">{t.channelEmail}</option><option value="whatsapp">{t.channelWhatsapp}</option></select></div>
       <div className="grid gap-2"><Label htmlFor={`${id}-s`}>{t.subject}</Label><Input id={`${id}-s`} name="subject" defaultValue={c?.subject} /></div>
-      <TemplatePicker id={`${id}-t`} options={ctx.templates} defaultValue={c?.templateName} labels={{ label: t.template, none: t.templateNone, hint: t.templateHint, manage: t.templateManage, manageHref: ctx.templatesHref, mapping: t.templateMapping }} />
+      <TemplatePicker id={`${id}-t`} options={ctx.templates} defaultValue={c?.templateName} defaultParams={c?.templateParams} labels={{ label: t.template, none: t.templateNone, hint: t.templateHint, manage: t.templateManage, manageHref: ctx.templatesHref, mapping: t.templateMapping, value: t.templateValue, valuesHint: t.templateValuesHint }} />
       <div className="grid gap-2 md:col-span-2"><Label htmlFor={`${id}-b`}>{t.body}</Label><Textarea id={`${id}-b`} name="body" defaultValue={c?.body} required className="min-h-28" /></div>
       <fieldset className="grid gap-2 md:col-span-2">
         <legend className="mb-1 text-sm font-medium">{t.tags}</legend>
@@ -78,6 +79,8 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
     allTags: [...new Set(s.contacts.flatMap((x) => x.tags))].sort(),
     templates: (s.whatsappTemplates ?? []).filter((x) => x.category === "MARKETING").map((x) => ({
       name: x.name,
+      label: x.label ?? x.name,
+      variables: templateVariableCount(x),
       approved: x.languages.en.status === "approved" && x.languages.fr.status === "approved",
       status: a.templates.statuses[x.languages.en.status === "approved" ? x.languages.fr.status : x.languages.en.status],
       previews: (["en", "fr"] as const).map((l) => ({ lang: l, label: fmt(t.templatePreview, { language: a.languages[l] }), text: fillTemplate(x.languages[l].body, x.languages[l].examples) })),

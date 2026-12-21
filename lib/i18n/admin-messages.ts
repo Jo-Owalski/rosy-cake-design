@@ -6,6 +6,13 @@ import { translateError } from "./errors";
  * runAdmin() translates them here for the owner's chosen dashboard language.
  */
 const fr: Record<string, string> = {
+  "Another template already uses this name.": "Un autre modèle utilise déjà ce nom.",
+  "Use the same variables in English and French.": "Utilisez les mêmes variables en anglais et en français.",
+  "A campaign uses this template. Change or delete the campaign first.": "Une campagne utilise ce modèle. Modifiez ou supprimez d'abord la campagne.",
+  "The app's own templates cannot be deleted.": "Les modèles propres à l'application ne peuvent pas être supprimés.",
+  "Fill in the template values for this campaign.": "Remplissez les valeurs du modèle pour cette campagne.",
+  "Template created as a draft. Submit it to Meta when ready.": "Modèle créé en brouillon. Soumettez-le à Meta quand il est prêt.",
+  "Template deleted": "Modèle supprimé",
   "Admin invited. They will receive an email to choose a password.": "Administrateur invité. Il recevra un e-mail pour choisir son mot de passe.",
   "Admin added. No email was sent (real sends are off).": "Administrateur ajouté. Aucun e-mail n'a été envoyé (envois réels coupés).",
   "Admin removed": "Administrateur retiré",
@@ -115,6 +122,8 @@ const patterns: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^Audience changed to (\d+)\. Review and confirm again\.$/, (m) => `L'audience est maintenant de ${m[1]}. Vérifiez et confirmez de nouveau.`],
   [/^Cannot move from (\w+) to (\w+)\.$/, (m) => `Impossible de passer de ${m[1]} à ${m[2]}.`],
   [/^Connection OK: (.*)$/, (m) => `Connexion réussie : ${m[1]}`],
+  [/^(EN|FR): use at most (\d+) variables\.$/, (m) => `${m[1]} : utilisez au plus ${m[2]} variables.`],
+  [/^(EN|FR): the text cannot start or end with a variable\.$/, (m) => `${m[1]} : le texte ne peut ni commencer ni finir par une variable.`],
   [/^(EN|FR): write the message text\.$/, (m) => `${m[1]} : écrivez le texte du message.`],
   [/^(EN|FR): the text is longer than 1024 characters\.$/, (m) => `${m[1]} : le texte dépasse 1024 caractères.`],
   [/^(EN|FR): variables must be numbered in order from \{\{1\}\}\.$/, (m) => `${m[1]} : les variables doivent être numérotées dans l'ordre à partir de {{1}}.`],

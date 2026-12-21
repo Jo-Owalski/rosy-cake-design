@@ -67,6 +67,12 @@ export function diffStates(before: DbState, after: DbState, now = new Date()): C
     }
     const dels = [...old].filter(([k]) => !fresh.has(k)).map(([, r]) => pick(t, r));
     if (t === "invoices" && dels.length) throw new Error("Issued documents are immutable");
+    // Promotion usage only ever moves through promo_deltas (new promotions start at the default, 0).
+    if (t === "promotions") for (const r of ups) delete r.usage_count;
+    // commit_changes takes the column list from the first row: give every row the same keys
+    // (an optional column missing on some rows is written as null on those rows).
+    const keys = new Set(ups.flatMap((r) => Object.keys(r)));
+    for (const r of ups) for (const k of keys) if (!(k in r)) r[k] = null;
     if (ups.length) changes.upserts[t] = ups;
     if (dels.length) changes.deletes[t] = dels;
   }
