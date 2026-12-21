@@ -34,7 +34,12 @@ database: no destructive operations, migrations only with explicit owner approva
 - Contract tests: each repository suite is a function run against the demo store now and against Supabase once the schema exists (`RUN_SUPABASE_TESTS=1`).
 - ✅ Catalogue (categories, products, sizes, photos): pages, admin and actions use the repository; SQL functions `save_product`, `save_category` (`20261221110000_catalogue_functions.sql`).
 - ✅ Contacts (list, consent read, numbers, tags, import, export): repository + SQL function `save_contacts` (`20261221120000_contacts_functions.sql`). Creating contacts from orders and WhatsApp moves with those areas.
-- ⬜ Orders, payments, invoices · ⬜ Messaging and campaigns · ⬜ Settings, carts, the rest · ⬜ CLI dry-run.
+- ✅ Orders, payments, refunds, documents, reminders (🧪 against an in-memory fake client; not yet against Supabase): a **unit of work** (`lib/db/repos/unit-of-work.ts`) instead of one SQL function per operation, so the tested business rules are not duplicated in SQL:
+  - `storeFor(scope)` loads only the rows an operation needs (the order and its lines, history, quotes, payments, refunds, documents, reminders; the customer and consent; the date's bookings; the promotion; the catalogue when pricing). Reads are paged (PostgREST returns at most 1000 rows) and long id lists are chunked.
+  - The services run unchanged on those rows (`DataStore` interface: `read`, `tx`); the demo store implements the same interface.
+  - `tx()` sends only the changed rows to **one** SQL function, `commit_changes` (`20261221130000_commit_changes.sql`), which writes them in one transaction and re-checks inside the database: order version (`updated_at` moves forward whenever the order or any of its rows changes → a stale write is refused and the operation is re-run on fresh data, up to 3 times), daily capacity per date (advisory lock per date, overrides respected), promotion limits (usage applied as increments), reminder claims (no double send), counters only forward, issued documents insert-only. Unique constraints (order and document numbers) also trigger a re-run.
+  - Pages and actions switched: checkout, quote acceptance, payment (mock and Stripe webhook), custom/catering request API, tracking page and document download, admin orders list and detail, quote, payment, refund, documents, status changes, manual entry, invoice and media routes, reminders cron.
+- ⬜ Messaging and campaigns · ⬜ Settings, carts, the rest (dashboard and analytics still read the demo store) · ⬜ CLI dry-run.
 
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL

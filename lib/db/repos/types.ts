@@ -1,4 +1,6 @@
 import type { Category, Contact, DbState, Product } from "@/lib/db/types";
+import type { DataStore } from "@/lib/db/store";
+import type { Scope } from "./unit-of-work";
 
 /**
  * Data-access layer (method B, docs/SUPABASE-ADAPTER-PLAN.md). Each business area has a
@@ -33,4 +35,9 @@ export interface ContactsRepo {
 export interface Repos {
   catalogue: CatalogueRepo;
   contacts: ContactsRepo;
+  /**
+   * For operations spanning several tables (orders, payments, documents, reminders…): the rows of
+   * the scope, then one atomic commit. The demo store ignores the scope (it holds everything).
+   */
+  unitOfWork(scope: Scope): Promise<DataStore>;
 }

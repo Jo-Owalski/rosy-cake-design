@@ -1,12 +1,12 @@
 import { getAdmin } from "@/lib/auth/admin";
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import { getObject } from "@/lib/storage";
 
 /** Private customer media: owner only, never cached publicly, served with a locked-down CSP. */
 export async function GET(_req: Request, { params }: { params: Promise<{ orderId: string; mediaId: string }> }) {
   if (!(await getAdmin())) return new Response("Unauthorized", { status: 401 });
   const { orderId, mediaId } = await params;
-  const media = getStore().read((s) => s.orders.find((o) => o.id === orderId)?.media.find((m) => m.id === mediaId));
+  const media = (await storeFor({ orderIds: [orderId] })).read((s) => s.orders.find((o) => o.id === orderId)?.media.find((m) => m.id === mediaId));
   if (!media) return new Response("Not found", { status: 404 });
   const data = await getObject("private", media.storageKey);
   if (!data) return new Response("Not found", { status: 404 });

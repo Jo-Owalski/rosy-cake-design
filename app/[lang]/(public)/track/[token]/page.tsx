@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { readState } from "@/lib/data";
+import { pageStoreFor } from "@/lib/db/repos";
 import { hashToken } from "@/lib/domain/tokens";
 import { findOrderByTokenHash } from "@/lib/services/orders";
 import { orderBalance } from "@/lib/services/payments";
@@ -25,8 +25,9 @@ export default async function TrackPage({ params, searchParams }: { params: Prom
   const t = await getDictionary(locale);
   const tt = t.track;
   const formatCAD = (c: number) => formatMoney(c, locale);
-  const data = await readState((s) => {
-    const order = findOrderByTokenHash(s, hashToken(token));
+  const hash = hashToken(token);
+  const data = (await pageStoreFor({ trackingHashes: [hash], catalogue: true })).read((s) => {
+    const order = findOrderByTokenHash(s, hash);
     if (!order) return null;
     const payments = s.payments.filter((p) => p.orderId === order.id && p.state === "succeeded" && !!p.verifiedAt);
     const documents = s.invoices.filter((i) => i.orderId === order.id).map((i) => ({ id: i.id, number: i.number, kind: i.kind, issuedAt: i.issuedAt }));

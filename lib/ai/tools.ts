@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import { checkRequestedDate } from "@/lib/domain/dates";
 import { formatCAD } from "@/lib/domain/money";
 import { ORDER_STATUS_LABEL } from "@/lib/domain/orders";

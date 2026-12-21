@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { phoneFormFields, refineWhatsapp, whatsappInput } from "@/lib/domain/phone";
 import { runAdmin } from "@/lib/admin/run";
-import { getStore } from "@/lib/db";
+import { newOrderScope, storeFor } from "@/lib/db/repos";
 import { DomainError } from "@/lib/services/common";
 import { createQuote, createRequest, transitionOrder } from "@/lib/services/orders";
 import { recordManualPayment, refundPayment } from "@/lib/services/payments";
@@ -16,7 +16,7 @@ const back = (id: string) => `/admin/orders/${id}`;
 export async function transitionAction(orderId: string, form: FormData) {
   const to = z.enum(ORDER_STATUSES).parse(form.get("to"));
   const override = form.get("override") === "on";
-  return runAdmin(back(orderId), (actor) => transitionOrder(getStore(), { orderId, to, actor, override }), "Status updated");
+  return runAdmin(back(orderId), async (actor) => transitionOrder(await storeFor({ orderIds: [orderId] }), { orderId, to, actor, override }), "Status updated");
 }
 
 export async function quoteAction(orderId: string, form: FormData) {
@@ -31,7 +31,7 @@ export async function quoteAction(orderId: string, form: FormData) {
         return { description, amountCents: dollarsToCents(amount) };
       });
     const depositPct = Number(form.get("depositPct") || 0);
-    await createQuote(getStore(), {
+    await createQuote(await storeFor({ orderIds: [orderId] }), {
       orderId,
       lines,
       notes: String(form.get("notes") ?? ""),
@@ -47,13 +47,14 @@ export async function paymentAction(orderId: string, form: FormData) {
   return runAdmin(back(orderId), async (actor) => {
     const method = z.enum(["interac", "cash"]).parse(form.get("method"));
     if (form.get("verified") !== "on") throw new DomainError("Confirm you have seen the funds before recording the payment.");
-    await recordManualPayment(getStore(), { orderId, method, amountCents: dollarsToCents(String(form.get("amount") ?? "")), reference: String(form.get("reference") ?? ""), actor });
+    await recordManualPayment(await storeFor({ orderIds: [orderId] }), { orderId, method, amountCents: dollarsToCents(String(form.get("amount") ?? "")), reference: String(form.get("reference") ?? ""), actor });
   }, "Payment recorded");
 }
 
 export async function refundAction(orderId: string, form: FormData) {
   return runAdmin(back(orderId), async (actor) => {
-    await refundPayment(getStore(), { paymentId: String(form.get("paymentId")), amountCents: dollarsToCents(String(form.get("amount") ?? "")), reason: String(form.get("reason") ?? ""), actor });
+    const paymentId = String(form.get("paymentId"));
+    await refundPayment(await storeFor({ paymentIds: [paymentId] }), { paymentId, amountCents: dollarsToCents(String(form.get("amount") ?? "")), reason: String(form.get("reason") ?? ""), actor });
   }, "Refund recorded in the ledger. Send the money back through Stripe or Interac yourself.");
 }
 
@@ -61,7 +62,7 @@ const DOC_KINDS = ["quote", "invoice", "receipt", "final_invoice"] as const;
 export async function documentAction(orderId: string, form: FormData) {
   const kind = z.enum(DOC_KINDS).parse(form.get("kind"));
   const paymentId = String(form.get("paymentId") ?? "") || undefined;
-  return runAdmin(back(orderId), (actor) => issueDocument(getStore(), { orderId, kind, paymentId, actor }), "Document issued. It is now frozen and visible to the customer.");
+  return runAdmin(back(orderId), async (actor) => issueDocument(await storeFor({ orderIds: [orderId] }), { orderId, kind, paymentId, actor }), "Document issued. It is now frozen and visible to the customer.");
 }
 
 const manualSchema = z.object({
@@ -78,6 +79,7 @@ const manualSchema = z.object({
 export async function manualOrderAction(form: FormData) {
   return runAdmin("/admin/orders", async () => {
     const d = manualSchema.parse(Object.fromEntries(form));
-    await createRequest(getStore(), { ...d, whatsapp: whatsappInput(d), email: d.email || undefined, fulfillment: "pickup", media: [], source: d.source });
+    const whatsapp = whatsappInput(d);
+    await createRequest(await storeFor(await newOrderScope({ ...d, whatsapp })), { ...d, whatsapp, email: d.email || undefined, fulfillment: "pickup", media: [], source: d.source });
   }, "Order entered");
 }

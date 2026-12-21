@@ -1,4 +1,4 @@
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import type { Campaign, DbState } from "@/lib/db/types";
 import { canSend } from "@/lib/domain/consent";
 import { audit, DomainError, newId } from "./common";

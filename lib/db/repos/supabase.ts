@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { emptyState, emptyTables, rowsToState, stateToRows, type Row } from "@/lib/db/supabase/mapping";
+import { emptyState, emptyTables, rowsToState, stateToRows } from "@/lib/db/supabase/mapping";
 import { newId } from "@/lib/services/common";
 import type { AuditEntry, Repos } from "./types";
+import { scopedStore, selectAll, selectIn, type Query } from "./unit-of-work";
+import type { TableName } from "@/lib/db/supabase/mapping";
 
 /**
  * Supabase implementation. Server-only: built with the secret key (createAdminClient), never in the
@@ -9,16 +11,7 @@ import type { AuditEntry, Repos } from "./types";
  * so each one is all-or-nothing.
  */
 export function createSupabaseRepos(db: SupabaseClient): Repos {
-  /** Minimal shape of a PostgREST select used here (filters chain, then await). */
-  type Query = PromiseLike<{ data: Row[] | null; error: { message: string } | null }> & {
-    eq(column: string, value: unknown): Query;
-    in(column: string, values: unknown[]): Query;
-  };
-  const rows = async (table: string, refine: (q: Query) => Query = (q) => q) => {
-    const { data, error } = await refine(db.from(table).select("*") as unknown as Query);
-    if (error) throw new Error(`Supabase ${table}: ${error.message}`);
-    return data ?? [];
-  };
+  const rows = (table: TableName, refine?: (q: Query) => Query) => selectAll(db, table, refine);
   const rpc = async (fn: string, args: Record<string, unknown>) => {
     const { error } = await db.rpc(fn, args);
     if (error) throw new Error(`Supabase ${fn}: ${error.message}`);
@@ -29,8 +22,7 @@ export function createSupabaseRepos(db: SupabaseClient): Repos {
     const productRows = await rows("products", filter ? (q) => q.eq(filter.column, filter.value) : undefined);
     if (!productRows.length) return [];
     const ids = productRows.map((p) => p.id as string);
-    const inIds = (q: Query) => q.in("product_id", ids);
-    const [variants, media] = await Promise.all([rows("variants", inIds), rows("product_media", inIds)]);
+    const [variants, media] = await Promise.all([selectIn(db, "variants", "product_id", ids), selectIn(db, "product_media", "product_id", ids)]);
     return rowsToState({ ...emptyTables(), products: productRows, variants, product_media: media }).products;
   }
 
@@ -46,6 +38,7 @@ export function createSupabaseRepos(db: SupabaseClient): Repos {
   };
 
   return {
+    unitOfWork: (scope) => scopedStore(db, scope),
     catalogue: {
       async listCategories() {
         return rowsToState({ ...emptyTables(), categories: await rows("categories") }).categories;

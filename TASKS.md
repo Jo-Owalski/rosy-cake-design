@@ -128,7 +128,7 @@ Status: ⬜ to do · 🟡 in progress · ✅ done. Items marked **owner** or **l
 - None pending. (Translation approach decided 2026-12-20.)
 
 ## Known limitations
-- Supabase data adapter not implemented: live mode refuses to start the data layer (by design, not a silent fallback).
+- Supabase data adapter in progress on branch `feat/supabase-adapter` (catalogue, contacts, orders/payments/documents done and mock-tested; messaging, campaigns, settings, carts to go). Live mode stays off until the migrations are applied with the owner's go-ahead.
 - Rate limiting is per-instance memory; mock store is single-process and not for Vercel production.
 - Files from the pre-audit scaffold that no longer exist in the new tree (e.g. `components/SiteChrome.tsx`, `app/admin/login`, `app/admin/(secure)`) need deleting in the App folder; listed in the audit report.
 - `.sync-rosy-src.tgz` at the folder root is a leftover transfer file — safe to delete.

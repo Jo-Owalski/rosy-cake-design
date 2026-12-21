@@ -53,7 +53,7 @@ export function stateToRows(st: DbState): Tables {
     t.contacts.push({ id: c.id, name: c.name, phone_e164: c.phoneE164, whatsapp_e164: nul(c.whatsappE164), email: c.email, created_at: c.createdAt, preferred_locale: c.preferredLocale ?? "en" });
     for (const tag of c.tags) t.contact_tags.push({ contact_id: c.id, tag });
   }
-  st.consentEvents.forEach((e, i) => t.consent_events.push({ id: `ce:${String(i).padStart(8, "0")}:${e.contactId}:${e.channel}`, contact_id: e.contactId, channel: e.channel, status: e.status, source: e.source, evidence: e.evidence, at: e.at }));
+  st.consentEvents.forEach((e) => t.consent_events.push({ id: `ce:${e.contactId}:${e.channel}:${e.status}:${e.at}`, contact_id: e.contactId, channel: e.channel, status: e.status, source: e.source, evidence: e.evidence, at: e.at }));
   for (const x of st.suppressions) t.suppressions.push({ contact_id: x.contactId, channel: x.channel, at: x.at });
   for (const p of st.promotions) {
     t.promotions.push({ id: p.id, name: p.name, code: p.code, kind: p.kind, value: p.value, starts_at: p.startsAt, ends_at: p.endsAt, min_spend_cents: p.minSpendCents, eligible_product_ids: p.eligibleProductIds, usage_limit: p.usageLimit, usage_count: p.usageCount, active: p.active, show_on_storefront: p.showOnStorefront });

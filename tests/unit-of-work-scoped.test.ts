@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { scopedStore, type Scope } from "@/lib/db/repos/unit-of-work";
+import { rowsToState, stateToRows } from "@/lib/db/supabase/mapping";
+import { createStandardOrder, transitionOrder } from "@/lib/services/orders";
+import { recordManualPayment, refundPayment } from "@/lib/services/payments";
+import { issueDocument } from "@/lib/services/invoices";
+import { fakeSupabase } from "./fake-supabase";
+import { freshStore, openDate, baseOrder, NOW } from "./helpers";
+
+/** The live path (load a scope → business rules → one atomic commit) over an in-memory fake client. */
+function setup() {
+  const seed = freshStore().read((s) => s);
+  return { seed, fake: fakeSupabase(stateToRows(seed)) };
+}
+const orderScope = (date: string, extra: Partial<Scope> = {}): Scope => ({
+  catalogue: true, dates: [date], contactEmails: ["test@example.com"], contactNumbers: ["+14032621234"], promoCodes: ["WELCOME10"], ...extra,
+});
+
+describe("scoped unit of work (live path, fake client)", () => {
+  it("places an order with one commit: order, lines, capacity hold, customer, counter, promotion use", async () => {
+    const { seed, fake } = setup();
+    const date = openDate(6);
+    const store = await scopedStore(fake.client, orderScope(date));
+    const order = await createStandardOrder(store, { ...baseOrder(date), phone: "403 262 1234", promoCode: "WELCOME10" }, NOW);
+    expect(fake.calls.commits).toBe(1);
+    const db = rowsToState(fake.tables);
+    const saved = db.orders.find((o) => o.id === order.orderId)!;
+    expect(saved.items).toHaveLength(1);
+    expect(saved.number).toBe(order.number);
+    expect(db.orderSeq).toBe(seed.orderSeq + 1);
+    expect(db.reservations.filter((r) => r.orderId === order.orderId && r.date === date)).toHaveLength(1);
+    expect(db.contacts.some((c) => c.id === saved.contactId && c.email === "test@example.com")).toBe(true);
+    expect(db.promotions.find((p) => p.code === "WELCOME10")!.usageCount).toBe(seed.promotions.find((p) => p.code === "WELCOME10")!.usageCount + 1);
+    expect(db.redemptions.some((r) => r.orderId === order.orderId)).toBe(true);
+    // Rows outside the scope were neither read into the operation nor touched.
+    expect(db.orders.filter((o) => o.id !== order.orderId)).toEqual(rowsToState(stateToRows(seed)).orders);
+  });
+
+  it("refuses to overbook a date even when two checkouts read the same free slot", async () => {
+    const { seed, fake } = setup();
+    const date = openDate(8);
+    const big = { ...baseOrder(date), quantity: seed.settings.dailyCapacity };
+    const first = await scopedStore(fake.client, orderScope(date));
+    const second = await scopedStore(fake.client, orderScope(date)); // reads before the first commits
+    await createStandardOrder(first, big, NOW);
+    await expect(createStandardOrder(second, big, NOW)).rejects.toThrow("fully booked");
+    const db = rowsToState(fake.tables);
+    expect(db.orders.filter((o) => o.requestedDate === date)).toHaveLength(1);
+  });
+
+  it("reloads and re-runs the rules when someone else changed the order in between", async () => {
+    const { fake } = setup();
+    const store = await scopedStore(fake.client, { orderIds: ["ord_demo_1"] });
+    // Another request records a payment on the same order between our read and our commit.
+    fake.onNextCommit(() => {
+      const o = fake.tables.orders.find((x) => x.id === "ord_demo_1")!;
+      o.updated_at = "2000-01-01T00:00:00.000Z";
+    });
+    await recordManualPayment(store, { orderId: "ord_demo_1", amountCents: 1000, method: "cash", reference: "cash", actor: "owner" }, NOW);
+    expect(fake.calls.commits).toBe(2); // first refused (conflict), second applied after reload
+    expect(rowsToState(fake.tables).payments.filter((p) => p.orderId === "ord_demo_1" && p.amountCents === 1000)).toHaveLength(1);
+  });
+
+  it("two payments on the same order from stale reads both land, with no history line lost", async () => {
+    const { seed, fake } = setup();
+    const a = await scopedStore(fake.client, { orderIds: ["ord_demo_1"] });
+    const b = await scopedStore(fake.client, { orderIds: ["ord_demo_1"] });
+    await recordManualPayment(a, { orderId: "ord_demo_1", amountCents: 700, method: "cash", reference: "a", actor: "owner" }, NOW);
+    await recordManualPayment(b, { orderId: "ord_demo_1", amountCents: 800, method: "cash", reference: "b", actor: "owner" }, NOW);
+    const db = rowsToState(fake.tables);
+    expect(db.payments.filter((p) => p.orderId === "ord_demo_1" && [700, 800].includes(p.amountCents))).toHaveLength(2);
+    const before = seed.orders.find((o) => o.id === "ord_demo_1")!.history.length;
+    expect(db.orders.find((o) => o.id === "ord_demo_1")!.history.length).toBe(before + 2);
+  });
+
+  it("status change, refund and document numbering go through the same commit", async () => {
+    const { seed, fake } = setup();
+    const s1 = await scopedStore(fake.client, { orderIds: ["ord_demo_1"] });
+    await transitionOrder(s1, { orderId: "ord_demo_1", to: "in_production", actor: "owner" }, NOW);
+    const paid = await recordManualPayment(s1, { orderId: "ord_demo_1", amountCents: 2000, method: "cash", reference: "cash", actor: "owner" }, NOW);
+    const s2 = await scopedStore(fake.client, { paymentIds: [paid.paymentId!] });
+    await refundPayment(s2, { paymentId: paid.paymentId!, amountCents: 500, reason: "test", actor: "owner" }, NOW);
+    const s3 = await scopedStore(fake.client, { orderIds: ["ord_demo_1"] });
+    const inv = await issueDocument(s3, { orderId: "ord_demo_1", kind: "invoice", actor: "owner" }, NOW);
+    const db = rowsToState(fake.tables);
+    expect(db.orders.find((o) => o.id === "ord_demo_1")!.status).toBe("in_production");
+    expect(db.refunds.filter((r) => r.paymentId === paid.paymentId)).toHaveLength(1);
+    expect(db.invoices.find((i) => i.id === inv.id)!.number).toBe(inv.number);
+    expect(db.invoiceSeq).toBe(seed.invoiceSeq + 1);
+    expect(db.audit.length).toBeGreaterThan(seed.audit.length);
+  });
+});

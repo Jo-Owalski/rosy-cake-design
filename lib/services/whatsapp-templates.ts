@@ -1,4 +1,4 @@
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import type { DbState, WhatsappTemplateKey, WhatsappTemplateRecord } from "@/lib/db/types";
 import type { WhatsAppTemplateManager } from "@/lib/providers/whatsapp";
 import { defaultTemplate, TEMPLATE_KEYS, TEMPLATE_LOCALES, validateTemplate } from "@/lib/domain/whatsapp-templates";

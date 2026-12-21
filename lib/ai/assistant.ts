@@ -1,5 +1,5 @@
 import { generateText, isStepCount, type ModelMessage } from "ai";
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import { assistantInstructions } from "./prompts";
 import { getAssistantModel } from "./providers";
 import { assistantTools } from "./tools";

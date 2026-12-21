@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import { credential } from "@/lib/providers";
 import { verifyStripeEvent } from "@/lib/providers/payments/stripe";
 import { applyWebhookPayment } from "@/lib/services/payments";
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object;
     if (session.payment_status === "paid" && session.metadata?.orderId && session.amount_total) {
-      await applyWebhookPayment(getStore(), {
+      await applyWebhookPayment(await storeFor({ orderIds: [session.metadata.orderId], webhookKeys: [`stripe:${event.id}`] }), {
         provider: "stripe",
         eventId: event.id,
         orderId: session.metadata.orderId,

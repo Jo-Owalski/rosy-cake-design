@@ -5,6 +5,7 @@ import type { Repos } from "./types";
 /** Demo implementation over the JSON store. Each write is one serialised transaction, like the SQL functions. */
 export function createMockRepos(store: Store): Repos {
   return {
+    unitOfWork: async () => store,
     catalogue: {
       async listCategories() {
         return store.read((s) => [...s.categories].sort((a, b) => a.position - b.position));

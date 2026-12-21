@@ -1,4 +1,4 @@
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import type { DbState, Order } from "@/lib/db/types";
 import { localDate } from "@/lib/domain/dates";
 import { outstanding } from "@/lib/domain/payments";
