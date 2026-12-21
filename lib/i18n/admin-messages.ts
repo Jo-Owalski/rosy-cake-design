@@ -6,6 +6,20 @@ import { translateError } from "./errors";
  * runAdmin() translates them here for the owner's chosen dashboard language.
  */
 const fr: Record<string, string> = {
+  "Admin invited. They will receive an email to choose a password.": "Administrateur invité. Il recevra un e-mail pour choisir son mot de passe.",
+  "Admin added. No email was sent (real sends are off).": "Administrateur ajouté. Aucun e-mail n'a été envoyé (envois réels coupés).",
+  "Admin removed": "Administrateur retiré",
+  "Admin deactivated": "Administrateur désactivé",
+  "Admin reactivated": "Administrateur réactivé",
+  "A new link was emailed.": "Un nouveau lien a été envoyé par e-mail.",
+  "No email was sent (real sends are off).": "Aucun e-mail n'a été envoyé (envois réels coupés).",
+  "Admin not found": "Administrateur introuvable",
+  "This admin is the protected owner and cannot be removed or deactivated.": "Cet administrateur est le propriétaire protégé : il ne peut être ni retiré ni désactivé.",
+  "At least one active admin must remain.": "Il doit rester au moins un administrateur actif.",
+  "This person is already an admin.": "Cette personne est déjà administratrice.",
+  "This admin has already signed in.": "Cet administrateur s'est déjà connecté.",
+  "Admin accounts are managed with Supabase, which is not configured here.": "Les comptes administrateurs sont gérés avec Supabase, qui n'est pas configuré ici.",
+  "Admin management needs the latest database update. Apply it first.": "La gestion des administrateurs demande la dernière mise à jour de la base. Appliquez-la d'abord.",
   "A category with that name already exists.": "Une catégorie porte déjà ce nom.",
   "Add at least one size with a price.": "Ajoutez au moins un format avec un prix.",
   "Assistant resumed for new messages.": "L'assistant a repris pour les nouveaux messages.",

@@ -5,7 +5,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Cake, ClipboardList, Contact, LayoutDashboard, Megaphone, MessageSquareText, MessagesSquare, Settings, Tag } from "lucide-react";
+import { BarChart3, Cake, ClipboardList, Contact, LayoutDashboard, Megaphone, MessageSquareText, MessagesSquare, Settings, ShieldCheck, Tag } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail,
@@ -28,7 +28,10 @@ const groups = (t: NavT, L: (p: string) => string) => [
     { href: L("/admin/campaigns"), label: t.campaigns, icon: Megaphone },
     { href: L("/admin/whatsapp-templates"), label: t.templates, icon: MessageSquareText },
   ] },
-  { label: t.business, items: [{ href: L("/admin/settings"), label: t.settings, icon: Settings }] },
+  { label: t.business, items: [
+    { href: L("/admin/settings"), label: t.settings, icon: Settings },
+    { href: L("/admin/admins"), label: t.admins, icon: ShieldCheck },
+  ] },
 ];
 
 function NavGroups({ pathname, locale, t }: { pathname: string | null; locale: Locale; t: NavT }) {
