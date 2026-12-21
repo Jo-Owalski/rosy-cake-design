@@ -28,7 +28,7 @@ export function defaultSettings(): BusinessSettings {
     },
     isDemoData: true,
     contactEmail: "hello@example.com",
-    contactPhone: "+1 403 000 0000 (demo)",
+    contactPhone: "+1 (403) 555-0100",
     whatsappBusinessE164: null,
     address: "Calgary, AB — demo address, pickup details shared on confirmation",
     serviceArea: "Calgary and nearby communities (demo setting)",

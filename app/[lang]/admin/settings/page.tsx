@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AiPlayground } from "@/components/admin/ai-playground";
 import { ConfirmForm } from "@/components/admin/confirm-form";
+import { PhoneInput } from "@/components/forms/phone-input";
 import { FormActions, MoneyInput, PercentInput, SubmitButton, SwitchField } from "@/components/admin/fields";
 import { MockNote, PageHeader, selectClass } from "@/components/admin/ui";
 import { readAdmin } from "@/lib/admin/run";
@@ -58,8 +59,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <F id="heroTitle" label={t.heroTitle}><Input id="heroTitle" name="heroTitle" defaultValue={s.hero.title} /></F>
               <F id="heroBody" label={t.heroBody} className="md:col-span-2"><Textarea id="heroBody" name="heroBody" defaultValue={s.hero.body} /></F>
               <F id="contactEmail" label={t.contactEmail}><Input id="contactEmail" name="contactEmail" type="email" defaultValue={s.contactEmail} /></F>
-              <F id="contactPhone" label={t.phone}><Input id="contactPhone" name="contactPhone" type="tel" autoComplete="tel" defaultValue={s.contactPhone} /></F>
-              <F id="whatsappBusiness" label={t.whatsappBusiness}><Input id="whatsappBusiness" name="whatsappBusiness" type="tel" inputMode="tel" defaultValue={s.whatsappBusinessE164 ?? ""} placeholder="+1 403 555 0100" aria-describedby="whatsappBusiness-hint" /><p id="whatsappBusiness-hint" className="text-xs text-muted-foreground">{t.whatsappBusinessHint}</p></F>
+              <F id="contactPhone" label={t.phone}><PhoneInput id="contactPhone" name="contactPhone" required defaultValue={s.contactPhone} prefixLabel={a.common.phonePrefix} /></F>
+              <F id="whatsappBusiness" label={t.whatsappBusiness}><PhoneInput id="whatsappBusiness" name="whatsappBusiness" defaultValue={s.whatsappBusinessE164 ?? ""} prefixLabel={a.common.phonePrefix} aria-describedby="whatsappBusiness-hint" /><p id="whatsappBusiness-hint" className="text-xs text-muted-foreground">{t.whatsappBusinessHint}</p></F>
               <F id="address" label={t.address}><Input id="address" name="address" defaultValue={s.address} /></F>
               <F id="serviceArea" label={t.serviceArea}><Input id="serviceArea" name="serviceArea" defaultValue={s.serviceArea} /></F>
               <F id="openingHours" label={t.hours}><Textarea id="openingHours" name="openingHours" defaultValue={s.openingHours.map((h) => `${h.day} | ${h.hours}`).join("\n")} /></F>

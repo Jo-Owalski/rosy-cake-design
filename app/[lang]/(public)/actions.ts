@@ -18,7 +18,11 @@ import { cartIdFromCookie, forgetCart } from "@/components/cart/actions";
 import { withLocale } from "@/lib/i18n/config";
 import { requestLocale, translateError } from "@/lib/i18n/server";
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string> } | undefined;
+/** `values` brings the customer's answers back after an error (React resets the form after an action). */
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> } | undefined;
+
+const KEEP = ["requestedDate", "fulfillment", "deliveryAddress", "name", "email", "phone", "whatsappSame", "whatsapp", "notes", "promoCode", "marketingEmail", "marketingWhatsapp"] as const;
+const keep = (form: FormData) => Object.fromEntries(KEEP.flatMap((k) => (typeof form.get(k) === "string" ? [[k, String(form.get(k)).slice(0, 1000)]] : [])));
 
 const opt = (s: z.ZodString) => s.optional().transform((v) => (v?.trim() ? v.trim() : undefined));
 
@@ -48,9 +52,9 @@ async function clientKey() {
 export async function placeCartOrder(_prev: FormState, form: FormData): Promise<FormState> {
   const locale = await requestLocale();
   const tr = (m: string) => translateError(m, locale);
-  if (!rateLimit(`order:${await clientKey()}`, 10, 60_000)) return { error: tr("Too many attempts. Please wait a minute.") };
+  if (!rateLimit(`order:${await clientKey()}`, 10, 60_000)) return { error: tr("Too many attempts. Please wait a minute."), values: keep(form) };
   const parsed = checkoutSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), tr(i.message)])) };
+  if (!parsed.success) return { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), tr(i.message)])), values: keep(form) };
   const store = getStore();
   const cartId = await cartIdFromCookie();
   const cart = store.read((s) => getCart(s, cartId));
@@ -68,7 +72,7 @@ export async function placeCartOrder(_prev: FormState, form: FormData): Promise<
     });
     token = res.token;
   } catch (e) {
-    if (e instanceof DomainError) return { error: tr(e.message) };
+    if (e instanceof DomainError) return { error: tr(e.message), values: keep(form) };
     throw e;
   }
   await clearCart(store, cart.id);

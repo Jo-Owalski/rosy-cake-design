@@ -8,7 +8,7 @@ import { audit, DomainError } from "@/lib/services/common";
 import { CREDENTIAL_FIELDS, setCredential } from "@/lib/services/credentials";
 import { aiSettingsSchema } from "@/lib/providers/ai";
 import { dollarsToCents } from "@/lib/domain/money";
-import { normalizePhone } from "@/lib/domain/phone";
+import { formatCanadianPhone, normalizeCanadianPhone } from "@/lib/domain/phone";
 import { getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
 import { refreshTemplateStatus, saveTemplate, submitTemplate } from "@/lib/services/whatsapp-templates";
 import { seedState } from "@/fixtures/seed";
@@ -29,8 +29,8 @@ const businessSchema = z.object({
   heroTitle: z.string().min(5).max(120),
   heroBody: z.string().max(400),
   contactEmail: z.string().email(),
-  contactPhone: z.string().max(40),
-  whatsappBusiness: z.string().trim().max(30).default("").refine((v) => !v || !!normalizePhone(v), "Enter a valid WhatsApp Business number (with +1 or your country code)."),
+  contactPhone: z.string().trim().max(40).refine((v) => !!normalizeCanadianPhone(v), "Enter a valid Canadian phone number (10 digits)."),
+  whatsappBusiness: z.string().trim().max(30).default("").refine((v) => !v || !!normalizeCanadianPhone(v), "Enter a valid Canadian WhatsApp number (10 digits)."),
   address: z.string().max(200),
   serviceArea: z.string().max(200),
   openingHours: z.string().max(600),
@@ -67,7 +67,7 @@ export async function saveBusinessAction(form: FormData) {
     await save("business", actor, (s) => {
       Object.assign(s.settings.brand, { name: d.name, tagline: d.tagline });
       s.settings.hero = { eyebrow: d.heroEyebrow, title: d.heroTitle, body: d.heroBody };
-      Object.assign(s.settings, { contactEmail: d.contactEmail, contactPhone: d.contactPhone, whatsappBusinessE164: d.whatsappBusiness ? normalizePhone(d.whatsappBusiness) : null, address: d.address, serviceArea: d.serviceArea, openingHours: hours, policies });
+      Object.assign(s.settings, { contactEmail: d.contactEmail, contactPhone: `+1 ${formatCanadianPhone(normalizeCanadianPhone(d.contactPhone))}`, whatsappBusinessE164: d.whatsappBusiness ? normalizeCanadianPhone(d.whatsappBusiness) : null, address: d.address, serviceArea: d.serviceArea, openingHours: hours, policies });
       s.settings.fr = { ...s.settings.fr, ...frFields };
     });
   }, "Business details saved. Live on the storefront now.");

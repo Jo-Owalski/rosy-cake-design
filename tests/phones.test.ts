@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { normalizePhone, phoneFormFields, refineWhatsapp, whatsappInput, whatsappLink } from "@/lib/domain/phone";
+import { formatCanadianPhone, normalizeCanadianPhone, normalizePhone, phoneFormFields, phoneInput, refineWhatsapp, whatsappInput, whatsappLink } from "@/lib/domain/phone";
 import { setContactNumbers, upsertContact } from "@/lib/services/contacts";
 import { handleInbound, sendOwnerMessage } from "@/lib/services/conversations";
 import { scheduleOrderReminders } from "@/lib/services/reminders";
@@ -16,31 +16,46 @@ const issues = (data: Record<string, string>) => {
   return r.success ? [] : r.error.issues.map((i) => `${String(i.path[0])}: ${i.message}`);
 };
 
-describe("phone validation", () => {
-  it("accepts Canadian and US numbers without +1, and international numbers with their +code", () => {
-    expect(normalizePhone("403 262 1234")).toBe("+14032621234");
-    expect(normalizePhone("(212) 555-1234")).toBe("+12125551234");
+describe("phone validation (forms: Canada +1 only)", () => {
+  it("normalizePhone stays tolerant for inbound WhatsApp numbers", () => {
     expect(normalizePhone("+33 6 12 34 56 78")).toBe("+33612345678");
-    expect(normalizePhone("123")).toBeNull();
-    expect(normalizePhone("  ")).toBeNull();
     expect(whatsappLink("+1 403 262 1234")).toBe("https://wa.me/14032621234");
   });
 
-  it("requires a valid contact phone", () => {
+  it("accepts Calgary numbers in any format, 11 digits with a leading 1, and strips letters", () => {
+    for (const v of ["403 262 1234", "(403) 262-1234", "4032621234", "1 403 262 1234", "+1 (403) 262-1234", "tel: 403-262-1234"]) expect(normalizeCanadianPhone(v)).toBe("+14032621234");
+    expect(normalizeCanadianPhone("587 555 0103")).toBe("+15875550103");
+    expect(formatCanadianPhone("+14032621234")).toBe("(403) 262-1234");
+  });
+
+  it("rejects US, international, too short and invalid exchanges", () => {
+    for (const v of ["(212) 555-1234", "+44 20 7946 0958", "+33 6 12 34 56 78", "403 262 123", "403 000 0000", "", "abc"]) expect(normalizeCanadianPhone(v)).toBeNull();
+  });
+
+  it("requires a valid Canadian contact phone", () => {
     expect(issues({ name: "A", phone: "", whatsappSame: "on" })).toEqual(["phone: Enter a phone number."]);
-    expect(issues({ name: "A", phone: "12", whatsappSame: "on" })).toEqual(["phone: Enter a valid phone number."]);
+    expect(issues({ name: "A", phone: "12", whatsappSame: "on" })).toEqual(["phone: Enter a valid Canadian phone number (10 digits)."]);
+    expect(issues({ name: "A", phone: "(212) 555-1234", whatsappSame: "on" })).toEqual(["phone: Enter a valid Canadian phone number (10 digits)."]);
   });
 
-  it("uses the phone as WhatsApp number when “same” is ticked (the default)", () => {
-    const d = schema.parse({ name: "A", phone: "403 262 1234", whatsappSame: "on" });
-    expect(whatsappInput(d)).toBe("403 262 1234");
+  it("uses the phone as WhatsApp number when “same” is ticked (the default), in E.164", () => {
+    const d = schema.parse({ name: "A", phone: "(403) 262-1234", whatsappSame: "on" });
+    expect(whatsappInput(d)).toBe("+14032621234");
+    expect(phoneInput(d.phone)).toBe("+14032621234");
   });
 
-  it("requires and validates a separate WhatsApp number when “same” is unticked", () => {
+  it("requires and validates a separate Canadian WhatsApp number when “same” is unticked", () => {
     expect(issues({ name: "A", phone: "403 262 1234" })).toEqual(["whatsapp: Enter your WhatsApp number, or tick “My WhatsApp number is the same as my phone”."]);
-    expect(issues({ name: "A", phone: "403 262 1234", whatsapp: "999" })).toEqual(["whatsapp: Enter a valid WhatsApp number."]);
-    const d = schema.parse({ name: "A", phone: "403 262 1234", whatsapp: "+33 6 12 34 56 78" });
-    expect(whatsappInput(d)).toBe("+33 6 12 34 56 78");
+    expect(issues({ name: "A", phone: "403 262 1234", whatsapp: "999" })).toEqual(["whatsapp: Enter a valid Canadian WhatsApp number (10 digits)."]);
+    expect(issues({ name: "A", phone: "403 262 1234", whatsapp: "+33 6 12 34 56 78" })).toEqual(["whatsapp: Enter a valid Canadian WhatsApp number (10 digits)."]);
+    const d = schema.parse({ name: "A", phone: "403 262 1234", whatsapp: "(587) 555-0103" });
+    expect(whatsappInput(d)).toBe("+15875550103");
+  });
+
+  it("contact import marks non-Canadian numbers invalid with the reason", async () => {
+    const { previewContactImport } = await import("@/lib/services/contacts");
+    const rows = freshStore().read((st) => previewContactImport(st, "name,phone,email\nUS,(212) 555-1234,\nCA,(403) 262-9999,\n"));
+    expect(rows.map((r) => [r.name, r.status, r.reason ?? ""])).toEqual([["US", "invalid", "Enter a Canadian phone number (10 digits)."], ["CA", "new", ""]]);
   });
 });
 

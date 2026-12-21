@@ -1,7 +1,7 @@
 import type { DbState, Contact } from "@/lib/db/types";
 import type { Store } from "@/lib/db/store";
 import type { Channel } from "@/lib/domain/consent";
-import { normalizeEmail, normalizePhone } from "@/lib/domain/phone";
+import { normalizeCanadianPhone, normalizeEmail, normalizePhone } from "@/lib/domain/phone";
 import { audit, DomainError, newId } from "./common";
 import type { Locale } from "@/lib/i18n/config";
 
@@ -75,14 +75,16 @@ export function previewContactImport(s: Readonly<DbState>, csv: string): ImportR
     const name = cols[idx("name")] ?? "";
     const phone = cols[idx("phone")] ?? "";
     const email = (cols[idx("email")] ?? "").toLowerCase();
-    const normalizedPhone = phone ? normalizePhone(phone) : null;
+    // Imports follow the forms: Canadian numbers only (+1, 10 digits).
+    const normalizedPhone = phone ? normalizeCanadianPhone(phone) : null;
     const whatsappRaw = idx("whatsapp") >= 0 ? (cols[idx("whatsapp")] ?? "") : "";
-    const normalizedWhatsapp = whatsappRaw ? normalizePhone(whatsappRaw) : normalizedPhone;
+    const normalizedWhatsapp = whatsappRaw ? normalizeCanadianPhone(whatsappRaw) : normalizedPhone;
     const lang = (cols[idx("language")] ?? "").toLowerCase();
     const locale: Locale = lang === "fr" || lang.startsWith("fr") || lang === "français" || lang === "francais" ? "fr" : "en";
     const row: ImportRow = { line: i + 2, name, phone, email, status: "new", normalizedPhone, normalizedWhatsapp, matchContactId: null, locale };
+    if (phone && !normalizedPhone) return { ...row, status: "invalid", reason: "Enter a Canadian phone number (10 digits)." };
     if (!name || (!normalizedPhone && !email)) return { ...row, status: "invalid", reason: "Needs a name and a valid phone or email" };
-    if (whatsappRaw && !normalizedWhatsapp) return { ...row, status: "invalid", reason: "Invalid WhatsApp number" };
+    if (whatsappRaw && !normalizedWhatsapp) return { ...row, status: "invalid", reason: "Enter a valid Canadian WhatsApp number (10 digits)." };
     const key = normalizedPhone ?? email;
     if (seen.has(key)) return { ...row, status: "duplicate_in_file" };
     seen.add(key);

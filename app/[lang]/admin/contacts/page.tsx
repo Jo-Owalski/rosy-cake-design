@@ -63,7 +63,7 @@ function actionsFor(r: ContactRow, a: AdminDictionary, locale: Locale): RowActio
       kind: "dialog", label: t.editNumbers, title: fmt(t.numbersFor, { name: c.name }),
       content: (
         <form action={contactNumbersAction.bind(null, c.id)} className="grid gap-3">
-          <PhoneFields idPrefix={`${c.id}-`} defaultPhone={c.phoneE164 ?? ""} defaultWhatsapp={c.whatsappE164 ?? ""} labels={{ phone: a.common.phoneContact, phoneHint: a.common.phoneHint, whatsapp: a.common.whatsapp, whatsappHint: a.common.whatsappHint, same: a.common.whatsappSame }} />
+          <PhoneFields idPrefix={`${c.id}-`} defaultPhone={c.phoneE164 ?? ""} defaultWhatsapp={c.whatsappE164 ?? ""} labels={{ phone: a.common.phoneContact, phoneHint: a.common.phoneHint, whatsapp: a.common.whatsapp, whatsappHint: a.common.whatsappHint, same: a.common.whatsappSame, prefix: a.common.phonePrefix }} />
           <FormActions><SubmitButton>{a.common.save}</SubmitButton></FormActions>
         </form>
       ),

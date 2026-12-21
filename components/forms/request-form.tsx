@@ -103,7 +103,7 @@ export function RequestForm({ kind, minDate, deliveryEnabled, locale, t, common 
         <Field id="name" label={common.yourName} className="sm:col-span-2"><Input id="name" name="name" required autoComplete="name" /></Field>
         <Field id="email" label={common.email} className="sm:col-span-2"><Input id="email" name="email" type="email" autoComplete="email" /></Field>
       </div>
-      <PhoneFields labels={{ phone: common.phoneContact, phoneHint: common.phoneHint, whatsapp: common.whatsappNumber, whatsappHint: common.whatsappHint, same: common.whatsappSame }} />
+      <PhoneFields labels={{ phone: common.phoneContact, phoneHint: common.phoneHint, whatsapp: common.whatsappNumber, whatsappHint: common.whatsappHint, same: common.whatsappSame, prefix: common.phonePrefix }} />
       <p className="-mt-2 text-xs text-muted-foreground">{t.reachYou}</p>
       <label className="flex gap-3 text-sm"><input type="checkbox" name="marketingEmail" className="mt-1 size-4 accent-[var(--rose)]" />{t.offersEmail}</label>
       {error && <p role="alert" className="bg-shell px-4 py-3 text-sm text-rose-deep">{error}</p>}

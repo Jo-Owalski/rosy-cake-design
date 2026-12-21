@@ -161,7 +161,7 @@ function ManualOrderForm({ t, a, locale }: { t: AdminDictionary["orders"]; a: Ad
   return (
           <form action={manualOrderAction} className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2"><Label htmlFor="m-name">{t.customerName}</Label><Input id="m-name" name="name" required /></div>
-            <PhoneFields idPrefix="m-" className="sm:col-span-2" labels={{ phone: a.common.phoneContact, phoneHint: a.common.phoneHint, whatsapp: a.common.whatsapp, whatsappHint: a.common.whatsappHint, same: a.common.whatsappSame }} />
+            <PhoneFields idPrefix="m-" className="sm:col-span-2" labels={{ phone: a.common.phoneContact, phoneHint: a.common.phoneHint, whatsapp: a.common.whatsapp, whatsappHint: a.common.whatsappHint, same: a.common.whatsappSame, prefix: a.common.phonePrefix }} />
             <div className="grid gap-2"><Label htmlFor="m-email">{a.common.email}</Label><Input id="m-email" name="email" type="email" /></div>
             <div className="grid gap-2"><Label htmlFor="m-date">{a.common.date}</Label><Input id="m-date" name="requestedDate" type="date" required min={localDate()} /></div>
             <div className="grid gap-2"><Label htmlFor="m-kind">{a.common.type}</Label><select id="m-kind" name="kind" className={selectClass}><option value="custom">{t.customCake}</option><option value="catering">{t.catering}</option></select></div>
