@@ -14,6 +14,7 @@ const fr: Dictionary = {
     checkout: "Paiement",
     demoCheckout: "Paiement de démonstration",
     policies: "Politiques et allergènes",
+    policiesDescription: "Commandes, acomptes, annulations, retrait et livraison, et allergènes chez Rosy Cake Design à Calgary.",
   },
   common: {
     loading: "Chargement…",

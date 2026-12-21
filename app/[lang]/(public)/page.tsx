@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { bakeryJsonLd, pageMetadata } from "@/lib/seo";
 import { ProductImage } from "@/components/product-image";
 import { PlaceholderArt } from "@/components/placeholder-art";
 import { SectionBackground } from "@/components/section-background";
@@ -13,6 +15,12 @@ import { getDictionary, getLocale } from "@/lib/i18n/server";
 
 /** Pastel fills that cycle through the category index (text stays dark for contrast). */
 const CANDY = ["bg-candy-pink", "bg-candy-mint", "bg-candy-lemon", "bg-candy-lavender"];
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const t = await getDictionary(locale);
+  return { ...pageMetadata(locale, "/", t.meta.title, t.meta.description), title: { absolute: t.meta.title } };
+}
+
 export default async function HomePage() {
   const locale = await getLocale();
   const t = await getDictionary(locale);
@@ -21,14 +29,7 @@ export default async function HomePage() {
   const [settings, products, allCategories] = await Promise.all([readState((s) => localizeSettings(s.settings, locale)), catalogue.listProducts(), catalogue.listCategories()]);
   const featured = products.filter((p) => p.published && p.featured).map((p) => localizeProduct(p, locale));
   const categories = allCategories.filter((c) => c.published).map((c) => localizeCategory(c, locale));
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Bakery",
-    name: settings.brand.name,
-    address: { "@type": "PostalAddress", addressLocality: "Calgary", addressRegion: "AB", addressCountry: "CA" },
-    areaServed: "Calgary",
-    inLanguage: ["en-CA", "fr-CA"],
-  };
+  const jsonLd = bakeryJsonLd(locale, settings, t.meta.description);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />

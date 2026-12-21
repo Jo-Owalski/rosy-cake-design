@@ -16,6 +16,7 @@ const en = {
     checkout: "Checkout",
     demoCheckout: "Demo checkout",
     policies: "Policies & allergens",
+    policiesDescription: "Ordering, deposits, cancellations, pickup and delivery, and allergen information for Rosy Cake Design in Calgary.",
   },
   common: {
     loading: "Loading…",

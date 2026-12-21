@@ -8,10 +8,12 @@ import { localizeCategory, localizeProduct } from "@/lib/i18n/content";
 import { fmt, formatMoney } from "@/lib/i18n/format";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getDictionary();
-  return { title: t.meta.menuTitle, description: t.meta.menuDescription };
+  const locale = await getLocale();
+  const t = await getDictionary(locale);
+  return pageMetadata(locale, "/menu", t.meta.menuTitle, t.meta.menuDescription);
 }
 
 // Collections + search pattern from vercel/commerce app/search (MIT): filters live in the

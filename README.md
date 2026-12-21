@@ -73,7 +73,7 @@ Live sends require **both** `APP_MODE=live` and `LIVE_SENDS_ENABLED=true`. Test 
 
 ## Deploy (Vercel)
 
-1. Import the repository in Vercel; set every variable from `.env.example` (Production and Preview separately; Preview must point to the test Supabase project).
+1. Import the repository in Vercel; set every variable from `.env.example` (Production and Preview separately; Preview must point to the test Supabase project). Production domain (owner decision 2026-12-21): **rosycake.com** — set `APP_URL=https://rosycake.com` in Production. It drives canonical links, hreflang, `sitemap.xml`, `robots.txt`, link previews, structured data, `/llms.txt` and links in emails and WhatsApp. Development keeps `http://localhost:3000`.
 2. `vercel.json` schedules `/api/cron/reminders` daily at 15:00 UTC (08:00/09:00 Calgary) and `/api/cron/campaigns` daily at 16:30 UTC. Vercel sends `Authorization: Bearer $CRON_SECRET`.
 3. Rollback: Vercel → Deployments → previous deployment → **Promote to Production**. Database changes are forward-only migrations; take a Supabase backup before applying one.
 

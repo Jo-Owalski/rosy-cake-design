@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { RequestForm } from "@/components/forms/request-form";
 import { readState } from "@/lib/data";
 import { publicCatalogue } from "@/lib/db/repos/public-catalogue";
@@ -8,8 +9,9 @@ import { getDictionary, getLocale } from "@/lib/i18n/server";
 import { SectionBackground } from "@/components/section-background";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getDictionary();
-  return { title: t.meta.customTitle, description: t.meta.customDescription };
+  const locale = await getLocale();
+  const t = await getDictionary(locale);
+  return pageMetadata(locale, "/custom", t.meta.customTitle, t.meta.customDescription);
 }
 
 export default async function CustomPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
