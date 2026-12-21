@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { locales, localeTag, ogLocale } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/seo";
+import { siteOpen } from "@/lib/config/env";
 import "../globals.css";
 
 const display = Fredoka({ variable: "--font-cormorant", subsets: ["latin"], weight: ["500", "600"], display: "swap" });
@@ -26,6 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: { icon: "/brand/logo.svg" },
     openGraph: { type: "website", siteName: "Rosy Cake Design", locale: ogLocale[locale], alternateLocale: locales.filter((l) => l !== locale).map((l) => ogLocale[l]) },
     twitter: { card: "summary_large_image" },
+    ...(siteOpen() ? {} : { robots: { index: false, follow: false } }),
     manifest: "/manifest.webmanifest",
   };
 }

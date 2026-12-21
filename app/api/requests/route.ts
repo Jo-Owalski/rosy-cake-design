@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { siteOpen } from "@/lib/config/env";
 import { z } from "zod";
 import { newOrderScope, storeFor } from "@/lib/db/repos";
 import { createRequest } from "@/lib/services/orders";
@@ -29,6 +30,7 @@ const schema = z.object({
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const fallback = negotiateLocale(req.headers.get("accept-language"));
+  if (!siteOpen()) return NextResponse.json({ error: translateError("Our online shop opens soon. Orders and requests are not open yet. Thank you for your patience!", fallback) }, { status: 403 });
   if (!rateLimit(`request:${ip}`, 5, 60_000)) return NextResponse.json({ error: translateError("Too many requests. Please wait a minute.", fallback) }, { status: 429 });
   const form = await req.formData();
   const fields = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string"));

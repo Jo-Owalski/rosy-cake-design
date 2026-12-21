@@ -18,6 +18,8 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
   SUPABASE_SECRET_KEY: z.string().optional(),
   MOCK_DATA_DIR: z.string().default(".data"),
+  /** Live site open to the public. Until "true": noindex everywhere, an "opening soon" notice, no orders. */
+  SITE_OPEN: z.enum(["true", "false"]).default("false"),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -47,6 +49,8 @@ export function env(): Env {
 }
 
 export const isMock = () => env().APP_MODE === "mock";
+/** Demo mode is always open; a live site opens only when SITE_OPEN=true (owner's decision at launch). */
+export const siteOpen = () => env().APP_MODE !== "live" || env().SITE_OPEN === "true";
 /** Real outbound messages and charges need live mode AND an explicit switch. */
 export const liveSendsAllowed = () => env().APP_MODE === "live" && env().LIVE_SENDS_ENABLED === "true";
 

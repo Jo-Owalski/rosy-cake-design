@@ -37,6 +37,7 @@ const exact: Record<string, string> = {
   "Invalid quantity.": "Quantité non valide.",
   "Keep the inscription under 60 characters.": "L'inscription doit compter moins de 60 caractères.",
   "Delivery needs an address (or choose pickup).": "La livraison nécessite une adresse (ou choisissez le retrait).",
+  "Our online shop opens soon. Orders and requests are not open yet. Thank you for your patience!": "Notre boutique en ligne ouvre bientôt. Les commandes et les demandes ne sont pas encore ouvertes. Merci de votre patience!",
   "Delivery is not offered at the moment. Choose pickup.": "La livraison n'est pas offerte pour le moment. Choisissez le retrait.",
   "Tell us a little more about what you have in mind.": "Dites-nous-en un peu plus sur votre idée.",
   "This item does not take an inscription.": "Cet article ne permet pas d'inscription.",
