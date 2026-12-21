@@ -92,7 +92,7 @@ export async function createStandardOrder(store: Store, input: StandardOrderInpu
       : [{ productId: input.productId ?? "", variantId: input.variantId ?? "", quantity: input.quantity ?? 1, flavour: input.flavour, inscription: input.inscription }];
     if (requested.length > 20) throw new DomainError("Too many items in one order.");
     if (input.fulfillment === "delivery" && (!s.settings.deliveryEnabled || !input.deliveryAddress?.trim()))
-      throw new DomainError("Delivery needs an address (or choose pickup).");
+      throw new DomainError("Delivery needs an address (or choose pickup).", "invalid", "deliveryAddress");
     const priced: { line: PricedLine; item: Order["items"][number]; units: number; leadTime: number; depositBps: number }[] = [];
     for (const r of requested) {
       const product = s.products.find((p) => p.id === r.productId && p.published);
@@ -204,7 +204,10 @@ export interface RequestInput {
 /** Custom cake / catering request: description alone is enough; photos optional. */
 export async function createRequest(store: Store, input: RequestInput, now = new Date()) {
   return store.tx((s) => {
-    if (input.description.trim().length < 10) throw new DomainError("Tell us a little more about what you have in mind.");
+    if (input.description.trim().length < 10) throw new DomainError("Tell us a little more about what you have in mind.", "invalid", "description");
+    // Same delivery rule as checkout; the fee is added by the server when the quote is priced.
+    if (input.fulfillment === "delivery" && !s.settings.deliveryEnabled) throw new DomainError("Delivery is not offered at the moment. Choose pickup.", "invalid", "fulfillment");
+    if (input.fulfillment === "delivery" && !input.deliveryAddress?.trim()) throw new DomainError("Delivery needs an address (or choose pickup).", "invalid", "deliveryAddress");
     const product = s.products.find((p) => serviceOf(s, p.category) === input.kind);
     const date = checkRequestedDate(input.requestedDate, {
       leadTimeDays: product?.leadTimeDays ?? s.settings.defaultLeadTimeDays,
@@ -213,7 +216,7 @@ export async function createRequest(store: Store, input: RequestInput, now = new
       maxDaysAhead: 540,
       now,
     });
-    if (!date.ok) throw new DomainError(date.reason, "date");
+    if (!date.ok) throw new DomainError(date.reason, "date", "requestedDate");
     const contact = upsertContact(s, { name: input.name, phone: input.phone, whatsapp: input.whatsapp, email: input.email, locale: input.locale });
     if (input.marketingEmail && contact.email) recordConsent(s, contact.id, "email", true, "website request form", "unticked-by-default checkbox");
     const { token, hash } = newToken();
