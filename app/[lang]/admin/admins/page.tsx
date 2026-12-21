@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MockNote, PageHeader, StatusBadge } from "@/components/admin/ui";
 import { FormDialog } from "@/components/admin/form-dialog";
-import { ConfirmForm } from "@/components/admin/confirm-form";
+import { RowActions, type RowAction } from "@/components/admin/data-table/row-actions";
 import { FormActions, SubmitButton } from "@/components/admin/fields";
 import { TableEmpty } from "@/components/admin/data-table/parts";
 import { getAdmin, requireAdmin } from "@/lib/auth/admin";
@@ -38,24 +38,37 @@ export default async function AdminsPage() {
     );
   }
   const editable = state.migrated;
-  const actions = (x: AdminAccount) => {
-    if (!editable || x.protected) return null;
+  /** Same pattern as the other tables: one "⋯" button per row, each action in a dialog. */
+  const actions = (x: AdminAccount): RowAction[] => {
+    if (!editable || x.protected) return [];
     const change = changeAdminAction.bind(null, x.userId);
-    return (
-      <div className="flex flex-wrap items-center justify-end gap-1">
-        {!x.lastSignInAt && <form action={resendAdminInviteAction.bind(null, x.userId)}><SubmitButton size="sm" variant="ghost">{t.resend}</SubmitButton></form>}
-        {x.active ? (
-          <ConfirmForm action={change} trigger={t.deactivate} title={fmt(t.deactivateTitle, { email: x.email })} description={t.deactivateText} confirmLabel={t.deactivate} cancelLabel={a.common.cancel}>
-            <input type="hidden" name="change" value="deactivate" />
-          </ConfirmForm>
-        ) : (
-          <form action={change}><input type="hidden" name="change" value="reactivate" /><SubmitButton size="sm" variant="outline">{t.reactivate}</SubmitButton></form>
-        )}
-        <ConfirmForm action={change} trigger={t.remove} triggerVariant="ghost" title={fmt(t.removeTitle, { email: x.email })} description={t.removeText} confirmLabel={t.remove} cancelLabel={a.common.cancel} destructive>
-          <input type="hidden" name="change" value="remove" />
-        </ConfirmForm>
-      </div>
+    const confirm = (kind: "deactivate" | "reactivate" | "remove", text: string, label: string, destructive = false) => (
+      <form action={change} className="grid gap-4">
+        <input type="hidden" name="change" value={kind} />
+        <p className="text-sm text-muted-foreground">{text}</p>
+        <FormActions><SubmitButton variant={destructive ? "destructive" : "default"}>{label}</SubmitButton></FormActions>
+      </form>
     );
+    const list: RowAction[] = [];
+    if (!x.lastSignInAt)
+      list.push({ kind: "dialog", label: t.resend, title: t.resend, content: (
+        <form action={resendAdminInviteAction.bind(null, x.userId)} className="grid gap-4">
+          <p className="text-sm text-muted-foreground">{x.email}</p>
+          <FormActions><SubmitButton>{t.resend}</SubmitButton></FormActions>
+        </form>
+      ) });
+    list.push(
+      x.active
+        ? { kind: "dialog", label: t.deactivate, title: fmt(t.deactivateTitle, { email: x.email }), content: confirm("deactivate", t.deactivateText, t.deactivate) }
+        : { kind: "dialog", label: t.reactivate, title: t.reactivate, content: confirm("reactivate", x.email, t.reactivate) },
+      { kind: "separator" },
+      { kind: "dialog", label: t.remove, title: fmt(t.removeTitle, { email: x.email }), content: confirm("remove", t.removeText, t.remove, true) },
+    );
+    return list;
+  };
+  const menu = (x: AdminAccount) => {
+    const list = actions(x);
+    return list.length ? <RowActions label={fmt(a.table.actionsFor, { name: x.email })} actions={list} /> : null;
   };
   const role = (x: AdminAccount) =>
     x.protected ? <span className="inline-flex items-center gap-1 font-medium"><ShieldCheck className="size-4 text-rose" aria-hidden />{t.superOwner}</span> : t.admin;
@@ -100,7 +113,7 @@ export default async function AdminsPage() {
                     <TableCell>{role(x)}</TableCell>
                     <TableCell><StatusBadge status={x.active ? "active" : "inactive"} /></TableCell>
                     <TableCell className="text-sm whitespace-nowrap">{signIn(x)}</TableCell>
-                    <TableCell>{actions(x)}</TableCell>
+                    <TableCell><div className="flex justify-end">{menu(x)}</div></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -113,7 +126,7 @@ export default async function AdminsPage() {
                 <p className="mt-1 text-xs text-muted-foreground">{signIn(x)}</p>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2">{role(x)}<StatusBadge status={x.active ? "active" : "inactive"} /></span>
-                  {actions(x)}
+                  {menu(x)}
                 </div>
               </li>
             ))}

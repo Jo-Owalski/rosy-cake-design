@@ -35,8 +35,15 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
   const filtered = keys.some((k) => k !== "sort" && sp[k]);
   const discount = (p: Promotion) => (p.kind === "percent" ? `${formatPercentBps(p.value, locale)}${locale === "fr" ? "\u00a0%" : "%"}` : formatCAD(p.value));
   const day = (iso: string | null) => (iso ? formatDay(iso.slice(0, 10), locale) : "–");
-  const toggle = (p: Promotion) => <form action={promotionToggleAction.bind(null, p.id)}><SubmitButton size="sm" variant="outline">{p.active ? t.pause : t.activate}</SubmitButton></form>;
-  const actions = (p: Promotion): RowAction[] => (p.code ? [{ kind: "copy", label: t.copyCode, value: p.code, done: t.codeCopied }] : []);
+  // One "⋯" menu per row (same pattern as the other tables): pause/activate, copy the code.
+  const actions = (p: Promotion): RowAction[] => [
+    { kind: "dialog", label: p.active ? t.pause : t.activate, title: `${p.active ? t.pause : t.activate} · ${p.name}`, content: (
+      <form action={promotionToggleAction.bind(null, p.id)} className="grid gap-4">
+        <FormActions><SubmitButton>{p.active ? t.pause : t.activate}</SubmitButton></FormActions>
+      </form>
+    ) },
+    ...(p.code ? [{ kind: "copy" as const, label: t.copyCode, value: p.code, done: t.codeCopied }] : []),
+  ];
   return (
     <>
       <PageHeader title={t.title} description={t.description}>
@@ -91,7 +98,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
                     <TableCell className="tabular-nums">{p.usageCount}{p.usageLimit ? ` / ${p.usageLimit}` : ""}</TableCell>
                     <TableCell className="text-xs whitespace-nowrap">{day(p.startsAt)} → {day(p.endsAt)}</TableCell>
                     <TableCell><StatusBadge status={p.active ? "active" : "paused"} /></TableCell>
-                    <TableCell><div className="flex items-center justify-end gap-1">{toggle(p)}{actions(p).length > 0 && <RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} />}</div></TableCell>
+                    <TableCell><div className="flex items-center justify-end"><RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} /></div></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -105,9 +112,9 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
                     <p className="truncate font-medium">{p.name}</p>
                     <p className="text-xs text-muted-foreground"><span className="font-mono">{p.code ?? t.automatic}</span> · {discount(p)} · {p.usageCount}{p.usageLimit ? ` / ${p.usageLimit}` : ""}</p>
                   </div>
-                  {actions(p).length > 0 && <RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} />}
+                  <RowActions label={fmt(tb.actionsFor, { name: p.name })} actions={actions(p)} />
                 </div>
-                <div className="mt-2 flex items-center justify-between gap-2"><StatusBadge status={p.active ? "active" : "paused"} />{toggle(p)}</div>
+                <div className="mt-2"><StatusBadge status={p.active ? "active" : "paused"} /></div>
               </li>
             ))}
           </ul>

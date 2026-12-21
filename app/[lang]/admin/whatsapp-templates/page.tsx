@@ -4,8 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ConfirmForm } from "@/components/admin/confirm-form";
-import { FormDialog } from "@/components/admin/form-dialog";
+import { RowActions } from "@/components/admin/data-table/row-actions";
 import { PageHeader } from "@/components/admin/ui";
 import { readAdminScope } from "@/lib/admin/run";
 import { TEMPLATE_KEYS, TEMPLATE_LOCALES, templateVariables } from "@/lib/domain/whatsapp-templates";
@@ -130,19 +129,27 @@ export default async function WhatsappTemplates() {
                   <TableCell className="text-xs text-muted-foreground">{date(r.languages[l].submittedAt)}</TableCell>
                   {i === 0 && (
                     <TableCell rowSpan={2} className="align-top">
-                      <div className="flex flex-wrap justify-end gap-1.5" role="group" aria-label={fmt(t.actionsFor, { name: item.label })}>
-                        <FormDialog trigger={t.previewAction} title={fmt(t.previewTitle, { label: item.label })} triggerVariant="ghost">
-                          <Preview r={r} t={t} a={a} />
-                        </FormDialog>
-                        <FormDialog kind="sheet" trigger={t.editAction} title={fmt(t.editTemplateTitle, { label: item.label })} description={t.bodyHint} triggerVariant="ghost">
-                          <EditForm r={r} t={t} a={a} />
-                        </FormDialog>
-                        {canSubmit && (
-                          <ConfirmForm action={submitWhatsappTemplateAction.bind(null, r.key)} trigger={anySubmitted ? t.resubmitAction : t.submitAction} triggerVariant="outline" title={fmt(t.submitTitle, { name: r.name })} description={t.submitDescription} confirmLabel={t.submitConfirm} cancelLabel={a.common.cancel} />
-                        )}
-                        {anySubmitted && (
-                          <form action={refreshWhatsappTemplateAction.bind(null, r.key)}><SubmitButton size="sm" variant="ghost">{t.refreshAction}</SubmitButton></form>
-                        )}
+                      <div className="flex justify-end">
+                        <RowActions
+                          label={fmt(t.actionsFor, { name: item.label })}
+                          actions={[
+                            { kind: "dialog", label: t.previewAction, title: fmt(t.previewTitle, { label: item.label }), content: <Preview r={r} t={t} a={a} /> },
+                            { kind: "dialog", sheet: true, label: t.editAction, title: fmt(t.editTemplateTitle, { label: item.label }), content: <EditForm r={r} t={t} a={a} /> },
+                            ...(canSubmit || anySubmitted ? [{ kind: "separator" as const }] : []),
+                            ...(canSubmit ? [{ kind: "dialog" as const, label: anySubmitted ? t.resubmitAction : t.submitAction, title: fmt(t.submitTitle, { name: r.name }), content: (
+                              <form action={submitWhatsappTemplateAction.bind(null, r.key)} className="grid gap-4">
+                                <p className="text-sm text-muted-foreground">{t.submitDescription}</p>
+                                <FormActions><SubmitButton>{t.submitConfirm}</SubmitButton></FormActions>
+                              </form>
+                            ) }] : []),
+                            ...(anySubmitted ? [{ kind: "dialog" as const, label: t.refreshAction, title: t.refreshAction, content: (
+                              <form action={refreshWhatsappTemplateAction.bind(null, r.key)} className="grid gap-4">
+                                <p className="text-sm text-muted-foreground">{r.name}</p>
+                                <FormActions><SubmitButton>{t.refreshAction}</SubmitButton></FormActions>
+                              </form>
+                            ) }] : []),
+                          ]}
+                        />
                       </div>
                     </TableCell>
                   )}
