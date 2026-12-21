@@ -34,6 +34,17 @@ export function createSupabaseRepos(db: SupabaseClient): Repos {
     return rowsToState({ ...emptyTables(), products: productRows, variants, product_media: media }).products;
   }
 
+  async function contacts(filter?: { id: string }) {
+    const contactRows = await rows("contacts", filter ? (q) => q.eq("id", filter.id) : undefined);
+    if (!contactRows.length) return [];
+    const tags = await rows("contact_tags", filter ? (q) => q.eq("contact_id", filter.id) : undefined);
+    return rowsToState({ ...emptyTables(), contacts: contactRows, contact_tags: tags }).contacts;
+  }
+  const contactRowsOf = (list: Parameters<Repos["contacts"]["insertContacts"]>[0]) => {
+    const t = stateToRows({ ...emptyState(), contacts: list });
+    return { contacts: t.contacts, tags: t.contact_tags };
+  };
+
   return {
     catalogue: {
       async listCategories() {
@@ -53,6 +64,25 @@ export function createSupabaseRepos(db: SupabaseClient): Repos {
       async saveCategory(category, a) {
         const t = stateToRows({ ...emptyState(), categories: [category] });
         await rpc("save_category", { c: t.categories[0], audit: auditRow(a) });
+      },
+    },
+    contacts: {
+      listContacts: () => contacts(),
+      async getContact(id) {
+        return (await contacts({ id }))[0] ?? null;
+      },
+      async listConsent() {
+        const [consent_events, suppressions] = await Promise.all([rows("consent_events"), rows("suppressions")]);
+        const st = rowsToState({ ...emptyTables(), consent_events, suppressions });
+        return { consentEvents: st.consentEvents, suppressions: st.suppressions };
+      },
+      async updateContact(contact, a) {
+        const r = contactRowsOf([contact]);
+        await rpc("save_contacts", { contacts: r.contacts, tags: r.tags, audit: auditRow(a) });
+      },
+      async insertContacts(list, a) {
+        const r = contactRowsOf(list);
+        await rpc("save_contacts", { contacts: r.contacts, tags: r.tags, audit: auditRow(a) });
       },
     },
   };

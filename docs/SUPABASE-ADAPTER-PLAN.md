@@ -33,7 +33,8 @@ database: no destructive operations, migrations only with explicit owner approva
 - Layer: `lib/db/repos/types.ts` (interfaces), `mock.ts` (demo JSON store), `supabase.ts` (targeted selects + SQL functions), `index.ts` (`getRepos()` by `APP_MODE`, `pageRepos()` for pages). Business rules move into services that take a repository (`lib/services/catalogue.ts`).
 - Contract tests: each repository suite is a function run against the demo store now and against Supabase once the schema exists (`RUN_SUPABASE_TESTS=1`).
 - ✅ Catalogue (categories, products, sizes, photos): pages, admin and actions use the repository; SQL functions `save_product`, `save_category` (`20261221110000_catalogue_functions.sql`).
-- ⬜ Contacts · ⬜ Orders, payments, invoices · ⬜ Messaging and campaigns · ⬜ Settings, carts, the rest · ⬜ CLI dry-run.
+- ✅ Contacts (list, consent read, numbers, tags, import, export): repository + SQL function `save_contacts` (`20261221120000_contacts_functions.sql`). Creating contacts from orders and WhatsApp moves with those areas.
+- ⬜ Orders, payments, invoices · ⬜ Messaging and campaigns · ⬜ Settings, carts, the rest · ⬜ CLI dry-run.
 
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL

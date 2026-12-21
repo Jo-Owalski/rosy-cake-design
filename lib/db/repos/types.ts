@@ -1,4 +1,4 @@
-import type { Category, Product } from "@/lib/db/types";
+import type { Category, Contact, DbState, Product } from "@/lib/db/types";
 
 /**
  * Data-access layer (method B, docs/SUPABASE-ADAPTER-PLAN.md). Each business area has a
@@ -19,6 +19,18 @@ export interface CatalogueRepo {
   saveCategory(category: Category, audit: AuditEntry): Promise<void>;
 }
 
+export interface ContactsRepo {
+  listContacts(): Promise<Contact[]>;
+  getContact(id: string): Promise<Contact | null>;
+  /** Marketing consent history and suppressions (read-only here: consent changes only through recorded events). */
+  listConsent(): Promise<Pick<DbState, "consentEvents" | "suppressions">>;
+  /** Updates a contact (numbers, tags) with its audit entry, atomically. Unique numbers are enforced by the store. */
+  updateContact(contact: Contact, audit: AuditEntry): Promise<void>;
+  /** Inserts imported contacts and one audit entry, all or nothing. */
+  insertContacts(contacts: Contact[], audit: AuditEntry): Promise<void>;
+}
+
 export interface Repos {
   catalogue: CatalogueRepo;
+  contacts: ContactsRepo;
 }

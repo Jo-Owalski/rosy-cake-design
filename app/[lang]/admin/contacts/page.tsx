@@ -14,6 +14,7 @@ import { Pagination, SortHeader, TableEmpty } from "@/components/admin/data-tabl
 import { RowActions, type RowAction } from "@/components/admin/data-table/row-actions";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 import { readAdmin } from "@/lib/admin/run";
+import { pageRepos } from "@/lib/db/repos";
 import { listContacts, previewContactImport, type ConsentInfo, type ContactRow, type ImportRow } from "@/lib/services/contacts";
 import { commitImportAction, contactNumbersAction, previewImportAction, tagsAction } from "../_actions/customers";
 import { PhoneFields } from "@/components/forms/phone-fields";
@@ -91,10 +92,13 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
   const t = a.contacts;
-  const { list, rows } = await readAdmin((s) => ({
-    list: listContacts(s, { q: sp.q, tag: sp.tag, lang: sp.lang, email: sp.email, whatsapp: sp.whatsapp, sort: sp.sort, page: Number(sp.page) || 1 }),
-    rows: sp.csv ? previewContactImport(s, sp.csv) : null,
-  }));
+  // Contacts and consent come from the contacts repository; order counts and conversations from their areas.
+  const { orders, conversations } = await readAdmin((s) => ({ orders: s.orders, conversations: s.conversations }));
+  const repo = (await pageRepos()).contacts;
+  const [contacts, consent] = await Promise.all([repo.listContacts(), repo.listConsent()]);
+  const source = { contacts, ...consent, orders, conversations };
+  const list = listContacts(source, { q: sp.q, tag: sp.tag, lang: sp.lang, email: sp.email, whatsapp: sp.whatsapp, sort: sp.sort, page: Number(sp.page) || 1 });
+  const rows = sp.csv ? previewContactImport(source, sp.csv) : null;
   const newRows = rows?.filter((r) => r.status === "new").length ?? 0;
   const base = withLocale(locale, "/admin/contacts");
   const params = { q: sp.q, tag: sp.tag, lang: sp.lang, email: sp.email, whatsapp: sp.whatsapp, sort: sp.sort };

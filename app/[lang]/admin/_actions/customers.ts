@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { runAdmin } from "@/lib/admin/run";
 import { getStore } from "@/lib/db";
+import { getRepos } from "@/lib/db/repos";
 import { audit, DomainError, newId } from "@/lib/services/common";
 import { commitContactImport, parseTags, setContactNumbers, setContactTags } from "@/lib/services/contacts";
 import { phoneFormFields, refineWhatsapp, whatsappInput } from "@/lib/domain/phone";
@@ -38,7 +39,7 @@ export async function previewImportAction(form: FormData) {
 }
 
 export async function commitImportAction(form: FormData) {
-  return runAdmin("/admin/contacts", (actor) => commitContactImport(getStore(), String(form.get("csv") ?? "").slice(0, 20_000), parseTags(String(form.get("tags") ?? "")), actor), (n) => `${n} new contact(s) imported. No marketing consent was assumed.`);
+  return runAdmin("/admin/contacts", (actor) => commitContactImport(getRepos().contacts, String(form.get("csv") ?? "").slice(0, 20_000), parseTags(String(form.get("tags") ?? "")), actor), (n) => `${n} new contact(s) imported. No marketing consent was assumed.`);
 }
 
 const numbersSchema = z.object(phoneFormFields).superRefine(refineWhatsapp);
@@ -46,12 +47,12 @@ const numbersSchema = z.object(phoneFormFields).superRefine(refineWhatsapp);
 export async function contactNumbersAction(contactId: string, form: FormData) {
   return runAdmin("/admin/contacts", async (actor) => {
     const d = numbersSchema.parse(Object.fromEntries(form));
-    await setContactNumbers(getStore(), contactId, { phone: d.phone, whatsapp: whatsappInput(d) }, actor);
+    await setContactNumbers(getRepos().contacts, contactId, { phone: d.phone, whatsapp: whatsappInput(d) }, actor);
   }, "Contact numbers saved");
 }
 
 export async function tagsAction(contactId: string, form: FormData) {
-  return runAdmin("/admin/contacts", (actor) => setContactTags(getStore(), contactId, parseTags(String(form.get("tags") ?? "")), actor), "Tags saved");
+  return runAdmin("/admin/contacts", (actor) => setContactTags(getRepos().contacts, contactId, parseTags(String(form.get("tags") ?? "")), actor), "Tags saved");
 }
 
 // Campaigns --------------------------------------------------------------------

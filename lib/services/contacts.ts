@@ -1,8 +1,8 @@
 import type { DbState, Contact } from "@/lib/db/types";
-import type { Store } from "@/lib/db/store";
+import type { ContactsRepo } from "@/lib/db/repos/types";
 import type { Channel } from "@/lib/domain/consent";
 import { normalizeCanadianPhone, normalizeEmail, normalizePhone } from "@/lib/domain/phone";
-import { audit, DomainError, newId } from "./common";
+import { DomainError, newId } from "./common";
 import type { Locale } from "@/lib/i18n/config";
 
 /**
@@ -64,7 +64,7 @@ export interface ImportRow {
 }
 
 /** Preview only: nothing is written. Marketing consent is never imported implicitly. */
-export function previewContactImport(s: Readonly<DbState>, csv: string): ImportRow[] {
+export function previewContactImport(s: Pick<Readonly<DbState>, "contacts">, csv: string): ImportRow[] {
   const lines = csv.split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
   const header = lines[0].toLowerCase().split(",").map((h) => h.trim());
@@ -94,7 +94,7 @@ export function previewContactImport(s: Readonly<DbState>, csv: string): ImportR
   });
 }
 
-export function contactsToCsv(s: Readonly<DbState>): string {
+export function contactsToCsv(s: Pick<Readonly<DbState>, "contacts">): string {
   // Neutralise spreadsheet formulas (CSV injection), then quote when needed.
   const esc = (raw: string) => {
     const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
@@ -108,42 +108,35 @@ export function contactsToCsv(s: Readonly<DbState>): string {
  * Commit an import the owner previewed. The preview is recomputed inside the transaction,
  * so only rows that are still "new" are inserted. Tags are applied; marketing consent is not.
  */
-export async function commitContactImport(store: Store, csv: string, tags: string[], actor: string) {
-  return store.tx((s) => {
-    const rows = previewContactImport(s, csv).filter((r) => r.status === "new");
-    for (const r of rows)
-      s.contacts.push({ id: newId("con"), name: r.name, phoneE164: r.normalizedPhone, whatsappE164: r.normalizedWhatsapp, email: r.email || null, tags: [...tags], createdAt: new Date().toISOString(), preferredLocale: r.locale });
-    audit(s, actor, "contacts.import", "contacts", { inserted: rows.length });
-    return rows.length;
-  });
+export async function commitContactImport(repo: ContactsRepo, csv: string, tags: string[], actor: string) {
+  // The preview is recomputed against current contacts, so only rows that are still "new" go in.
+  const rows = previewContactImport({ contacts: await repo.listContacts() }, csv).filter((r) => r.status === "new");
+  const now = new Date().toISOString();
+  const fresh: Contact[] = rows.map((r) => ({ id: newId("con"), name: r.name, phoneE164: r.normalizedPhone, whatsappE164: r.normalizedWhatsapp, email: r.email || null, tags: [...tags], createdAt: now, preferredLocale: r.locale }));
+  await repo.insertContacts(fresh, { actor, action: "contacts.import", target: "contacts", meta: { inserted: fresh.length } });
+  return fresh.length;
 }
 
 export const parseTags = (raw: string) =>
   [...new Set(raw.split(/[,\s]+/).map((t) => t.trim().toLowerCase()).filter((t) => /^[a-z0-9-]{1,30}$/.test(t)))].slice(0, 20);
 
-export async function setContactTags(store: Store, contactId: string, tags: string[], actor: string) {
-  return store.tx((s) => {
-    const c = s.contacts.find((x) => x.id === contactId);
-    if (!c) throw new DomainError("Contact not found", "not_found");
-    c.tags = tags;
-    audit(s, actor, "contact.tags", c.id, { count: tags.length });
-  });
+export async function setContactTags(repo: ContactsRepo, contactId: string, tags: string[], actor: string) {
+  const c = await repo.getContact(contactId);
+  if (!c) throw new DomainError("Contact not found", "not_found");
+  await repo.updateContact({ ...c, tags }, { actor, action: "contact.tags", target: c.id, meta: { count: tags.length } });
 }
 
 /** Owner edits a contact's numbers. The WhatsApp number is where every WhatsApp send goes. */
-export async function setContactNumbers(store: Store, contactId: string, input: { phone: string; whatsapp?: string }, actor: string) {
-  return store.tx((s) => {
-    const c = s.contacts.find((x) => x.id === contactId);
-    if (!c) throw new DomainError("Contact not found", "not_found");
-    const phoneE164 = normalizePhone(input.phone);
-    if (!phoneE164) throw new DomainError("Enter a valid phone number.");
-    const whatsappE164 = input.whatsapp ? normalizePhone(input.whatsapp) : null;
-    if (input.whatsapp && !whatsappE164) throw new DomainError("Enter a valid WhatsApp number.");
-    if (whatsappE164 && s.contacts.some((x) => x.id !== c.id && x.whatsappE164 === whatsappE164)) throw new DomainError("Another contact already uses this WhatsApp number.");
-    c.phoneE164 = phoneE164;
-    c.whatsappE164 = whatsappE164;
-    audit(s, actor, "contact.numbers", c.id, { whatsapp: !!whatsappE164 });
-  });
+export async function setContactNumbers(repo: ContactsRepo, contactId: string, input: { phone: string; whatsapp?: string }, actor: string) {
+  const c = await repo.getContact(contactId);
+  if (!c) throw new DomainError("Contact not found", "not_found");
+  const phoneE164 = normalizePhone(input.phone);
+  if (!phoneE164) throw new DomainError("Enter a valid phone number.");
+  const whatsappE164 = input.whatsapp ? normalizePhone(input.whatsapp) : null;
+  if (input.whatsapp && !whatsappE164) throw new DomainError("Enter a valid WhatsApp number.");
+  // Friendly message first; the database unique index is the final guard against a race.
+  if (whatsappE164 && (await repo.listContacts()).some((x) => x.id !== c.id && x.whatsappE164 === whatsappE164)) throw new DomainError("Another contact already uses this WhatsApp number.");
+  await repo.updateContact({ ...c, phoneE164, whatsappE164 }, { actor, action: "contact.numbers", target: c.id, meta: { whatsapp: !!whatsappE164 } });
 }
 
 export type ConsentInfo = { granted: boolean; at: string | null; source: string | null };
@@ -154,7 +147,7 @@ const SORTS = ["name", "-name", "created", "-created", "orders", "-orders"] as c
 export type ContactSort = (typeof SORTS)[number];
 
 /** Marketing consent on a channel: latest event, unless suppressed (STOP / unsubscribe). */
-export function consentInfo(s: Readonly<DbState>, contactId: string, channel: Channel): ConsentInfo {
+export function consentInfo(s: Pick<Readonly<DbState>, "consentEvents" | "suppressions">, contactId: string, channel: Channel): ConsentInfo {
   const last = s.consentEvents.filter((e) => e.contactId === contactId && e.channel === channel).at(-1);
   const suppressed = s.suppressions.some((x) => x.contactId === contactId && x.channel === channel);
   return last?.status === "granted" && !suppressed ? { granted: true, at: last.at, source: last.source } : { granted: false, at: null, source: null };
@@ -164,7 +157,8 @@ export function consentInfo(s: Readonly<DbState>, contactId: string, channel: Ch
  * Server-side list for the contacts table: search (name, email, phone, WhatsApp, tag), filters
  * (tag, language, consent per channel), sort and pages of 20. Unknown values are ignored.
  */
-export function listContacts(s: Readonly<DbState>, p: ContactListParams = {}) {
+export type ContactListSource = Pick<Readonly<DbState>, "contacts" | "consentEvents" | "suppressions" | "orders" | "conversations">;
+export function listContacts(s: ContactListSource, p: ContactListParams = {}) {
   const q = (p.q ?? "").toLowerCase().trim();
   const digits = q.replace(/\D/g, "");
   const yesNo = (v?: string) => (v === "yes" ? true : v === "no" ? false : undefined);

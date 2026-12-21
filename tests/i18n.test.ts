@@ -1,3 +1,4 @@
+import { createMockRepos } from "@/lib/db/repos/mock";
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import en from "@/lib/i18n/dictionaries/en";
@@ -121,7 +122,7 @@ describe("customer language is saved and used", () => {
   });
   it("contact import reads an optional language column", async () => {
     const store = freshStore();
-    await commitContactImport(store, "name,phone,email,language\nMarie,(403) 262-1234,,fr\nSam,(403) 262-9876,,\n", [], "owner");
+    await commitContactImport(createMockRepos(store).contacts, "name,phone,email,language\nMarie,(403) 262-1234,,fr\nSam,(403) 262-9876,,\n", [], "owner");
     expect(store.read((s) => s.contacts.find((c) => c.name === "Marie")!.preferredLocale)).toBe("fr");
     expect(store.read((s) => s.contacts.find((c) => c.name === "Sam")!.preferredLocale)).toBe("en");
   });
