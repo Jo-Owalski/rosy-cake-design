@@ -18,3 +18,29 @@ grant execute on function next_order_number() to service_role;
 
 -- Single-row settings: the server reads and writes it with the secret key; admins may read it.
 comment on table business_settings is 'Singleton (id = 1). data holds lib/db/types.ts BusinessSettings as JSON.';
+
+-- Keep the order of lines as the customer and owner entered them.
+alter table order_items add column if not exists position int not null default 0;
+alter table cart_lines add column if not exists position int not null default 0;
+alter table order_history add column if not exists seq int not null default 0;
+
+-- Number sequences used by the app (orders RCD-…, documents QUO/INV/RCT-…), one row per key.
+create table if not exists app_counters (key text primary key, value int not null default 0);
+alter table app_counters enable row level security;
+create policy "admin all" on app_counters for all using (is_admin()) with check (is_admin());
+
+-- Messages recorded by the mock email/WhatsApp providers (nothing is sent while live sends are off).
+create table if not exists outbox_messages (
+  id text primary key,
+  channel text not null check (channel in ('email','whatsapp')),
+  to_address text not null,
+  subject text,
+  body text not null,
+  purpose text not null check (purpose in ('transactional','marketing')),
+  provider text not null check (provider in ('mock','resend','meta')),
+  provider_message_id text,
+  status text not null check (status in ('sent','failed')),
+  created_at timestamptz not null default now()
+);
+alter table outbox_messages enable row level security;
+create policy "admin all" on outbox_messages for all using (is_admin()) with check (is_admin());
