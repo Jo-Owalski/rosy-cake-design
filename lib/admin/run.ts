@@ -34,7 +34,10 @@ export async function runAdmin(
       // Our own sentences ("Enter a valid phone number.") stand alone; zod's defaults get the field name.
       const issue = e instanceof z.ZodError ? e.issues[0] : null;
       const msg = issue ? (/^[A-Z]/.test(issue.message) ? issue.message : `${issue.path.join(".")}: ${issue.message}`) : (e as Error).message;
-      redirect(withParam(back, "error", translateAdmin(msg, locale)));
+      // Which field to mark in the form (shown under it, focused): zod's path, or the service's hint.
+      const field = issue ? String(issue.path[0] ?? "") : e instanceof DomainError ? (e.field ?? "") : "";
+      const url = withParam(back, "error", translateAdmin(msg, locale));
+      redirect(field && /^[a-zA-Z0-9_]{1,60}$/.test(field) ? withParam(url, "field", field) : url);
     }
     throw e;
   }

@@ -51,10 +51,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   const formatLocalDate = (d: string) => formatDay(d, locale);
   const sp = await searchParams;
   await requireAdmin();
-  const { list, booked, capacity } = (await pageStoreFor({ allOrders: true, contactConversations: true })).read((s) => ({
+  const { list, booked, capacity, delivery } = (await pageStoreFor({ allOrders: true, contactConversations: true })).read((s) => ({
     list: listOrders(s, sp),
     booked: s.orders.filter((o) => o.status !== "cancelled").map((o) => o.requestedDate),
     capacity: s.settings.dailyCapacity,
+    delivery: { enabled: s.settings.deliveryEnabled, feeCents: s.settings.deliveryFeeCents },
   }));
   const today = localDate();
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
@@ -66,7 +67,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
     <>
       <PageHeader title={t.title} description={t.description}>
         <FormDialog trigger={t.manualTitle} title={t.manualTitle} triggerVariant="default" triggerSize="default">
-          <ManualOrderForm t={t} a={a} locale={locale} />
+          <ManualOrderForm t={t} a={a} locale={locale} delivery={{ enabled: delivery.enabled, fee: formatCAD(delivery.feeCents) }} />
         </FormDialog>
       </PageHeader>
       <div className="mb-6 overflow-x-auto">
@@ -159,7 +160,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   );
 }
 
-function ManualOrderForm({ t, a, locale }: { t: AdminDictionary["orders"]; a: AdminDictionary; locale: string }) {
+function ManualOrderForm({ t, a, locale, delivery }: { t: AdminDictionary["orders"]; a: AdminDictionary; locale: string; delivery: { enabled: boolean; fee: string } }) {
   return (
           <form action={manualOrderAction} className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2"><Label htmlFor="m-name">{t.customerName}</Label><Input id="m-name" name="name" required /></div>
@@ -169,6 +170,15 @@ function ManualOrderForm({ t, a, locale }: { t: AdminDictionary["orders"]; a: Ad
             <div className="grid gap-2"><Label htmlFor="m-kind">{a.common.type}</Label><select id="m-kind" name="kind" className={selectClass}><option value="custom">{t.customCake}</option><option value="catering">{t.catering}</option></select></div>
             <div className="grid gap-2"><Label htmlFor="m-source">{t.cameVia}</Label><select id="m-source" name="source" className={selectClass}><option value="manual">{t.phoneInPerson}</option><option value="whatsapp">{t.whatsapp}</option></select></div>
             <div className="grid gap-2"><Label htmlFor="m-locale">{t.language}</Label><select id="m-locale" name="locale" defaultValue={locale} className={selectClass}><option value="en">English</option><option value="fr">Français</option></select></div>
+            <div className="grid gap-2">
+              <Label htmlFor="m-ful">{t.fulfillmentLabel}</Label>
+              <select id="m-ful" name="fulfillment" className={selectClass} aria-describedby="m-ful-hint">
+                <option value="pickup">{a.fulfillment.pickup}</option>
+                <option value="delivery" disabled={!delivery.enabled}>{a.fulfillment.delivery}</option>
+              </select>
+              <p id="m-ful-hint" className="text-xs text-muted-foreground">{delivery.enabled ? fmt(t.deliveryFeeHint, { fee: delivery.fee }) : t.deliveryOff}</p>
+            </div>
+            <div className="grid gap-2"><Label htmlFor="m-addr">{t.deliveryAddress}</Label><Input id="m-addr" name="deliveryAddress" maxLength={200} autoComplete="street-address" /></div>
             <div className="grid gap-2 sm:col-span-2"><Label htmlFor="m-desc">{a.common.description}</Label><Textarea id="m-desc" name="description" required /></div>
             <FormActions><SubmitButton>{t.create}</SubmitButton></FormActions>
           </form>

@@ -73,6 +73,8 @@ const manualSchema = z.object({
   email: z.string().max(120).optional(),
   description: z.string().trim().min(5).max(3000),
   source: z.enum(["manual", "whatsapp"]).default("manual"),
+  fulfillment: z.enum(["pickup", "delivery"]).default("pickup"),
+  deliveryAddress: z.string().trim().max(200).optional(),
   locale: z.enum(["en", "fr"]).default("en"),
 }).superRefine(refineWhatsapp);
 
@@ -80,6 +82,6 @@ export async function manualOrderAction(form: FormData) {
   return runAdmin("/admin/orders", async () => {
     const d = manualSchema.parse(Object.fromEntries(form));
     const whatsapp = whatsappInput(d);
-    await createRequest(await storeFor(await newOrderScope({ ...d, whatsapp })), { ...d, whatsapp, email: d.email || undefined, fulfillment: "pickup", media: [], source: d.source });
+    await createRequest(await storeFor(await newOrderScope({ ...d, whatsapp })), { ...d, whatsapp, email: d.email || undefined, fulfillment: d.fulfillment, deliveryAddress: d.deliveryAddress || undefined, media: [], source: d.source });
   }, "Order entered");
 }

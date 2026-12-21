@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { DbState, AuditEvent } from "@/lib/db/types";
 
 export class DomainError extends Error {
-  constructor(message: string, public readonly code = "invalid") {
+  /** field: the form field the message is about (shown under that field in the dashboard). */
+  constructor(message: string, public readonly code = "invalid", public readonly field?: string) {
     super(message);
   }
 }
