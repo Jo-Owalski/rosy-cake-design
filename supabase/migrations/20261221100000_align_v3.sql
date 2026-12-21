@@ -44,3 +44,10 @@ create table if not exists outbox_messages (
 );
 alter table outbox_messages enable row level security;
 create policy "admin all" on outbox_messages for all using (is_admin()) with check (is_admin());
+
+-- Orders and carts keep working when the owner removes a size from a product: order lines are
+-- snapshots (name, label, price), so the link is cleared; cart lines for a removed size go away.
+alter table order_items drop constraint if exists order_items_variant_id_fkey;
+alter table order_items add constraint order_items_variant_id_fkey foreign key (variant_id) references variants(id) on delete set null;
+alter table cart_lines drop constraint if exists cart_lines_variant_id_fkey;
+alter table cart_lines add constraint cart_lines_variant_id_fkey foreign key (variant_id) references variants(id) on delete cascade;

@@ -4,6 +4,7 @@ import { PlaceholderArt } from "@/components/placeholder-art";
 import { SectionBackground } from "@/components/section-background";
 import { Button } from "@/components/ui/button";
 import { readState } from "@/lib/data";
+import { pageRepos } from "@/lib/db/repos";
 import { whatsappLink } from "@/lib/domain/phone";
 import { withLocale } from "@/lib/i18n/config";
 import { localizeCategory, localizeProduct, localizeSettings } from "@/lib/i18n/content";
@@ -16,11 +17,10 @@ export default async function HomePage() {
   const locale = await getLocale();
   const t = await getDictionary(locale);
   const L = (path: string) => withLocale(locale, path);
-  const { settings, featured, categories } = await readState((s) => ({
-    settings: localizeSettings(s.settings, locale),
-    featured: s.products.filter((p) => p.published && p.featured).map((p) => localizeProduct(p, locale)),
-    categories: s.categories.filter((c) => c.published).sort((a, b) => a.position - b.position).map((c) => localizeCategory(c, locale)),
-  }));
+  const catalogue = (await pageRepos()).catalogue;
+  const [settings, products, allCategories] = await Promise.all([readState((s) => localizeSettings(s.settings, locale)), catalogue.listProducts(), catalogue.listCategories()]);
+  const featured = products.filter((p) => p.published && p.featured).map((p) => localizeProduct(p, locale));
+  const categories = allCategories.filter((c) => c.published).map((c) => localizeCategory(c, locale));
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Bakery",

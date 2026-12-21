@@ -2,15 +2,15 @@
 
 import { z } from "zod";
 import { runAdmin } from "@/lib/admin/run";
-import { getStore } from "@/lib/db";
-import { audit, DomainError, newId } from "@/lib/services/common";
+import { getRepos } from "@/lib/db/repos";
+import { DomainError, newId } from "@/lib/services/common";
+import { addProductImage, removeProductImage, saveCategory, saveProduct } from "@/lib/services/catalogue";
 import { dollarsToCents } from "@/lib/domain/money";
 import { checkUpload } from "@/lib/domain/uploads";
 import { putObject } from "@/lib/storage";
 import type { Variant } from "@/lib/db/types";
 
 const back = "/admin/catalogue";
-const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
 const productSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -44,7 +44,7 @@ function frenchProduct(d: z.infer<typeof productSchema>) {
 }
 
 /** French sizes are lines "label | servings" in the same order as the English sizes. */
-function applyFrenchVariants(variants: Variant[], raw: string): Variant[] {
+function applyFrenchVariants<V extends Omit<Variant, "id">>(variants: V[], raw: string): V[] {
   const rows = raw.split("\n").map((l) => l.trim());
   return variants.map((v, i) => {
     const [label, servings] = (rows[i] ?? "").split("|").map((x) => x?.trim() ?? "");
@@ -56,7 +56,7 @@ function applyFrenchVariants(variants: Variant[], raw: string): Variant[] {
  * Variants are edited as lines "Label | servings | price". Prices are integer cents.
  * Removing a variant from a product never touches existing orders (orders snapshot items).
  */
-function parseVariants(raw: string, existing: { id: string; label: string }[]) {
+function parseVariants(raw: string): Omit<Variant, "id">[] {
   const rows = raw.split("\n").map((l) => l.trim()).filter(Boolean);
   if (rows.length > 12) throw new DomainError("Up to 12 sizes per product.");
   return rows.map((l) => {
@@ -64,49 +64,33 @@ function parseVariants(raw: string, existing: { id: string; label: string }[]) {
     if (!label || !price) throw new DomainError("Write each size as: label | servings | price");
     const cents = dollarsToCents(price);
     if (cents <= 0) throw new DomainError("Prices must be positive.");
-    return { id: existing.find((v) => v.label === label)?.id ?? newId("var"), label, servings, priceCents: cents };
+    return { label, servings, priceCents: cents };
   });
 }
 
 export async function saveProductAction(productId: string | null, form: FormData) {
   return runAdmin(back, async (actor) => {
     const d = productSchema.parse(Object.fromEntries(form));
-    await getStore().tx((s) => {
-      const cat = s.categories.find((c) => c.slug === d.category);
-      if (!cat) throw new DomainError("Choose a category.");
-      const existing = productId ? s.products.find((p) => p.id === productId) : undefined;
-      if (productId && !existing) throw new DomainError("Product not found");
-      const pricing = cat.service === "standard" ? "fixed" : "quote";
-      const variants = pricing === "fixed" ? applyFrenchVariants(parseVariants(String(form.get("variants") ?? ""), existing?.variants ?? []), d.variantsFr) : [];
-      if (pricing === "fixed" && variants.length === 0) throw new DomainError("Add at least one size with a price.");
-      const fields = {
-        name: d.name,
-        summary: d.summary,
-        description: d.description,
-        category: cat.slug,
-        pricing,
-        variants,
-        flavours: d.flavours.split(",").map((f) => f.trim()).filter(Boolean).slice(0, 20),
-        allowsInscription: form.get("allowsInscription") === "on",
-        leadTimeDays: d.leadTimeDays,
-        depositBps: d.depositPct === null ? null : Math.round(d.depositPct * 100),
-        capacityUnits: d.capacityUnits,
-        published: form.get("published") === "on",
-        featured: form.get("featured") === "on",
-        allergenNote: d.allergenNote,
-        fr: frenchProduct(d),
-      } as const;
-      if (existing) {
-        Object.assign(existing, fields);
-        audit(s, actor, "product.update", existing.id, { published: fields.published });
-      } else {
-        let slug = slugify(d.name) || newId("p");
-        while (s.products.some((p) => p.slug === slug)) slug = `${slug}-${Math.floor(Math.random() * 1000)}`;
-        const p = { id: newId("prd"), slug, placeholderTone: "rose" as const, images: [], ...fields, variants: [...fields.variants], flavours: [...fields.flavours] };
-        s.products.push(p);
-        audit(s, actor, "product.create", p.id, {});
-      }
-    });
+    const catalogue = getRepos().catalogue;
+    // Sizes only matter for categories sold online; quote-only categories ignore that field.
+    const fixed = (await catalogue.listCategories()).find((c) => c.slug === d.category)?.service === "standard";
+    const raw = fixed ? String(form.get("variants") ?? "") : "";
+    await saveProduct(catalogue, productId, {
+      name: d.name,
+      summary: d.summary,
+      description: d.description,
+      category: d.category,
+      variants: raw.trim() ? applyFrenchVariants(parseVariants(raw), d.variantsFr) : [],
+      flavours: d.flavours.split(",").map((f) => f.trim()).filter(Boolean).slice(0, 20),
+      allowsInscription: form.get("allowsInscription") === "on",
+      leadTimeDays: d.leadTimeDays,
+      depositBps: d.depositPct === null ? null : Math.round(d.depositPct * 100),
+      capacityUnits: d.capacityUnits,
+      published: form.get("published") === "on",
+      featured: form.get("featured") === "on",
+      allergenNote: d.allergenNote,
+      fr: frenchProduct(d),
+    }, actor);
   }, "Product saved");
 }
 
@@ -121,24 +105,13 @@ export async function uploadProductImageAction(productId: string, form: FormData
     if (!alt) throw new DomainError("Describe the photo (alt text) for accessibility.");
     const key = newId("img");
     await putObject("catalogue", key, data, check.type);
-    await getStore().tx((s) => {
-      const p = s.products.find((x) => x.id === productId);
-      if (!p) throw new DomainError("Product not found");
-      if (p.images.length >= 8) throw new DomainError("Up to 8 photos per product.");
-      p.images.push({ id: key, src: `/media/${key}`, alt, width: 1200, height: 1500 });
-      audit(s, actor, "product.image.add", p.id, {});
-    });
+    await addProductImage(getRepos().catalogue, productId, { id: key, src: `/media/${key}`, alt, width: 1200, height: 1500 }, actor);
   }, "Photo added");
 }
 
 export async function removeProductImageAction(productId: string, imageId: string) {
   return runAdmin(back, async (actor) => {
-    await getStore().tx((s) => {
-      const p = s.products.find((x) => x.id === productId);
-      if (!p) throw new DomainError("Product not found");
-      p.images = p.images.filter((i) => i.id !== imageId); // file kept in storage: issued material may reference it
-      audit(s, actor, "product.image.remove", p.id, {});
-    });
+    await removeProductImage(getRepos().catalogue, productId, imageId, actor);
   }, "Photo removed from the product");
 }
 
@@ -155,20 +128,6 @@ export async function saveCategoryAction(categoryId: string | null, form: FormDa
   return runAdmin(back, async (actor) => {
     const { nameFr, descriptionFr, ...d } = categorySchema.parse(Object.fromEntries(form));
     const fr = nameFr || descriptionFr ? { name: opt(nameFr), description: opt(descriptionFr) } : undefined;
-    await getStore().tx((s) => {
-      const existing = categoryId ? s.categories.find((c) => c.id === categoryId) : undefined;
-      if (categoryId && !existing) throw new DomainError("Category not found");
-      if (existing) {
-        if (existing.service !== d.service && s.products.some((p) => p.category === existing.slug))
-          throw new DomainError("Move this category's products before changing how it is sold.");
-        Object.assign(existing, { ...d, fr, published: form.get("published") === "on" });
-        audit(s, actor, "category.update", existing.id, {});
-      } else {
-        const slug = slugify(d.name);
-        if (!slug || s.categories.some((c) => c.slug === slug)) throw new DomainError("A category with that name already exists.");
-        s.categories.push({ id: newId("cat"), slug, ...d, fr, published: form.get("published") === "on" });
-        audit(s, actor, "category.create", slug, {});
-      }
-    });
+    await saveCategory(getRepos().catalogue, categoryId, { ...d, fr, published: form.get("published") === "on" }, actor);
   }, "Category saved");
 }

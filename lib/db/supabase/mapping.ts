@@ -26,9 +26,16 @@ const isoS = (v: unknown) => new Date(v as string).toISOString();
 const by = <T>(rows: Row[], key: string, value: unknown) => rows.filter((r) => r[key] === value) as T[];
 const pos = (a: Row, b: Row) => n(a.position) - n(b.position);
 
+/** Empty tables, to map one entity at a time: rowsToState({ ...emptyTables(), products: [...] }). */
+export const emptyTables = (): Tables => Object.fromEntries(TABLES.map((k) => [k, [] as Row[]])) as Tables;
+
+/** A state with nothing in it, to map one entity at a time: stateToRows({ ...emptyState(), products: [p] }). */
+export const emptyState = (): DbState =>
+  ({ version: 2, settings: undefined as unknown as DbState["settings"], categories: [], products: [], carts: [], conversations: [], messages: [], campaigns: [], campaignRecipients: [], credentials: [], contacts: [], consentEvents: [], suppressions: [], orders: [], reservations: [], payments: [], refunds: [], invoices: [], invoiceSeq: 0, orderSeq: 1000, reminderJobs: [], webhookEvents: [], promotions: [], redemptions: [], outbox: [], audit: [], whatsappTemplates: [] });
+
 export function stateToRows(st: DbState): Tables {
-  const t = Object.fromEntries(TABLES.map((k) => [k, [] as Row[]])) as Tables;
-  t.business_settings.push({ id: 1, data: st.settings });
+  const t = emptyTables();
+  if (st.settings) t.business_settings.push({ id: 1, data: st.settings });
   t.app_counters.push({ key: "orderSeq", value: st.orderSeq }, { key: "invoiceSeq", value: st.invoiceSeq });
   for (const c of st.credentials) t.encrypted_credentials.push({ id: `${c.provider}:${c.name}`, provider: c.provider, name: c.name, ciphertext: c.ciphertext, key_version: c.keyVersion, last4: c.last4, rotated_at: c.rotatedAt });
   for (const a of st.audit) t.audit_events.push({ id: a.id, at: a.at, actor: a.actor, action: a.action, target: a.target, meta: a.meta });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RequestForm } from "@/components/forms/request-form";
 import { readState } from "@/lib/data";
+import { pageRepos } from "@/lib/db/repos";
 import { addDays, localDate } from "@/lib/domain/dates";
 import { fmt } from "@/lib/i18n/format";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
@@ -16,11 +17,12 @@ export default async function CustomPage({ searchParams }: { searchParams: Promi
   const kind = type === "catering" ? "catering" : "custom";
   const locale = await getLocale();
   const t = await getDictionary(locale);
-  const { lead, deliveryEnabled } = await readState((s) => {
-    const cats = s.categories.filter((c) => c.service === kind).map((c) => c.slug);
-    const leads = s.products.filter((p) => cats.includes(p.category)).map((p) => p.leadTimeDays ?? s.settings.defaultLeadTimeDays);
-    return { lead: leads.length ? Math.max(...leads) : s.settings.defaultLeadTimeDays, deliveryEnabled: s.settings.deliveryEnabled };
-  });
+  const catalogue = (await pageRepos()).catalogue;
+  const [settings, categories, products] = await Promise.all([readState((s) => s.settings), catalogue.listCategories(), catalogue.listProducts()]);
+  const cats = categories.filter((c) => c.service === kind).map((c) => c.slug);
+  const leads = products.filter((p) => cats.includes(p.category)).map((p) => p.leadTimeDays ?? settings.defaultLeadTimeDays);
+  const lead = leads.length ? Math.max(...leads) : settings.defaultLeadTimeDays;
+  const deliveryEnabled = settings.deliveryEnabled;
   // Catering has its own copy (owner text 2026-12-21); custom cakes keep theirs.
   const tc = t.custom;
   const c = kind === "catering"

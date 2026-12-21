@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ProductImage } from "@/components/product-image";
 import { Input } from "@/components/ui/input";
-import { readState } from "@/lib/data";
+import { pageRepos } from "@/lib/db/repos";
 import { withLocale } from "@/lib/i18n/config";
 import { localizeCategory, localizeProduct } from "@/lib/i18n/content";
 import { fmt, formatMoney } from "@/lib/i18n/format";
@@ -22,10 +22,10 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const t = await getDictionary(locale);
   const L = (path: string) => withLocale(locale, path);
   const query = (q ?? "").trim().toLowerCase().slice(0, 60);
-  const { products, categories } = await readState((s) => ({
-    products: s.products.filter((p) => p.published).map((p) => localizeProduct(p, locale)),
-    categories: s.categories.filter((c) => c.published).sort((a, b) => a.position - b.position).map((c) => localizeCategory(c, locale)),
-  }));
+  const catalogue = (await pageRepos()).catalogue;
+  const [allProducts, allCategories] = await Promise.all([catalogue.listProducts(), catalogue.listCategories()]);
+  const products = allProducts.filter((p) => p.published).map((p) => localizeProduct(p, locale));
+  const categories = allCategories.filter((c) => c.published).map((c) => localizeCategory(c, locale));
   const standard = categories.filter((c) => c.service === "standard");
   const activeCat = standard.find((c) => c.slug === category);
   const matches = (p: (typeof products)[number]) => !query || `${p.name} ${p.summary} ${p.flavourLabels.join(" ")} ${p.flavours.join(" ")}`.toLowerCase().includes(query);

@@ -28,6 +28,13 @@ database: no destructive operations, migrations only with explicit owner approva
 - Everything else in `DbState` already has a home: settings in `business_settings.data` (jsonb, singleton), French overlays in `fr` jsonb columns, contacts with `whatsapp_e164`, quotes/items/history/media as child tables, `whatsapp_templates`. The mock-only `outbox` (recorded fake sends) has no table on purpose.
 - Supabase CLI 3.7.0 pinned as a dev dependency, `supabase/config.jsonc` from `supabase init`. It is used only to push migrations to the hosted project; the local stack is never started.
 
+## Decision and progress
+- 2026-12-21: method B chosen (repositories per business area; the owner asked Claude to decide, for maintainability). A whole-state snapshot adapter was considered and set aside.
+- Layer: `lib/db/repos/types.ts` (interfaces), `mock.ts` (demo JSON store), `supabase.ts` (targeted selects + SQL functions), `index.ts` (`getRepos()` by `APP_MODE`, `pageRepos()` for pages). Business rules move into services that take a repository (`lib/services/catalogue.ts`).
+- Contract tests: each repository suite is a function run against the demo store now and against Supabase once the schema exists (`RUN_SUPABASE_TESTS=1`).
+- ✅ Catalogue (categories, products, sizes, photos): pages, admin and actions use the repository; SQL functions `save_product`, `save_category` (`20261221110000_catalogue_functions.sql`).
+- ⬜ Contacts · ⬜ Orders, payments, invoices · ⬜ Messaging and campaigns · ⬜ Settings, carts, the rest · ⬜ CLI dry-run.
+
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL
    (the SQL predates i18n, phone/WhatsApp and template work; several later fields live in the

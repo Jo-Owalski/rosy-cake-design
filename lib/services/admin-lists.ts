@@ -60,7 +60,7 @@ export function listOrders(s: Readonly<DbState>, p: ListParams = {}) {
 const PRODUCT_SORTS = ["name", "price", "category"] as const;
 export const minPrice = (pr: Product) => (pr.variants.length ? Math.min(...pr.variants.map((v) => v.priceCents)) : 0);
 
-export function listProducts(s: Readonly<DbState>, p: ListParams = {}) {
+export function listProducts(s: Pick<Readonly<DbState>, "products">, p: ListParams = {}) {
   const q = (p.q ?? "").toLowerCase().trim();
   let rows = s.products.filter((pr) => {
     if (q && !has(q, pr.name, pr.fr?.name, pr.summary, pr.slug)) return false;

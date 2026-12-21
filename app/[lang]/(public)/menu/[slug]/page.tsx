@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Gallery } from "@/components/product/gallery";
 import { AddToCart } from "@/components/product/add-to-cart";
 import { readState } from "@/lib/data";
+import { pageRepos } from "@/lib/db/repos";
 import { withLocale } from "@/lib/i18n/config";
 import { localizeProduct } from "@/lib/i18n/content";
 import { fmt, formatMoney, formatPercentBps } from "@/lib/i18n/format";
@@ -11,7 +12,8 @@ import { getDictionary, getLocale } from "@/lib/i18n/server";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const locale = await getLocale();
-  const raw = await readState((s) => s.products.find((x) => x.slug === slug && x.published));
+  const found = await (await pageRepos()).catalogue.getProductBySlug(slug);
+  const raw = found?.published ? found : null;
   if (!raw) return {};
   const p = localizeProduct(raw, locale);
   return { title: p.name, description: p.summary, openGraph: p.images[0] ? { images: [{ url: p.images[0].src, alt: p.images[0].alt }] } : undefined };
@@ -23,10 +25,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const locale = await getLocale();
   const t = await getDictionary(locale);
-  const { raw, settings, service } = await readState((s) => {
-    const raw = s.products.find((p) => p.slug === slug && p.published);
-    return { raw, settings: s.settings, service: s.categories.find((c) => c.slug === raw?.category)?.service };
-  });
+  const catalogue = (await pageRepos()).catalogue;
+  const [found, categories, settings] = await Promise.all([catalogue.getProductBySlug(slug), catalogue.listCategories(), readState((s) => s.settings)]);
+  const raw = found?.published ? found : null;
+  const service = categories.find((c) => c.slug === raw?.category)?.service;
   if (!raw) notFound();
   const product = localizeProduct(raw, locale);
   if (product.pricing === "quote") redirect(withLocale(locale, service === "catering" ? "/custom?type=catering" : "/custom"));
