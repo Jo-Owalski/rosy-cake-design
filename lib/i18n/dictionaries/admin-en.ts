@@ -354,6 +354,13 @@ const adminEn = {
     next30: "{n} order(s) due in the next 30 days",
     languages: "Customer languages",
   },
+  emails: {
+    title: "Email previews",
+    description: "Every email the app sends, with sample data, as customers and you receive it.",
+    language: "Language",
+    subject: "Subject: {subject}",
+    open: "Preview all emails",
+  },
   admins: {
     title: "Admins",
     description: "People who can sign in to this dashboard. The protected owner can never be removed or deactivated.",
@@ -460,6 +467,9 @@ const adminEn = {
     statusLabel: "Status: {status}",
     saved: "saved {last4} · {date}",
     notSaved: "not saved here",
+    sourceAdmin: "Saved here (encrypted).",
+    sourceEnv: "Comes from the server environment (Vercel). Saving here overrides it.",
+    sourceNone: "Not set.",
     saveEncrypted: "Save encrypted",
     test: "Test connection",
     sendTestEmail: "Send me a test email",

@@ -356,6 +356,13 @@ const adminFr: AdminDictionary = {
     next30: "{n} commande(s) prévue(s) dans les 30 prochains jours",
     languages: "Langues des clients",
   },
+  emails: {
+    title: "Aperçu des courriels",
+    description: "Tous les courriels envoyés par l'application, avec des données d'exemple, tels que vos clients et vous les recevez.",
+    language: "Langue",
+    subject: "Objet : {subject}",
+    open: "Voir l'aperçu des courriels",
+  },
   admins: {
     title: "Administrateurs",
     description: "Les personnes qui peuvent se connecter à ce tableau de bord. La propriétaire protégée ne peut jamais être retirée ni désactivée.",
@@ -462,6 +469,9 @@ const adminFr: AdminDictionary = {
     statusLabel: "Statut : {status}",
     saved: "enregistré {last4} · {date}",
     notSaved: "non enregistré ici",
+    sourceAdmin: "Enregistré ici (chiffré).",
+    sourceEnv: "Vient de l'environnement du serveur (Vercel). L'enregistrer ici le remplace.",
+    sourceNone: "Non défini.",
     saveEncrypted: "Enregistrer chiffré",
     test: "Tester la connexion",
     sendTestEmail: "M'envoyer un courriel de test",

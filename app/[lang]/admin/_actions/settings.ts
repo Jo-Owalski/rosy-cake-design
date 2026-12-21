@@ -14,6 +14,9 @@ import { dollarsToCents } from "@/lib/domain/money";
 import { formatCanadianPhone, normalizeCanadianPhone } from "@/lib/domain/phone";
 import { getOwnerTestEmailSender, getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
 import { getAdmin } from "@/lib/auth/admin";
+import { testEmail } from "@/lib/email/messages";
+import { footerFrom } from "@/lib/email/layout";
+import { requestLocale } from "@/lib/i18n/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { createCustomTemplate, deleteCustomTemplate, refreshTemplateStatus, saveTemplate, submitTemplate } from "@/lib/services/whatsapp-templates";
 import { isCustomKey, isSystemKey } from "@/lib/domain/whatsapp-templates";
@@ -223,11 +226,8 @@ export async function sendTestEmailAction() {
     const sender = await getOwnerTestEmailSender();
     if (!sender) throw new DomainError("Resend is not configured (RESEND_API_KEY and EMAIL_FROM).");
     try {
-      await sender.send({
-        to,
-        subject: "Test email · Courriel de test — Rosy Cake Design",
-        body: "This test email was sent from Admin → Settings → Integrations. Resend works.\n\nCe courriel de test a été envoyé depuis Admin → Réglages → Intégrations. Resend fonctionne.\n\nRosy Cake Design",
-      });
+      const footer = (await storeFor({})).read((s) => footerFrom(s.settings));
+      await sender.send({ to, ...testEmail(await requestLocale(), footer) });
     } catch (e) {
       throw new DomainError(`Resend: ${e instanceof Error ? e.message.slice(0, 160) : "send failed"}`);
     }

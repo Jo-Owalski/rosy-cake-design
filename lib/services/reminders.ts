@@ -5,7 +5,9 @@ import { outstanding } from "@/lib/domain/payments";
 import { planReminders, reminderStillNeeded } from "@/lib/domain/reminders";
 import { canSend } from "@/lib/domain/consent";
 import { newId } from "./common";
-import { customerLocale, reminderEmail, reminderTemplateParams, whatsappTemplateLanguage } from "@/lib/i18n/messages";
+import { customerLocale, reminderTemplateParams, whatsappTemplateLanguage } from "@/lib/i18n/messages";
+import { paymentReminderEmail } from "@/lib/email/messages";
+import { footerFrom } from "@/lib/email/layout";
 
 export function scheduleOrderReminders(s: DbState, order: Order, now: Date) {
   if (!order.totals || !order.balanceDueDate) return;
@@ -28,7 +30,7 @@ export function suppressOrderReminders(s: DbState, orderId: string, kind?: "depo
     if (j.orderId === orderId && (!kind || j.kind === kind) && (j.status === "pending" || j.status === "failed")) j.status = "suppressed";
 }
 
-type EmailSender = (msg: { to: string; subject: string; body: string }) => Promise<{ id: string }>;
+type EmailSender = (msg: { to: string; subject: string; body: string; html?: string }) => Promise<{ id: string }>;
 type TemplateSender = (to: string, template: string, params: string[], lang?: string, buttonUrlSuffix?: string) => Promise<{ id: string }>;
 export type ReminderSenders = {
   email: EmailSender;
@@ -61,7 +63,7 @@ export async function runDueReminders(store: Store, sendersOrEmail: ReminderSend
       const out = outstanding(order.totals?.totalCents ?? 0, s.payments.filter((p) => p.orderId === order.id), s.refunds.filter((r) => r.orderId === order.id));
       const dueDate = job.kind === "deposit" ? job.dueDate : order.balanceDueDate ?? "";
       const allowed = canSend(s.consentEvents.filter((e) => e.contactId === contact.id), s.suppressions.filter((x) => x.contactId === contact.id).map((x) => x.channel), job.channel, "transactional");
-      return { order, contact, out, dueDate, allowed, template: s.settings.whatsappTemplates.paymentReminder, locale: customerLocale(order, contact), interac: Boolean(s.settings.interacEmail?.trim()) };
+      return { order, contact, out, dueDate, allowed, template: s.settings.whatsappTemplates.paymentReminder, locale: customerLocale(order, contact), interac: Boolean(s.settings.interacEmail?.trim()), footer: footerFrom(s.settings) };
     });
     const needed = ctx.allowed && reminderStillNeeded({ status: ctx.order.status, outstandingCents: ctx.out, dueDate: ctx.dueDate }, job);
     const address = job.channel === "email" ? ctx.contact.email : ctx.contact.whatsappE164;
@@ -75,7 +77,7 @@ export async function runDueReminders(store: Store, sendersOrEmail: ReminderSend
       const msg = { kind: job.kind, name: ctx.contact.name, orderNumber: ctx.order.number, amountCents: ctx.out, dueDate: job.dueDate };
       const pay = senders.payLink?.(ctx.order.id, ctx.locale);
       if (job.channel === "email") {
-        await senders.email({ to: address, ...reminderEmail(ctx.locale, { ...msg, payUrl: pay?.url, interac: ctx.interac }) });
+        await senders.email({ to: address, ...paymentReminderEmail(ctx.locale, { ...msg, payUrl: pay?.url, interac: ctx.interac }, ctx.footer) });
       } else {
         // Outside the 24h window WhatsApp requires an approved UTILITY template (never marketing),
         // approved in both languages; the template language follows the customer.

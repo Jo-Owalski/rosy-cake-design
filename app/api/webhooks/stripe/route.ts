@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { storeFor } from "@/lib/db/repos";
 import { credential } from "@/lib/providers";
 import { getEmailProvider } from "@/lib/providers";
+import { disputeAlertEmail } from "@/lib/email/messages";
+import { footerFrom } from "@/lib/email/layout";
 import { orderIdForPaymentIntent, succeededRefunds, verifyStripeEvent } from "@/lib/providers/payments/stripe";
 import { applyStripeDispute, applyStripeRefunds, applyWebhookPayment } from "@/lib/services/payments";
 
@@ -56,13 +58,9 @@ export async function POST(req: Request) {
     if (pi && orderId) {
       const store = await storeFor({ orderIds: [orderId], webhookKeys: [`stripe:${event.id}`] });
       const res = await applyStripeDispute(store, { eventId: event.id, paymentIntentId: pi, disputeId: dispute.id, status: dispute.status, amountCents: dispute.amount, closed: event.type === "charge.dispute.closed" });
-      const info = store.read((s) => ({ to: s.settings.ownerNotifyEmail, number: s.orders.find((o) => o.id === orderId)?.number ?? "" }));
+      const info = store.read((s) => ({ to: s.settings.ownerNotifyEmail, number: s.orders.find((o) => o.id === orderId)?.number ?? "", footer: footerFrom(s.settings) }));
       if (!res.duplicate && res.orderId && info.to && event.type === "charge.dispute.created") {
-        await (await getEmailProvider()).send({
-          to: info.to,
-          subject: `Card dispute / Contestation de paiement: ${info.number}`,
-          body: `A customer disputed a card payment for order ${info.number} (${(dispute.amount / 100).toFixed(2)} CAD). Answer it in the Stripe dashboard before the deadline.\n\nUn client conteste un paiement par carte pour la commande ${info.number} (${(dispute.amount / 100).toFixed(2)} $). Répondez dans le tableau de bord Stripe avant la date limite.`,
-        });
+        await (await getEmailProvider()).send({ to: info.to, ...disputeAlertEmail("fr", { orderNumber: info.number, amountCents: dispute.amount }, info.footer) });
       }
     }
   }

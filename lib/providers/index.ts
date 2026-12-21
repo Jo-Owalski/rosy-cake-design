@@ -6,7 +6,7 @@ import { readCredential } from "@/lib/services/credentials";
 import { mockPaymentProvider } from "./payments/mock";
 import { isStripeTestKey, stripePaymentProvider } from "./payments/stripe";
 import type { PaymentProvider } from "./payments/types";
-import { mockEmailProvider, resendEmailProvider, type EmailProvider } from "./email";
+import { formatSender, mockEmailProvider, resendEmailProvider, type EmailProvider } from "./email";
 import { mockTemplateManager, mockWhatsAppProvider, type WhatsAppProvider, type WhatsAppTemplateManager } from "./whatsapp";
 import { metaTemplateManager, metaWhatsAppProvider } from "./whatsapp-meta";
 
@@ -18,10 +18,11 @@ import { metaTemplateManager, metaWhatsAppProvider } from "./whatsapp-meta";
 export const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v26.0";
 
 /** Reads stored credentials once (encrypted table, then env fallback inside readCredential). */
-async function credentialReader(): Promise<(name: string) => string | undefined> {
+async function credentialReader(): Promise<((name: string) => string | undefined) & { brandName: string }> {
   const store = await storeFor({ credentials: true });
   const master = env().ENCRYPTION_MASTER_KEY;
-  return (name) => store.read((s) => readCredential(s, name, master));
+  const read = (name: string) => store.read((s) => readCredential(s, name, master));
+  return Object.assign(read, { brandName: store.read((s) => s.settings?.brand?.name) || "Rosy Cake Design" });
 }
 
 export async function credential(name: string): Promise<string | undefined> {
@@ -48,7 +49,7 @@ export async function getEmailProvider(purpose: "transactional" | "marketing" = 
   const credential = await credentialReader();
   const key = credential("RESEND_API_KEY");
   const from = credential("EMAIL_FROM");
-  if (liveSendsAllowed() && key && from) return resendEmailProvider(key, from);
+  if (liveSendsAllowed() && key && from) return resendEmailProvider(key, formatSender(from, credential.brandName));
   return mockEmailProvider((msg) => recordOutbox("email", msg.to, msg.subject, msg.body, purpose));
 }
 
@@ -60,7 +61,7 @@ export async function getOwnerTestEmailSender(): Promise<EmailProvider | null> {
   const credential = await credentialReader();
   const key = credential("RESEND_API_KEY");
   const from = credential("EMAIL_FROM");
-  return key && from ? resendEmailProvider(key, from) : null;
+  return key && from ? resendEmailProvider(key, formatSender(from, credential.brandName)) : null;
 }
 
 export async function getWhatsAppProvider(): Promise<WhatsAppProvider> {
