@@ -36,7 +36,8 @@ begin
 
   -- Optimistic concurrency on orders.
   for r in select * from jsonb_to_recordset(coalesce(p->'expect_orders', '[]')) as x(id text, updated_at timestamptz) loop
-    if not exists (select 1 from orders o where o.id = r.id and o.updated_at = r.updated_at) then
+    -- The app writes millisecond timestamps; compare at that precision.
+    if not exists (select 1 from orders o where o.id = r.id and date_trunc('milliseconds', o.updated_at) = date_trunc('milliseconds', r.updated_at)) then
       raise exception 'conflict' using errcode = '40001';
     end if;
   end loop;
