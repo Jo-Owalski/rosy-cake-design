@@ -462,6 +462,8 @@ const adminEn = {
     notSaved: "not saved here",
     saveEncrypted: "Save encrypted",
     test: "Test connection",
+    sendTestEmail: "Send me a test email",
+    sendTestEmailHint: "Sends one real email through Resend to your own admin address only, even while real sends are off. Customers receive nothing.",
   },
   playground: {
     examples: "Try: “How much is a vanilla cake?”, “Are you free on 2027-02-14?”, “My order status?”, “Is it nut free?” or in French: “Combien coûte un gâteau à la vanille?”",

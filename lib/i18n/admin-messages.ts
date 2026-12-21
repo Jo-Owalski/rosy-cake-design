@@ -6,6 +6,9 @@ import { translateError } from "./errors";
  * runAdmin() translates them here for the owner's chosen dashboard language.
  */
 const fr: Record<string, string> = {
+  "Your admin account has no email address.": "Votre compte admin n'a pas d'adresse courriel.",
+  "Too many test emails. Please wait a few minutes.": "Trop de courriels de test. Patientez quelques minutes.",
+  "Resend is not configured (RESEND_API_KEY and EMAIL_FROM).": "Resend n'est pas configuré (RESEND_API_KEY et EMAIL_FROM).",
   "Card payments are refunded through Stripe, which is not connected.": "Les paiements par carte se remboursent par Stripe, qui n'est pas connecté.",
   "Refund sent to Stripe and recorded in the ledger.": "Remboursement envoyé à Stripe et inscrit au registre.",
   "Another template already uses this name.": "Un autre modèle utilise déjà ce nom.",
@@ -124,6 +127,7 @@ const patterns: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^Audience changed to (\d+)\. Review and confirm again\.$/, (m) => `L'audience est maintenant de ${m[1]}. Vérifiez et confirmez de nouveau.`],
   [/^Cannot move from (\w+) to (\w+)\.$/, (m) => `Impossible de passer de ${m[1]} à ${m[2]}.`],
   [/^Connection OK: (.*)$/, (m) => `Connexion réussie : ${m[1]}`],
+  [/^Test email sent to (.+)\. Check your inbox \(and spam folder\)\.$/, (m) => `Courriel de test envoyé à ${m[1]}. Vérifiez votre boîte de réception (et les indésirables).`],
   [/^(EN|FR): use at most (\d+) variables\.$/, (m) => `${m[1]} : utilisez au plus ${m[2]} variables.`],
   [/^(EN|FR): the text cannot start or end with a variable\.$/, (m) => `${m[1]} : le texte ne peut ni commencer ni finir par une variable.`],
   [/^(EN|FR): write the message text\.$/, (m) => `${m[1]} : écrivez le texte du message.`],
