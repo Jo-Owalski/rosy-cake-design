@@ -51,24 +51,24 @@ export const whatsappTemplateSpecs: Record<SystemTemplateKey, { category: "utili
     // URL button whose last part is the signed pay link token: {APP_URL}/{lang}/pay/{{1}}.
     button: { en: "Pay now", fr: "Payer maintenant" },
     body: {
-      en: "Hi {{1}}, a payment for order {{2}} is due: {{3}} by {{4}}. If you already paid by Interac e-Transfer, thank you, we will confirm it shortly. Rosy Cake Design",
-      fr: "Bonjour {{1}}, un paiement pour la commande {{2}} est dû : {{3}} au plus tard le {{4}}. Si vous avez déjà payé par virement Interac, merci, nous le confirmerons sous peu. Rosy Cake Design",
+      en: "Hi {{1}}, this is a friendly reminder from Rosy Cake Design: the payment for order {{2}}, {{3}}, is due by {{4}}. Tap the button below to pay securely. If you have already paid, thank you, we will confirm it shortly.",
+      fr: "Bonjour {{1}}, petit rappel de Rosy Cake Design : le paiement de la commande {{2}}, soit {{3}}, est attendu au plus tard le {{4}}. Touchez le bouton ci-dessous pour payer en toute sécurité. Si c'est déjà fait, merci, nous le confirmerons sous peu.",
     },
   },
   orderUpdate: {
     category: "utility",
     params: ["text"],
     body: {
-      en: "Update about your Rosy Cake Design order: {{1}}",
-      fr: "Nouvelles de votre commande Rosy Cake Design : {{1}}",
+      en: "Hello, here is an update about your Rosy Cake Design order: {{1}} Reply to this message if you have any questions.",
+      fr: "Bonjour, voici des nouvelles de votre commande Rosy Cake Design : {{1}} Répondez à ce message pour toute question.",
     },
   },
   marketing: {
     category: "marketing",
     params: ["name"],
     body: {
-      en: "Hi {{1}}, something sweet is coming from Rosy Cake Design! Reply STOP to stop receiving offers.",
-      fr: "Bonjour {{1}}, une douceur arrive chez Rosy Cake Design! Répondez ARRÊT pour ne plus recevoir d'offres.",
+      en: "Hi {{1}}, new treats are waiting at Rosy Cake Design! Discover this month's cakes and offers on our website. Reply STOP to stop receiving our offers.",
+      fr: "Bonjour {{1}}, de nouvelles douceurs vous attendent chez Rosy Cake Design ! Découvrez les gâteaux et les offres du mois sur notre site. Répondez ARRÊT pour ne plus recevoir nos offres.",
     },
   },
 };
