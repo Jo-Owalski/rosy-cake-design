@@ -22,6 +22,8 @@ export interface RefundRecord {
   paymentId: string;
   amountCents: Cents;
   reason: string;
+  /** Provider refund id (Stripe re_…), so a refund made in the dashboard and reported by the webhook is recorded once. */
+  externalId?: string | null;
   createdAt: string;
 }
 

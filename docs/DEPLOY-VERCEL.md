@@ -61,8 +61,16 @@ or as Vercel variables with the names in `.env.example`.
 
 ## Later (each when that service is set up)
 
-- Stripe: webhook endpoint `https://rosycake.com/api/webhooks/stripe` (event
-  `checkout.session.completed`), keys in Admin → Integrations; test mode first.
+- Stripe (test mode first): webhook endpoint `https://rosycake.com/api/webhooks/stripe` with these
+  events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+  `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`. Enter `STRIPE_SECRET_KEY` and
+  `STRIPE_WEBHOOK_SECRET` in Admin → Integrations (encrypted) or as Vercel variables. A **test** key
+  (`sk_test_…`) is used as soon as `APP_MODE=live`, even with `LIVE_SENDS_ENABLED=false` (no real
+  money, no real messages); a **live** key (`sk_live_…`) is used only once `LIVE_SENDS_ENABLED=true`.
+  Refunds from the admin go to Stripe; refunds made in the Stripe dashboard and card disputes come
+  back through the webhook (disputes flag the order and email the owner).
+  No Stripe Invoicing and no Stripe Tax: the app issues its own invoices and computes tax (decision
+  2026-12-21, to revisit with the accountant for per-product GST rules).
 - Meta WhatsApp: webhook `https://rosycake.com/api/webhooks/meta`; submit the 3 templates after
   `APP_URL` is the real domain (the payment reminder button points to it).
 - Resend: verify `rosycake.com` as sending domain (DNS records at the registrar); then admin

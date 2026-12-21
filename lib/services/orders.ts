@@ -335,7 +335,8 @@ export function findOrderByTokenHash(s: Readonly<DbState>, hash: string) {
 export function refreshPaymentStatus(s: DbState, order: Order) {
   const payments = s.payments.filter((p) => p.orderId === order.id);
   const refunds = s.refunds.filter((r) => r.orderId === order.id);
-  order.paymentStatus = derivePaymentStatus(order.totals?.totalCents ?? 0, payments, refunds);
+  // An open card dispute stays visible until Stripe closes it (applyStripeDispute).
+  order.paymentStatus = derivePaymentStatus(order.totals?.totalCents ?? 0, payments, refunds, order.paymentStatus === "disputed");
 }
 
 export const todayLocal = () => localDate();

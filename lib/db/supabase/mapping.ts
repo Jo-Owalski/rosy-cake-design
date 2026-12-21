@@ -81,7 +81,7 @@ export function stateToRows(st: DbState): Tables {
   }
   for (const r of st.reservations) t.reservations.push({ id: r.id, order_id: r.orderId, local_date: r.date, units: r.units, expires_at: r.expiresAt, released: r.released });
   for (const p of st.payments) t.payments.push({ id: p.id, order_id: p.orderId, amount_cents: p.amountCents, method: p.method, state: p.state, external_id: p.externalId, reference: p.reference, verified_at: p.verifiedAt, created_at: p.createdAt });
-  for (const r of st.refunds) t.refunds.push({ id: r.id, order_id: r.orderId, payment_id: r.paymentId, amount_cents: r.amountCents, reason: r.reason, created_at: r.createdAt });
+  for (const r of st.refunds) t.refunds.push({ id: r.id, order_id: r.orderId, payment_id: r.paymentId, amount_cents: r.amountCents, reason: r.reason, external_id: r.externalId ?? null, created_at: r.createdAt });
   for (const v of st.invoices) t.invoices.push({ id: v.id, number: v.number, order_id: v.orderId, kind: v.kind, payment_id: v.paymentId, quote_id: v.quoteId, snapshot: v.snapshot, issued_at: v.issuedAt });
   for (const j of st.reminderJobs) t.reminder_jobs.push({ id: j.id, key: j.key, order_id: j.orderId, kind: j.kind, channel: j.channel, due_date: j.dueDate, send_on: j.sendOn, status: j.status, attempts: j.attempts, lease_until: j.leaseUntil, last_error: j.lastError });
   for (const w of st.webhookEvents) t.webhook_events.push({ key: w.key, received_at: w.receivedAt });
@@ -147,7 +147,7 @@ export function rowsToState(t: Tables): DbState {
     orders,
     reservations: t.reservations.map((r) => ({ id: s(r.id), orderId: s(r.order_id), date: s(r.local_date), units: n(r.units), expiresAt: iso(r.expires_at), released: Boolean(r.released) })),
     payments: t.payments.map((p) => ({ id: s(p.id), orderId: s(p.order_id), amountCents: n(p.amount_cents), method: p.method as DbState["payments"][number]["method"], state: p.state as DbState["payments"][number]["state"], externalId: sn(p.external_id), reference: sn(p.reference), verifiedAt: iso(p.verified_at), createdAt: isoS(p.created_at) })),
-    refunds: t.refunds.map((r) => ({ id: s(r.id), orderId: s(r.order_id), paymentId: s(r.payment_id), amountCents: n(r.amount_cents), reason: s(r.reason), createdAt: isoS(r.created_at) })),
+    refunds: t.refunds.map((r) => ({ id: s(r.id), orderId: s(r.order_id), paymentId: s(r.payment_id), amountCents: n(r.amount_cents), reason: s(r.reason), ...(r.external_id ? { externalId: s(r.external_id) } : {}), createdAt: isoS(r.created_at) })),
     invoices: t.invoices.map((v) => ({ id: s(v.id), number: s(v.number), orderId: s(v.order_id), kind: v.kind as DbState["invoices"][number]["kind"], paymentId: sn(v.payment_id), quoteId: sn(v.quote_id), snapshot: v.snapshot as DbState["invoices"][number]["snapshot"], issuedAt: isoS(v.issued_at) })),
     invoiceSeq: counters.invoiceSeq ?? 0,
     orderSeq: counters.orderSeq ?? 1000,

@@ -8,6 +8,7 @@ import { DomainError } from "@/lib/services/common";
 import { createQuote, createRequest, transitionOrder } from "@/lib/services/orders";
 import { recordManualPayment, refundPayment } from "@/lib/services/payments";
 import { issueDocument } from "@/lib/services/invoices";
+import { getPaymentProvider } from "@/lib/providers";
 import { dollarsToCents } from "@/lib/domain/money";
 import { ORDER_STATUSES } from "@/lib/domain/orders";
 
@@ -54,8 +55,9 @@ export async function paymentAction(orderId: string, form: FormData) {
 export async function refundAction(orderId: string, form: FormData) {
   return runAdmin(back(orderId), async (actor) => {
     const paymentId = String(form.get("paymentId"));
-    await refundPayment(await storeFor({ paymentIds: [paymentId] }), { paymentId, amountCents: dollarsToCents(String(form.get("amount") ?? "")), reason: String(form.get("reason") ?? ""), actor });
-  }, "Refund recorded in the ledger. Send the money back through Stripe or Interac yourself.");
+    const provider = await getPaymentProvider();
+    return refundPayment(await storeFor({ paymentIds: [paymentId] }), { providerRefund: provider.name === "stripe" ? (r) => provider.refund(r) : undefined, paymentId, amountCents: dollarsToCents(String(form.get("amount") ?? "")), reason: String(form.get("reason") ?? ""), actor });
+  }, (r) => ((r as { viaProvider?: boolean } | undefined)?.viaProvider ? "Refund sent to Stripe and recorded in the ledger." : "Refund recorded in the ledger. Send the money back through Stripe or Interac yourself."));
 }
 
 const DOC_KINDS = ["quote", "invoice", "receipt", "final_invoice"] as const;

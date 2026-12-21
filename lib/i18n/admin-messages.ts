@@ -6,6 +6,8 @@ import { translateError } from "./errors";
  * runAdmin() translates them here for the owner's chosen dashboard language.
  */
 const fr: Record<string, string> = {
+  "Card payments are refunded through Stripe, which is not connected.": "Les paiements par carte se remboursent par Stripe, qui n'est pas connecté.",
+  "Refund sent to Stripe and recorded in the ledger.": "Remboursement envoyé à Stripe et inscrit au registre.",
   "Another template already uses this name.": "Un autre modèle utilise déjà ce nom.",
   "Use the same variables in English and French.": "Utilisez les mêmes variables en anglais et en français.",
   "A campaign uses this template. Change or delete the campaign first.": "Une campagne utilise ce modèle. Modifiez ou supprimez d'abord la campagne.",

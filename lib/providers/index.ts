@@ -4,7 +4,7 @@ import { storeFor } from "@/lib/db/repos";
 import { newId } from "@/lib/services/common";
 import { readCredential } from "@/lib/services/credentials";
 import { mockPaymentProvider } from "./payments/mock";
-import { stripePaymentProvider } from "./payments/stripe";
+import { isStripeTestKey, stripePaymentProvider } from "./payments/stripe";
 import type { PaymentProvider } from "./payments/types";
 import { mockEmailProvider, resendEmailProvider, type EmailProvider } from "./email";
 import { mockTemplateManager, mockWhatsAppProvider, type WhatsAppProvider, type WhatsAppTemplateManager } from "./whatsapp";
@@ -39,7 +39,8 @@ async function recordOutbox(channel: "email" | "whatsapp", to: string, subject: 
 export async function getPaymentProvider(): Promise<PaymentProvider> {
   const credential = await credentialReader();
   const key = credential("STRIPE_SECRET_KEY");
-  if (liveSendsAllowed() && key) return stripePaymentProvider(key);
+  // Live keys need LIVE_SENDS_ENABLED; test keys (sk_test_) can be used in live mode before that.
+  if (key && (liveSendsAllowed() || (env().APP_MODE === "live" && isStripeTestKey(key)))) return stripePaymentProvider(key);
   return mockPaymentProvider(env().MOCK_WEBHOOK_SECRET, env().APP_URL);
 }
 
@@ -63,7 +64,7 @@ export async function providerModes() {
   const credential = await credentialReader();
   const live = liveSendsAllowed();
   return {
-    stripe: live && credential("STRIPE_SECRET_KEY") ? "live" : "mock",
+    stripe: live && credential("STRIPE_SECRET_KEY") ? "live" : env().APP_MODE === "live" && isStripeTestKey(credential("STRIPE_SECRET_KEY") ?? "") ? "test" : "mock",
     resend: live && credential("RESEND_API_KEY") && credential("EMAIL_FROM") ? "live" : "mock",
     meta: live && credential("META_ACCESS_TOKEN") && credential("META_PHONE_NUMBER_ID") ? "live" : "mock",
     ai: credential("AI_GATEWAY_API_KEY") ? "configured" : "mock",
