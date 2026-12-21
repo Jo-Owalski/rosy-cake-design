@@ -9,6 +9,7 @@ import type { PaymentProvider } from "./payments/types";
 import { formatSender, mockEmailProvider, resendEmailProvider, type EmailProvider } from "./email";
 import { mockTemplateManager, mockWhatsAppProvider, type WhatsAppProvider, type WhatsAppTemplateManager } from "./whatsapp";
 import { metaTemplateManager, metaWhatsAppProvider } from "./whatsapp-meta";
+import { metaOnboardingApi, type MetaOnboardingApi } from "./whatsapp-onboarding";
 
 /**
  * Provider selection. A live adapter is used only when APP_MODE=live AND
@@ -16,6 +17,17 @@ import { metaTemplateManager, metaWhatsAppProvider } from "./whatsapp-meta";
  * Everything else uses mocks that record to the outbox and never call out.
  */
 export const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v26.0";
+
+/**
+ * Meta Embedded Signup follow-up calls ("Connect WhatsApp"). Needs the Tech Provider app id and secret.
+ * Used only on an owner click; not gated by LIVE_SENDS_ENABLED because it sends no message.
+ */
+export async function getMetaOnboardingApi(): Promise<MetaOnboardingApi | null> {
+  const credential = await credentialReader();
+  const appId = credential("META_APP_ID");
+  const appSecret = credential("META_APP_SECRET");
+  return appId && appSecret ? metaOnboardingApi({ appId, appSecret, graphVersion: META_GRAPH_VERSION }) : null;
+}
 
 /** Reads stored credentials once (encrypted table, then env fallback inside readCredential). */
 async function credentialReader(): Promise<((name: string) => string | undefined) & { brandName: string }> {

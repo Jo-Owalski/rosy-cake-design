@@ -14,6 +14,27 @@ export interface BrandSettings {
   colors: { rose: string; roseDeep: string; shell: string; ink: string; bone: string; sage: string; chocolate: string; brass: string };
 }
 
+/** State of the WhatsApp connection made through Meta Embedded Signup (coexistence or Cloud API only). */
+export interface WhatsAppConnection {
+  connectedAt: string;
+  wabaId: string;
+  phoneNumberId: string;
+  displayPhoneNumber: string | null;
+  /** True when the number stays in the WhatsApp Business app (coexistence). */
+  coexistence: boolean;
+  /** Contact and history sync requests (coexistence only; once each, within 24 h of connecting). */
+  contactSync: SyncRequest | null;
+  historySync: SyncRequest | null;
+  /** Progress reported by the "history" webhooks. */
+  history: { progress: number; phase: number; imported: number; declined: boolean; updatedAt: string } | null;
+  contactsImported: number;
+}
+export interface SyncRequest {
+  requestedAt: string;
+  requestId: string | null;
+  error: string | null;
+}
+
 export interface BusinessSettings {
   brand: BrandSettings;
   isDemoData: boolean;
@@ -22,6 +43,8 @@ export interface BusinessSettings {
   contactPhone: string;
   /** WhatsApp Business number customers can write to (E.164), shown as a wa.me link. */
   whatsappBusinessE164?: string | null;
+  /** Result of the owner's "Connect WhatsApp" (Meta Embedded Signup). No secrets here: the token is an encrypted credential. */
+  whatsappConnection?: WhatsAppConnection | null;
   address: string;
   serviceArea: string;
   openingHours: { day: string; hours: string }[];

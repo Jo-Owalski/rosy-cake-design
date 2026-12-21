@@ -12,12 +12,13 @@ import { readAdminScope } from "@/lib/admin/run";
 import { assistantModels } from "@/lib/ai/models";
 import { env } from "@/lib/config/env";
 import { CREDENTIAL_FIELDS, PUBLIC_CREDENTIAL_FIELDS } from "@/lib/services/credentials";
-import { credential, providerModes } from "@/lib/providers";
-import type { NotificationEvent } from "@/lib/db/types";
+import { credential, META_GRAPH_VERSION, providerModes } from "@/lib/providers";
+import { WhatsAppConnect } from "@/components/admin/whatsapp-connect";
+import type { NotificationEvent, WhatsAppConnection } from "@/lib/db/types";
 import {
-  resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction, sendTestEmailAction,
-} from "../_actions/settings";
+  resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction, sendTestEmailAction, connectWhatsAppAction, syncWhatsAppAction } from "../_actions/settings";
 import { fmt } from "@/lib/i18n/format";
+import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
 import { withLocale } from "@/lib/i18n/config";
 import Link from "next/link";
@@ -38,6 +39,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { s, creds } = await readAdminScope({ credentials: true }, (st) => ({ s: st.settings, creds: st.credentials.map((c) => ({ provider: c.provider, name: c.name, last4: c.last4, rotatedAt: c.rotatedAt })) }));
   const modes = await providerModes();
   // Non-secret settings (sender address, phone number id…) are shown as they are, not masked.
+  const metaSecretSet = Boolean(await credential("META_APP_SECRET"));
   const publicValues = Object.fromEntries(await Promise.all(PUBLIC_CREDENTIAL_FIELDS.map(async (n) => [n, (await credential(n)) ?? ""] as const)));
   const active = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "business";
   const masterKeySet = Boolean(env().ENCRYPTION_MASTER_KEY);
@@ -178,6 +180,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Card key={p}>
               <CardHeader><CardTitle>{t.providers[p]}</CardTitle><CardDescription>{fmt(t.statusLabel, { status: p === "stripe" ? modes.stripe : p === "resend" ? modes.resend : p === "meta" ? modes.meta : modes.ai })}</CardDescription></CardHeader>
               <CardContent className="grid gap-3">
+                {p === "meta" && <WhatsAppConnectionPanel w={t.whatsapp} conn={s.whatsappConnection ?? null} appId={publicValues.META_APP_ID} configId={publicValues.META_ES_CONFIG_ID} ready={metaSecretSet && masterKeySet} />}
                 <form action={saveCredentialAction.bind(null, p)} className="grid gap-3 md:grid-cols-2">
                   {CREDENTIAL_FIELDS[p].map((n) => {
                     const c = creds.find((x) => x.name === n);
@@ -204,4 +207,49 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </Tabs>
     </>
   );
+}
+
+/** Meta allows the coexistence import within 24 h of connecting. */
+function connectedWithin24h(connectedAt: string) {
+  return Date.now() - Date.parse(connectedAt) < 24 * 60 * 60 * 1000;
+}
+
+/** Meta Embedded Signup: connection state, import progress, and the Connect button (live site only). */
+function WhatsAppConnectionPanel({ w, conn, appId, configId, ready }: { w: AdminDictionary["settings"]["whatsapp"]; conn: WhatsAppConnection | null; appId: string; configId: string; ready: boolean }) {
+    const live = env().APP_URL.startsWith("https://") && !/localhost|127\.0\.0\.1/.test(env().APP_URL);
+    const sync = (r: NonNullable<typeof conn>["contactSync"]) => (!r ? null : r.requestId ? null : r.error ? fmt(w.syncFailed, { error: r.error }) : w.syncPending);
+    const within24h = conn ? connectedWithin24h(conn.connectedAt) : false;
+    const needsRetry = conn?.coexistence && within24h && (!conn.contactSync?.requestId || !conn.historySync?.requestId);
+    return (
+      <div className="grid gap-2 rounded-md border border-dashed p-3 text-sm">
+        <p className="font-medium">{w.title}</p>
+        <p className="text-xs text-muted-foreground">{w.body}</p>
+        {conn && (
+          <div className="grid gap-1 text-xs">
+            <p>{fmt(w.connected, { date: conn.connectedAt.slice(0, 10), phone: conn.displayPhoneNumber ?? conn.phoneNumberId, waba: conn.wabaId })}</p>
+            <p>{conn.coexistence ? w.coexistence : w.cloudOnly}</p>
+            {conn.coexistence && (
+              <>
+                <p>{sync(conn.contactSync) ?? fmt(w.contacts, { count: String(conn.contactsImported) })}</p>
+                <p>{sync(conn.historySync) ?? (conn.history?.declined ? w.historyDeclined : fmt(w.history, { progress: String(conn.history?.progress ?? 0), count: String(conn.history?.imported ?? 0) }))}</p>
+                <p className="text-muted-foreground">{w.reminder}</p>
+              </>
+            )}
+          </div>
+        )}
+        {needsRetry && (
+          <form action={syncWhatsAppAction} className="grid gap-1">
+            <div><SubmitButton size="sm" variant="outline">{w.retrySync}</SubmitButton></div>
+            <p className="text-xs text-muted-foreground">{w.retryHint}</p>
+          </form>
+        )}
+        {!live ? (
+          <p className="text-xs text-muted-foreground">{w.localOnly}</p>
+        ) : !appId || !configId || !ready ? (
+          <p className="text-xs text-muted-foreground">{w.needIds}</p>
+        ) : (
+          <WhatsAppConnect appId={appId} configId={configId} graphVersion={META_GRAPH_VERSION} action={connectWhatsAppAction} labels={{ connect: w.connect, connecting: w.connecting, cancelled: w.cancelled, failed: w.failed, loading: w.loading }} />
+        )}
+      </div>
+    );
 }

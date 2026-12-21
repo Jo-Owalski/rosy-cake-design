@@ -104,22 +104,27 @@ export function normalizeMetaStatuses(payload: unknown): WhatsAppStatus[] {
         out.push({ providerMessageId: st.id, status: st.status, at: new Date(Number(st.timestamp) * 1000).toISOString() });
   return out;
 }
-type MetaMsg = { id: string; from: string; timestamp: string; type: string; text?: { body: string }; image?: { id: string; caption?: string } };
+type MetaMsg = { id: string; from: string; to?: string; timestamp: string; type: string; text?: { body: string }; image?: { id: string; caption?: string } };
 
 export function normalizeMetaWebhook(payload: unknown): WhatsAppInbound[] {
   const out: WhatsAppInbound[] = [];
   for (const entry of (payload as MetaPayload)?.entry ?? []) {
     for (const change of entry.changes ?? []) {
-      const push = (m: MetaMsg, isEcho: boolean) =>
+      const push = (m: MetaMsg, isEcho: boolean) => {
+        // Echo = the owner wrote from the WhatsApp Business app: "from" is the business, "to" the customer.
+        const party = isEcho ? m.to : m.from;
+        if (!party || !/^\+?\d{6,20}$/.test(party)) return; // no phone number (username only): not matched to a contact
+        if (isEcho && (m.type === "edit" || m.type === "revoke")) return; // edits and deletions in the app are not mirrored
         out.push({
           providerMessageId: m.id,
-          fromE164: m.from.startsWith("+") ? m.from : `+${m.from}`,
+          fromE164: party.startsWith("+") ? party : `+${party}`,
           timestamp: new Date(Number(m.timestamp) * 1000).toISOString(),
           type: m.type === "text" ? "text" : m.type === "image" ? "image" : "other",
           text: m.text?.body ?? m.image?.caption ?? null,
           mediaId: m.image?.id ?? null,
           isEcho,
         });
+      };
       change.value?.messages?.forEach((m) => push(m, false));
       change.value?.message_echoes?.forEach((m) => push(m, true));
     }
@@ -141,4 +146,80 @@ export function mockWhatsAppProvider(record: (to: string, body: string) => Promi
     normalizeWebhook: normalizeMetaWebhook,
     healthCheck: async () => ({ ok: true, detail: "Mock provider — nothing is sent" }),
   };
+}
+
+/** One message of the chat history shared at coexistence onboarding (180 days, 1:1 chats only). */
+export interface WhatsAppHistoryMessage {
+  providerMessageId: string;
+  customerE164: string;
+  direction: "in" | "out";
+  timestamp: string;
+  text: string | null;
+}
+type HistoryPayload = {
+  entry?: { changes?: { field?: string; value?: { history?: HistoryChunk[] } }[] }[];
+};
+type HistoryChunk = {
+  metadata?: { phase?: number; chunk_order?: number; progress?: number };
+  threads?: { id?: string; messages?: (MetaMsg & { from?: string })[] }[];
+  errors?: { code?: number }[];
+};
+
+/** "history" webhooks → messages (threads without a phone number are skipped), progress, and refusal. */
+export function normalizeMetaHistory(payload: unknown): { messages: WhatsAppHistoryMessage[]; progress: number | null; phase: number | null; declined: boolean } {
+  const messages: WhatsAppHistoryMessage[] = [];
+  let progress: number | null = null;
+  let phase: number | null = null;
+  let declined = false;
+  const chunks: HistoryChunk[] = [];
+  for (const entry of (payload as HistoryPayload)?.entry ?? [])
+    for (const change of entry.changes ?? []) if (change.field === "history") chunks.push(...(change.value?.history ?? []));
+  for (const chunk of chunks) {
+    if (chunk.errors?.some((e) => e.code === 2593109)) declined = true;
+    if (typeof chunk.metadata?.progress === "number") progress = Math.max(progress ?? 0, chunk.metadata.progress);
+    if (typeof chunk.metadata?.phase === "number") phase = Math.max(phase ?? 0, chunk.metadata.phase);
+    for (const thread of chunk.threads ?? []) {
+      const customer = thread.id;
+      if (!customer || !/^\+?\d{6,20}$/.test(customer)) continue;
+      const customerE164 = customer.startsWith("+") ? customer : `+${customer}`;
+      for (const m of thread.messages ?? []) {
+        if (!m.id || !m.timestamp) continue;
+        if (m.type !== "text" && m.type !== "image") continue; // placeholders, reactions, system events: skipped
+        messages.push({
+          providerMessageId: m.id,
+          customerE164,
+          direction: m.from && m.from.replace(/^\+/, "") === customer.replace(/^\+/, "") ? "in" : m.from ? "out" : "in",
+          timestamp: new Date(Number(m.timestamp) * 1000).toISOString(),
+          text: m.text?.body ?? m.image?.caption ?? (m.type === "image" ? "[image]" : null),
+        });
+      }
+    }
+  }
+  return { messages, progress, phase, declined };
+}
+
+export interface WhatsAppContactSync {
+  e164: string;
+  name: string | null;
+  action: "add" | "remove";
+}
+type StateSyncPayload = {
+  entry?: { changes?: { field?: string; value?: { state_sync?: { type?: string; action?: string; contact?: { full_name?: string; first_name?: string; phone_number?: string } }[] } }[] }[];
+};
+
+/** "smb_app_state_sync" webhooks → the Business app's contacts (entries without a phone number are skipped). */
+export function normalizeMetaContactSync(payload: unknown): WhatsAppContactSync[] {
+  const out: WhatsAppContactSync[] = [];
+  for (const entry of (payload as StateSyncPayload)?.entry ?? [])
+    for (const change of entry.changes ?? []) {
+      if (change.field !== "smb_app_state_sync") continue;
+      for (const item of change.value?.state_sync ?? []) {
+        const phone = item.contact?.phone_number;
+        if (item.type !== "contact" || !phone || !/^\+?\d{6,20}$/.test(phone)) continue;
+        if (item.action !== "add" && item.action !== "remove") continue;
+        const name = (item.contact?.full_name || item.contact?.first_name || "").trim().slice(0, 120);
+        out.push({ e164: phone.startsWith("+") ? phone : `+${phone}`, name: name || null, action: item.action });
+      }
+    }
+  return out;
 }

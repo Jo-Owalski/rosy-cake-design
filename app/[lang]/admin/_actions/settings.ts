@@ -12,7 +12,8 @@ import { CREDENTIAL_FIELDS, setCredential } from "@/lib/services/credentials";
 import { aiSettingsSchema } from "@/lib/providers/ai";
 import { dollarsToCents } from "@/lib/domain/money";
 import { formatCanadianPhone, normalizeCanadianPhone } from "@/lib/domain/phone";
-import { getOwnerTestEmailSender, getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
+import { credential, getMetaOnboardingApi, getOwnerTestEmailSender, getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
+import { connectWhatsApp, parseSignupResult, requestCoexistenceSync } from "@/lib/services/whatsapp-connection";
 import { getAdmin } from "@/lib/auth/admin";
 import { testEmail } from "@/lib/email/messages";
 import { footerFrom } from "@/lib/email/layout";
@@ -243,6 +244,45 @@ export async function testConnectionAction(provider: StoredCredential["provider"
     if (!result.ok) throw new DomainError(`${provider}: ${result.detail}`);
     return result.detail;
   }, (r) => `Connection OK: ${String(r)}`);
+}
+
+/**
+ * Finishes Meta Embedded Signup ("Connect WhatsApp"): the browser hands over Meta's one-time code
+ * and the account ids; the server exchanges the code, subscribes the webhooks to this site and,
+ * for a number kept in the WhatsApp Business app, asks Meta for the contacts and history.
+ */
+export async function connectWhatsAppAction(form: FormData) {
+  return runAdmin(back("integrations"), async (actor) => {
+    const master = env().ENCRYPTION_MASTER_KEY;
+    if (!master) throw new DomainError("Set ENCRYPTION_MASTER_KEY in the deployment environment before connecting WhatsApp.");
+    if (!rateLimit(`whatsapp-connect:${actor}`, 5, 10 * 60_000)) throw new DomainError("Too many attempts. Please wait a few minutes.");
+    const input = parseSignupResult({ code: form.get("code"), wabaId: form.get("wabaId"), phoneNumberId: form.get("phoneNumberId"), event: form.get("event") });
+    const api = await getMetaOnboardingApi();
+    if (!api) throw new DomainError("Save META_APP_ID and META_APP_SECRET first.");
+    try {
+      return await connectWhatsApp(await storeFor({ credentials: true }), api, input, { appUrl: env().APP_URL, master, actor });
+    } catch (e) {
+      if (e instanceof DomainError) throw e;
+      throw new DomainError(e instanceof Error ? e.message.slice(0, 240) : "Meta did not accept the connection.");
+    }
+  }, (c) => {
+    const conn = c as { coexistence: boolean; contactSync: { requestId: string | null } | null; historySync: { requestId: string | null } | null };
+    if (!conn.coexistence) return "WhatsApp connected.";
+    return conn.contactSync?.requestId && conn.historySync?.requestId
+      ? "WhatsApp connected. Contacts and history are being imported."
+      : "WhatsApp connected, but the import could not be requested. Use “Import contacts and history” within 24 hours.";
+  });
+}
+
+/** Retries the contact/history import requests that failed (Meta allows each once, within 24 h). */
+export async function syncWhatsAppAction() {
+  return runAdmin(back("integrations"), async (actor) => {
+    const api = await getMetaOnboardingApi();
+    const token = await credential("META_ACCESS_TOKEN");
+    if (!api || !token) throw new DomainError("WhatsApp is not connected.");
+    const r = await requestCoexistenceSync(await storeFor({}), api, token, actor);
+    if (!r.contactSync.requestId || !r.historySync.requestId) throw new DomainError(`Meta refused the import: ${r.historySync.error ?? r.contactSync.error ?? "unknown"}`);
+  }, "Contacts and history are being imported.");
 }
 
 export async function resetDemoAction() {
