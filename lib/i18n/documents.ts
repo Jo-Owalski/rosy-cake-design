@@ -36,11 +36,11 @@ export const documentLabels = {
     demo: "DEMO DOCUMENT — fictional data, not a real invoice or receipt.",
   },
   fr: {
-    title: { quote: "SOUMISSION", invoice: "FACTURE", receipt: "REÇU DE PAIEMENT", final_invoice: "FACTURE — PAYÉE EN TOTALITÉ" },
+    title: { quote: "DEVIS", invoice: "FACTURE", receipt: "REÇU DE PAIEMENT", final_invoice: "FACTURE — PAYÉE EN TOTALITÉ" },
     number: "No {number}",
     issued: "Émise le {date}",
     order: "Commande {number}",
-    quoteVersion: "Soumission version {version} · valide jusqu'au {date}",
+    quoteVersion: "Devis version {version} · valide jusqu'au {date}",
     customer: "Client",
     delivery: "Livraison",
     pickup: "Retrait",
