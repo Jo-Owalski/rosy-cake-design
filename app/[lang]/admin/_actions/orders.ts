@@ -56,7 +56,7 @@ export async function refundAction(orderId: string, form: FormData) {
   return runAdmin(back(orderId), async (actor) => {
     const paymentId = String(form.get("paymentId"));
     const provider = await getPaymentProvider();
-    return refundPayment(await storeFor({ paymentIds: [paymentId] }), { providerRefund: provider.name === "stripe" ? (r) => provider.refund(r) : undefined, paymentId, amountCents: dollarsToCents(String(form.get("amount") ?? "")), reason: String(form.get("reason") ?? ""), actor });
+    return refundPayment(await storeFor({ paymentIds: [paymentId] }), { attemptId: String(form.get("attempt") ?? "") || undefined, providerRefund: provider.name === "stripe" ? (r) => provider.refund(r) : undefined, paymentId, amountCents: dollarsToCents(String(form.get("amount") ?? "")), reason: String(form.get("reason") ?? ""), actor });
   }, (r) => ((r as { viaProvider?: boolean } | undefined)?.viaProvider ? "Refund sent to Stripe and recorded in the ledger." : "Refund recorded in the ledger. Send the money back through Stripe or Interac yourself."));
 }
 

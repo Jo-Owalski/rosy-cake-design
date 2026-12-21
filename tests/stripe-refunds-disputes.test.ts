@@ -28,6 +28,21 @@ describe("card refunds go through Stripe", () => {
     expect(store.read((s) => s.refunds.filter((r) => r.paymentId === payment.id))).toHaveLength(1);
   });
 
+  it("submitting the same confirmation twice (same attempt id) refunds once at Stripe and once in the ledger", async () => {
+    const { store, payment } = await paidByCard();
+    const byKey = new Map<string, string>();
+    const providerRefund = vi.fn(async (r: { idempotencyKey: string }) => {
+      // Stripe returns the same refund for the same idempotency key.
+      if (!byKey.has(r.idempotencyKey)) byKey.set(r.idempotencyKey, `re_${byKey.size + 1}`);
+      return { id: byKey.get(r.idempotencyKey)! };
+    });
+    const attemptId = "3f2b8c1e-1111-4222-8333-944455556666";
+    await refundPayment(store, { paymentId: payment.id, amountCents: 500, reason: "test", actor: "owner", providerRefund, attemptId }, NOW);
+    await refundPayment(store, { paymentId: payment.id, amountCents: 500, reason: "test", actor: "owner", providerRefund, attemptId }, NOW);
+    expect(new Set(providerRefund.mock.calls.map((c) => (c[0] as { idempotencyKey: string }).idempotencyKey)).size).toBe(1);
+    expect(store.read((s) => s.refunds.filter((r) => r.paymentId === payment.id))).toHaveLength(1);
+  });
+
   it("never refunds more than was paid, and nothing reaches Stripe when it would", async () => {
     const { store, payment } = await paidByCard();
     const providerRefund = vi.fn(async () => ({ id: "re_x" }));

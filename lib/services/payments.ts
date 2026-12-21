@@ -109,12 +109,12 @@ function checkRefund(s: Readonly<DbState>, paymentId: string, amountCents: numbe
 /** Card payments are refunded through the provider first; the ledger is written only once it succeeded. */
 export type ProviderRefund = (req: { sessionId: string; paymentIntentId: string | null; amountCents: number; orderId: string; idempotencyKey: string }) => Promise<{ id: string }>;
 
-export async function refundPayment(store: Store, input: { paymentId: string; amountCents: number; reason: string; actor: string; providerRefund?: ProviderRefund }, now = new Date()) {
+export async function refundPayment(store: Store, input: { paymentId: string; amountCents: number; reason: string; actor: string; providerRefund?: ProviderRefund; /** One id per confirmation dialog opening: same id = same refund at the provider. */ attemptId?: string }, now = new Date()) {
   let externalId: string | null = null;
   const { payment, already } = store.read((s) => checkRefund(s, input.paymentId, input.amountCents));
   if (payment.method === "stripe") {
     if (!input.providerRefund || !payment.externalId) throw new DomainError("Card payments are refunded through Stripe, which is not connected.");
-    const res = await input.providerRefund({ sessionId: payment.externalId, paymentIntentId: payment.reference, amountCents: input.amountCents, orderId: payment.orderId, idempotencyKey: `refund:${payment.id}:${already}:${input.amountCents}` });
+    const res = await input.providerRefund({ sessionId: payment.externalId, paymentIntentId: payment.reference, amountCents: input.amountCents, orderId: payment.orderId, idempotencyKey: input.attemptId && /^[A-Za-z0-9-]{8,64}$/.test(input.attemptId) ? `refund:${payment.id}:${input.attemptId}` : `refund:${payment.id}:${already}:${input.amountCents}` });
     externalId = res.id;
   }
   return store.tx((s) => {
