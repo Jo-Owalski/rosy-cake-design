@@ -3,7 +3,10 @@ import { Resend } from "resend";
 export interface EmailMessage {
   to: string;
   subject: string;
+  /** Plain text (always sent). */
   body: string;
+  /** Branded HTML version (lib/email/layout.ts), when available. */
+  html?: string;
 }
 export interface EmailProvider {
   readonly name: "mock" | "resend";
@@ -31,7 +34,7 @@ export function resendEmailProvider(apiKey: string, from: string): EmailProvider
   return {
     name: "resend",
     async send(msg) {
-      const { data, error } = await client.emails.send({ from, to: msg.to, subject: msg.subject, text: msg.body });
+      const { data, error } = await client.emails.send({ from, to: msg.to, subject: msg.subject, text: msg.body, ...(msg.html ? { html: msg.html } : {}) });
       if (error || !data) throw new Error(error?.message ?? "Resend send failed");
       return { id: data.id };
     },

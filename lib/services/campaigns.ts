@@ -4,6 +4,8 @@ import { canSend } from "@/lib/domain/consent";
 import { audit, DomainError, newId } from "./common";
 import { whatsappTemplateLanguage } from "@/lib/i18n/messages";
 import { templateVariableCount } from "@/lib/domain/whatsapp-templates";
+import { campaignEmail } from "@/lib/email/messages";
+import { footerFrom } from "@/lib/email/layout";
 
 /** Contacts matching the segment AND holding explicit marketing consent on the channel. */
 export function audience(s: Readonly<DbState>, c: Pick<Campaign, "channel" | "segment">) {
@@ -66,7 +68,7 @@ export async function queueCampaign(store: Store, campaignId: string, confirmedC
 }
 
 type Senders = {
-  email: (m: { to: string; subject: string; body: string }) => Promise<{ id: string }>;
+  email: (m: { to: string; subject: string; body: string; html?: string }) => Promise<{ id: string }>;
   whatsappMarketing: (to: string, template: string, params: string[], lang?: string) => Promise<{ id: string }>;
 };
 
@@ -85,6 +87,7 @@ export async function sendCampaignBatch(store: Store, senders: Senders, batch = 
   );
   const counts = store.read((s) => new Map((s.whatsappTemplates ?? []).map((t) => [t.name, templateVariableCount(t)])));
   const whatsappParams = (c: Campaign, fullName: string) => whatsappParamsFor(counts.get(c.templateName ?? "") ?? 1, c, fullName);
+  const footer = store.read((s) => footerFrom(s.settings));
   const out = { sent: 0, skipped: 0, failed: 0 };
   for (const { r, c, ct } of work) {
     const allowed = store.read((s) => audience(s, { channel: c.channel, segment: { tags: [] } }).some((x) => x.id === ct.id));
@@ -108,7 +111,7 @@ export async function sendCampaignBatch(store: Store, senders: Senders, batch = 
       const useFr = locale === "fr" && !!c.fr?.body;
       const body = (useFr ? c.fr!.body! : c.body).replaceAll("{{name}}", ct.name.split(" ")[0] ?? "");
       const subject = useFr && c.fr?.subject ? c.fr.subject : c.subject;
-      const res = c.channel === "email" ? await senders.email({ to: ct.email!, subject, body }) : await senders.whatsappMarketing(ct.whatsappE164!, c.templateName!, whatsappParams(c, ct.name), whatsappTemplateLanguage[locale]);
+      const res = c.channel === "email" ? await senders.email({ to: ct.email!, ...campaignEmail(locale, { subject, body }, footer) }) : await senders.whatsappMarketing(ct.whatsappE164!, c.templateName!, whatsappParams(c, ct.name), whatsappTemplateLanguage[locale]);
       await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.providerMessageId = res.id));
       out.sent++;
     } catch (e) {

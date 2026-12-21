@@ -196,7 +196,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <form action={testConnectionAction.bind(null, p)}><SubmitButton size="sm" variant="outline">{t.test}</SubmitButton></form>
                   {p === "resend" && <form action={sendTestEmailAction}><SubmitButton size="sm" variant="outline">{t.sendTestEmail}</SubmitButton></form>}
                 </div>
-                {p === "resend" && <p className="text-xs text-muted-foreground">{t.sendTestEmailHint}</p>}
+                {p === "resend" && <p className="text-xs text-muted-foreground">{t.sendTestEmailHint} <Link href={withLocale(locale, "/admin/emails")} className="font-medium text-rose underline">{a.emails.open}</Link></p>}
               </CardContent>
             </Card>
           ))}

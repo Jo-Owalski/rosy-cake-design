@@ -1,5 +1,8 @@
 "use server";
 
+import { campaignEmail } from "@/lib/email/messages";
+import { footerFrom } from "@/lib/email/layout";
+
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -80,7 +83,9 @@ export async function testCampaignAction(campaignId: string) {
     if (!c) throw new DomainError("Campaign not found");
     if (c.channel !== "email") throw new DomainError("Test sends are available for email campaigns. Test WhatsApp templates from Meta's template manager.");
     if (!to) throw new DomainError("Set the owner notification email in Settings first.");
-    await (await getEmailProvider("marketing")).send({ to, subject: `[TEST] ${c.subject}`, body: c.body });
+    const footer = (await storeFor({})).read((s) => footerFrom(s.settings));
+    const built = campaignEmail(await requestLocale(), { subject: c.subject, body: c.body }, footer);
+    await (await getEmailProvider("marketing")).send({ to, ...built, subject: `[TEST] ${built.subject}` });
     await store.tx((s) => audit(s, actor, "campaign.test", c.id, {}));
   }, "Test sent to your notification email");
 }
