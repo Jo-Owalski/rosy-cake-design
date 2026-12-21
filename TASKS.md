@@ -92,14 +92,36 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 4. Provider test-mode onboarding (Stripe test, Resend domain, Meta test number + coexistence echo test, AI Gateway key).
 5. CI workflow; persistent rate limiting.
 
+## Pre-launch checklist (owner and legal items; not legal or tax advice)
+Status: ⬜ to do · 🟡 in progress · ✅ done. Items marked **owner** or **legal** need the owner or a professional; the app cannot settle them.
+
+**Legal and compliance (owner / legal)**
+- ⬜ Privacy policy (EN+FR) published on the site: what is collected (contact details, order and WhatsApp messages, optional photos), why, retention, who processes it (Supabase, Stripe, Resend, Meta, AI Gateway), how to ask for access or deletion. To be reviewed by the owner with a professional.
+- ⬜ CASL review of marketing: express consent wording on forms (unticked boxes already in place), sender identification and contact details in every marketing message, unsubscribe honoured within 10 business days (the app applies STOP/ARRÊT and email unsubscribe at once), consent records kept (consent events with source, evidence and date are stored). Owner to confirm with a professional.
+- ⬜ Food business: Alberta Health Services food handling permit and any City of Calgary business licence for a home or commercial bakery; food safety training; allergen statement wording (the site never promises allergen-free products). Owner to confirm with AHS and the City.
+- ⬜ Insurance (product and general liability) if applicable. **Owner**.
+- ⬜ Tax treatment confirmed by an accountant: GST 5% is a placeholder (`taxValidated` false until confirmed); GST registration number to print on invoices once registered. **Owner / accountant**.
+
+**Real content (owner)**
+- ⬜ Own cake photos replacing the labelled product illustrations and the stock section backgrounds (`lib/stock-images.ts`).
+- ⬜ Menu, sizes, prices, lead times, deposit rules; categories; EN and FR text for each.
+- ⬜ Business details: address, service area, opening hours, policies (EN+FR), site phone and WhatsApp Business number (Canadian), contact email, Interac email.
+
+**Services (test mode first, then live; owner provides access, never in chat)**
+- ⬜ Supabase: test project → `.env.local`; Supabase repository adapter; apply the 5 migrations to the **test** project (with approval); invite the owner account. Later the production project, migrations applied only with explicit approval.
+- ⬜ Stripe: test keys and webhook, then live keys.
+- ⬜ Resend: verified sending domain.
+- ⬜ Meta WhatsApp: Business number (coexistence eligibility), WABA ID, access token; submit the 3 templates in EN and FR from Admin → WhatsApp templates and get them approved; Marketing Messages API onboarding (Cloud API marketing sends end 2027-10-13).
+- ⬜ Vercel AI Gateway key for the assistant; review its instructions in Admin → Settings → Assistant.
+
+**Go-live (owner approval for each step)**
+- ⬜ Domain name and Vercel deployment (production environment variables set in Vercel, never in the repo).
+- ⬜ Backup and restore drill on the Supabase test project (export, restore, check orders and invoices).
+- ⬜ Final browser QA on the live test deployment (EN/FR, phone and desktop), real test order with Stripe test card, reminder and WhatsApp template sends to the owner's own number.
+- ⬜ Switch `APP_MODE=live` and `LIVE_SENDS_ENABLED=true` only after all of the above.
+
 ## Blockers / owner inputs needed
-- Real photos: section backgrounds are licensed stock (atmosphere) and products use labelled placeholders; the owner's own cake photos are needed before launch.
-- Hosted Supabase test project: URL, publishable key, secret key in `.env.local` (never in chat); first owner user invited.
-- Real catalogue, prices, photos, address, hours, policies (French versions too).
-- Tax treatment confirmed by an accountant (GST 5% is a placeholder; `taxValidated` stays false).
-- Stripe account (test mode first), Resend verified domain, Meta WhatsApp Business coexistence eligibility and approved utility + marketing templates in EN and FR.
-- Meta: Cloud API marketing sends end 2027-10-13; the adapter already uses the Marketing Messages API, which needs onboarding on the WABA.
-- Food-business licensing, CASL/privacy review.
+- Every unchecked **owner** / **legal** item in the pre-launch checklist above. Nothing blocks continued work in demo mode.
 
 ## Open decisions
 - None pending. (Translation approach decided 2026-12-20.)
