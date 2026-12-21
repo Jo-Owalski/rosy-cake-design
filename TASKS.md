@@ -109,7 +109,7 @@ Status: ⬜ to do · 🟡 in progress · ✅ done. Items marked **owner** or **l
 - ⬜ Business details: address, service area, opening hours, policies (EN+FR), site phone and WhatsApp Business number (Canadian), contact email, Interac email.
 
 **Services (test mode first, then live; owner provides access, never in chat)**
-- ⬜ Supabase: test project → `.env.local`; Supabase repository adapter; apply the 5 migrations to the **test** project (with approval); invite the owner account. Later the production project, migrations applied only with explicit approval.
+- 🟡 Supabase: project « Rosy Cake Design » in `.env.local`; repository adapter written (branch `feat/supabase-adapter`); ✅ 2026-12-21 the 9 migrations applied with the owner's approval (decision card « Yes, apply them »), `supabase migration list --remote` shows all 9 local = remote, no seed loaded. ⬜ invite the owner account + `admin_profiles` row; ⬜ rename the two public env vars; ⬜ live QA with `APP_MODE=live` (data only, live sends still off).
 - ⬜ Stripe: test keys and webhook, then live keys.
 - ⬜ Resend: verified sending domain.
 - ⬜ Meta WhatsApp: Business number (coexistence eligibility), WABA ID, access token; submit the 3 templates in EN and FR from Admin → WhatsApp templates and get them approved; Marketing Messages API onboarding (Cloud API marketing sends end 2027-10-13).
@@ -128,7 +128,7 @@ Status: ⬜ to do · 🟡 in progress · ✅ done. Items marked **owner** or **l
 - None pending. (Translation approach decided 2026-12-20.)
 
 ## Known limitations
-- Supabase data adapter written on branch `feat/supabase-adapter` (all areas; tested on the demo store and an in-memory fake client, **not yet against Supabase**). Live mode stays off until the migrations are applied with the owner's go-ahead and checked live.
+- Supabase data adapter written on branch `feat/supabase-adapter` (all areas; tested on the demo store and an in-memory fake client, **not yet against Supabase**). Migrations applied to the project on 2026-12-21; the app still runs `APP_MODE=mock` until the owner account is invited and live QA is done.
 - Rate limiting is per-instance memory; mock store is single-process and not for Vercel production.
 - Files from the pre-audit scaffold that no longer exist in the new tree (e.g. `components/SiteChrome.tsx`, `app/admin/login`, `app/admin/(secure)`) need deleting in the App folder; listed in the audit report.
 - `.sync-rosy-src.tgz` at the folder root is a leftover transfer file — safe to delete.

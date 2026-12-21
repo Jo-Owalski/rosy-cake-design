@@ -50,7 +50,8 @@ database: no destructive operations, migrations only with explicit owner approva
   - `readState()` now reads business settings only (typed so), and every admin page reads through `readAdminScope(scope, …)`. Nothing in the app reads the demo JSON store directly any more, except the demo reset (mock mode only).
   - Settings are one row (`business_settings.data`): the last save wins if two people save at the same moment (one owner today).
   - Consent events have no id in the app; their row id is now customer + channel + time + a counter, so two changes in the same millisecond are both kept (found by a flaky test run, fixed and tested).
-- ⬜ CLI dry-run (needs the owner to link the project in their own terminal), then the owner's go-ahead before any `db push`.
+- ✅ 2026-12-21 CLI dry-run (owner linked the project) listed 9 migrations; applied the same day after the owner's go-ahead (`supabase db push --remote`, no seed). `supabase migration list --remote`: 9/9 local = remote.
+- ⬜ Owner invite + `admin_profiles` row · ⬜ rename env vars to the `NEXT_PUBLIC_` names · ⬜ live QA (`APP_MODE=live`, live sends off) and contract tests with `RUN_SUPABASE_TESTS=1`.
 
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL
