@@ -1,3 +1,4 @@
+import { createMockRepos } from "@/lib/db/repos/mock";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { formatCanadianPhone, normalizeCanadianPhone, normalizePhone, phoneFormFields, phoneInput, refineWhatsapp, whatsappInput, whatsappLink } from "@/lib/domain/phone";
@@ -76,7 +77,7 @@ describe("contact numbers", () => {
 
   it("refuses a WhatsApp number another contact already uses", async () => {
     const store = freshStore();
-    await expect(setContactNumbers(store, "con_ava", { phone: "403 555 0101", whatsapp: "+15875550103" }, "owner")).rejects.toThrow("Another contact already uses this WhatsApp number.");
+    await expect(setContactNumbers(createMockRepos(store).contacts, "con_ava", { phone: "403 555 0101", whatsapp: "+15875550103" }, "owner")).rejects.toThrow("Another contact already uses this WhatsApp number.");
   });
 
   it("backfills older demo data: WhatsApp number = phone only where missing", () => {

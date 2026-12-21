@@ -3,12 +3,12 @@ import { Fredoka, Nunito } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { locales, localeTag, ogLocale } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
+import { siteUrl } from "@/lib/seo";
 import "../globals.css";
 
 const display = Fredoka({ variable: "--font-cormorant", subsets: ["latin"], weight: ["500", "600"], display: "swap" });
 const sans = Nunito({ variable: "--font-figtree", subsets: ["latin"], weight: ["400", "600", "700"], display: "swap" });
 
-const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : (process.env.APP_URL ?? "http://localhost:3000");
 
 // Sub-path i18n from the Next.js internationalization guide: every page lives under /[lang].
 export async function generateStaticParams() {
@@ -19,11 +19,14 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = await getDictionary(locale);
   return {
-    metadataBase: new URL(defaultUrl),
+    // Production: APP_URL=https://rosycake.com (canonical links, sitemap, previews); localhost in development.
+    metadataBase: new URL(siteUrl()),
     title: { default: t.meta.title, template: "%s · Rosy Cake Design" },
     description: t.meta.description,
     icons: { icon: "/brand/logo.svg" },
     openGraph: { type: "website", siteName: "Rosy Cake Design", locale: ogLocale[locale], alternateLocale: locales.filter((l) => l !== locale).map((l) => ogLocale[l]) },
+    twitter: { card: "summary_large_image" },
+    manifest: "/manifest.webmanifest",
   };
 }
 

@@ -304,6 +304,8 @@ export interface Campaign {
   body: string;
   /** WhatsApp marketing requires an approved Meta *marketing* template. */
   templateName: string | null;
+  /** Values for {{2}}, {{3}}… of the chosen template ({{1}} is always the customer's first name). */
+  templateParams?: string[];
   segment: { tags: string[] };
   /** Optional French text for contacts whose preferred language is French (English otherwise). */
   fr?: { subject?: string; body?: string };
@@ -360,7 +362,10 @@ export interface DbState {
   whatsappTemplates?: WhatsappTemplateRecord[];
 }
 
-export type WhatsappTemplateKey = "paymentReminder" | "orderUpdate" | "marketing";
+/** The three templates the app sends on its own (fixed purpose, edit only). */
+export type SystemTemplateKey = "paymentReminder" | "orderUpdate" | "marketing";
+/** Plus any number of the owner's own MARKETING templates for promotions and announcements. */
+export type WhatsappTemplateKey = SystemTemplateKey | `custom_${string}`;
 export type WhatsappTemplateStatus = "draft" | "pending" | "approved" | "rejected" | "paused" | "not_checked";
 
 export interface WhatsappTemplateLanguage {
@@ -377,6 +382,8 @@ export interface WhatsappTemplateLanguage {
 
 export interface WhatsappTemplateRecord {
   key: WhatsappTemplateKey;
+  /** Owner's title for a custom template (e.g. "Promo code"); system templates use the dictionary. */
+  label?: string;
   /** Same name in every language; settings.whatsappTemplates[key] is kept equal to it. */
   name: string;
   category: "UTILITY" | "MARKETING";

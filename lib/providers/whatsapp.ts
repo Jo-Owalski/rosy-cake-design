@@ -17,7 +17,8 @@ export interface WhatsAppProvider {
   readonly capabilities: { templates: boolean; media: boolean; echoes: boolean };
   sendText(to: string, body: string): Promise<{ id: string }>;
   /** Utility/transactional templates (allowed outside the 24h customer-service window). */
-  sendTemplate(to: string, template: string, lang: string, params: string[]): Promise<{ id: string }>;
+  /** buttonUrlSuffix fills the dynamic end of the template's URL button (e.g. the pay link token). */
+  sendTemplate(to: string, template: string, lang: string, params: string[], buttonUrlSuffix?: string): Promise<{ id: string }>;
   /** Marketing templates. Meta moves these to the Marketing Messages API (Cloud API marketing sunset announced for 2027-10-13). */
   sendMarketingTemplate(to: string, template: string, lang: string, params: string[]): Promise<{ id: string }>;
   sendMedia(to: string, link: string, kind: "image" | "document", caption: string, filename?: string): Promise<{ id: string }>;
@@ -33,6 +34,8 @@ export interface TemplateSubmission {
   category: "UTILITY" | "MARKETING";
   bodyText: string;
   examples: string[];
+  /** Optional URL button; the url ends with {{1}}, filled per message (Meta requires the domain fixed). */
+  button?: { text: string; url: string; example: string };
 }
 export type MetaTemplateStatus = "pending" | "approved" | "rejected" | "paused" | "not_checked";
 
@@ -129,7 +132,7 @@ export function mockWhatsAppProvider(record: (to: string, body: string) => Promi
     name: "mock",
     capabilities: { templates: true, media: true, echoes: true },
     sendText: async (to, body) => ({ id: await record(to, body) }),
-    sendTemplate: async (to, template, _lang, params) => ({ id: await record(to, `[utility template ${template}] ${params.join(" | ")}`) }),
+    sendTemplate: async (to, template, _lang, params, suffix) => ({ id: await record(to, `[utility template ${template}] ${params.join(" | ")}${suffix ? ` [button …/${suffix}]` : ""}`) }),
     sendMarketingTemplate: async (to, template, _lang, params) => ({ id: await record(to, `[marketing template ${template}] ${params.join(" | ")}`) }),
     sendMedia: async (to, link, kind, caption) => ({ id: await record(to, `[${kind}] ${caption} ${link}`) }),
     downloadMedia: async () => {

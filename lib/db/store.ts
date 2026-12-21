@@ -9,7 +9,17 @@ import { defaultTemplate, TEMPLATE_KEYS } from "@/lib/domain/whatsapp-templates"
  * operate on a copy and are committed only if they succeed, mirroring the SQL RPCs in
  * supabase/migrations. Persisted to MOCK_DATA_DIR/mock-db.json for local demos.
  */
-export class Store {
+/**
+ * What services need from storage: a consistent read and an all-or-nothing transaction. The demo
+ * Store implements it over the JSON file; the Supabase unit of work (lib/db/repos/unit-of-work.ts)
+ * implements it over the rows an operation needs, committed by the commit_changes SQL function.
+ */
+export interface DataStore {
+  read<T>(fn: (s: Readonly<DbState>) => T): T;
+  tx<T>(fn: (s: DbState) => T | Promise<T>): Promise<T>;
+}
+
+export class Store implements DataStore {
   private state: DbState;
   private queue: Promise<unknown> = Promise.resolve();
 

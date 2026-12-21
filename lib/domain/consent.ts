@@ -26,7 +26,9 @@ export function canSend(
   return latest?.status === "granted";
 }
 
-const STOP_WORDS = ["stop", "unsubscribe", "arret", "arrêt", "stopall", "cancel"];
+/** Opt-out keywords in English and French (accents, case and end punctuation ignored). */
+const STOP_WORDS = ["stop", "stopall", "unsubscribe", "cancel", "arret", "desabonner", "desabonnement", "desinscrire"];
 export function isStopMessage(text: string): boolean {
-  return STOP_WORDS.includes(text.trim().toLowerCase());
+  const word = text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s.!?,;:]+$/u, "");
+  return STOP_WORDS.includes(word);
 }

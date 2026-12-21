@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getStore } from "@/lib/db";
+import { newOrderScope, storeFor } from "@/lib/db/repos";
 import { createRequest } from "@/lib/services/orders";
 import { DomainError, newId } from "@/lib/services/common";
 import { checkUpload, MAX_IMAGES } from "@/lib/domain/uploads";
@@ -56,9 +56,10 @@ export async function POST(req: Request) {
     const { whatsappSame: _same, whatsapp: _wa, ...rest } = d;
     void _same;
     void _wa;
-    const res = await createRequest(getStore(), {
+    const whatsapp = whatsappInput(d);
+    const res = await createRequest(await storeFor(await newOrderScope({ ...rest, whatsapp })), {
       ...rest,
-      whatsapp: whatsappInput(d),
+      whatsapp,
       locale,
       marketingEmail: d.marketingEmail === "on",
       media: uploads.map((u) => ({ storageKey: u.key, contentType: u.type, bytes: u.bytes, source: "website" as const })),

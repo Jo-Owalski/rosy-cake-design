@@ -7,7 +7,7 @@
 
 -- ------------------------------------------------------------ categories
 create table categories (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   slug text not null unique,
   name text not null,
   description text not null default '',
@@ -25,14 +25,14 @@ alter table products add constraint products_category_fkey foreign key (category
 
 -- ------------------------------------------------------------ carts (Commerce pattern; prices never stored)
 create table carts (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   updated_at timestamptz not null default now()
 );
 create table cart_lines (
-  id uuid primary key default gen_random_uuid(),
-  cart_id uuid not null references carts(id) on delete cascade,
-  product_id uuid not null references products(id),
-  variant_id uuid not null references variants(id),
+  id text primary key default gen_random_uuid()::text,
+  cart_id text not null references carts(id) on delete cascade,
+  product_id text not null references products(id),
+  variant_id text not null references variants(id),
   quantity int not null check (quantity between 1 and 20),
   flavour text,
   inscription text check (char_length(inscription) <= 60)
@@ -42,8 +42,8 @@ create index on carts (updated_at);
 -- ------------------------------------------------------------ documents
 alter table invoices drop constraint if exists invoices_kind_check;
 alter table invoices add constraint invoices_kind_check check (kind in ('quote','invoice','receipt','final_invoice'));
-alter table invoices add column payment_id uuid references payments(id);
-alter table invoices add column quote_id uuid references quotes(id);
+alter table invoices add column payment_id text references payments(id);
+alter table invoices add column quote_id text references quotes(id);
 alter table invoices add constraint receipt_has_payment check (kind <> 'receipt' or payment_id is not null);
 -- Issued documents are immutable.
 create function forbid_invoice_update() returns trigger language plpgsql as $$
@@ -91,13 +91,13 @@ create policy "self read admin profile" on admin_profiles for select using (user
 
 -- ------------------------------------------------------------ function privileges
 -- SECURITY DEFINER functions are executable by PUBLIC by default in Postgres; lock them down.
-revoke execute on function reserve_capacity(uuid, date, int, int, int) from public, anon, authenticated;
+revoke execute on function reserve_capacity(text, date, int, int, int) from public, anon, authenticated;
 revoke execute on function next_invoice_number(text) from public, anon, authenticated;
-revoke execute on function redeem_promotion(uuid, uuid) from public, anon, authenticated;
+revoke execute on function redeem_promotion(text, text) from public, anon, authenticated;
 revoke execute on function claim_reminder_jobs(date, int) from public, anon, authenticated;
-grant execute on function reserve_capacity(uuid, date, int, int, int) to service_role;
+grant execute on function reserve_capacity(text, date, int, int, int) to service_role;
 grant execute on function next_invoice_number(text) to service_role;
-grant execute on function redeem_promotion(uuid, uuid) to service_role;
+grant execute on function redeem_promotion(text, text) to service_role;
 grant execute on function claim_reminder_jobs(date, int) to service_role;
 revoke execute on function is_admin() from public, anon;
 grant execute on function is_admin() to authenticated;

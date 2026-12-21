@@ -1,4 +1,4 @@
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import type { Contact, Conversation, DbState, Message } from "@/lib/db/types";
 import { isStopMessage } from "@/lib/domain/consent";
 import { localDate } from "@/lib/domain/dates";

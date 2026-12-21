@@ -8,7 +8,8 @@ import { ConfirmForm } from "@/components/admin/confirm-form";
 import { FormDialog } from "@/components/admin/form-dialog";
 import { FormActions, MoneyInput, PercentInput, SubmitButton } from "@/components/admin/fields";
 import { MockNote, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { requireAdmin } from "@/lib/auth/admin";
+import { pageStoreFor } from "@/lib/db/repos";
 import { nextStatuses, ORDER_STATUSES } from "@/lib/domain/orders";
 import { orderBalance } from "@/lib/services/payments";
 import { documentAction, paymentAction, quoteAction, refundAction, transitionAction } from "../../_actions/orders";
@@ -30,7 +31,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const formatLocalDate = (d: string) => formatDay(d, locale);
   const when = (iso: string) => new Date(iso).toLocaleString(localeTag[locale], { timeZone: "America/Edmonton", dateStyle: "medium", timeStyle: "short" });
   const { id } = await params;
-  const d = await readAdmin((s) => {
+  await requireAdmin();
+  const d = (await pageStoreFor({ orderIds: [id], contactConversations: true })).read((s) => {
     const order = s.orders.find((o) => o.id === id);
     if (!order) return null;
     return {

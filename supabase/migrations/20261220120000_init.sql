@@ -2,6 +2,8 @@
 -- Money: integer CAD cents. Rates: basis points. Timestamps: UTC. Local dates: America/Edmonton.
 -- RLS is enabled on every table and denies by default; only published catalogue rows are public.
 -- NOT YET APPLIED to any Supabase project (see TASKS.md).
+-- Revised 2026-12-21 before the first apply: ids are text (the app's prefixed ids, e.g. ord_…,
+-- with gen_random_uuid()::text as default) instead of uuid; unused buckets removed.
 
 create extension if not exists pgcrypto;
 create extension if not exists citext;
@@ -21,7 +23,7 @@ create table integration_settings (
 );
 
 create table encrypted_credentials (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   provider text not null,
   name text not null,
   ciphertext text not null,             -- AES-256-GCM, format v{n}.iv.tag.data
@@ -38,7 +40,7 @@ create table admin_profiles (
 );
 
 create table audit_events (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   at timestamptz not null default now(),
   actor text not null,
   action text not null,
@@ -48,7 +50,7 @@ create table audit_events (
 create index on audit_events (at desc);
 
 create table products (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   slug text not null unique,
   name text not null,
   category text not null check (category in ('cakes','cupcakes','pastries','custom','catering')),
@@ -67,8 +69,8 @@ create table products (
 );
 
 create table variants (
-  id uuid primary key default gen_random_uuid(),
-  product_id uuid not null references products(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  product_id text not null references products(id) on delete cascade,
   label text not null,
   servings text not null default '',
   price_cents int not null check (price_cents >= 0),
@@ -76,8 +78,8 @@ create table variants (
 );
 
 create table product_media (
-  id uuid primary key default gen_random_uuid(),
-  product_id uuid not null references products(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  product_id text not null references products(id) on delete cascade,
   storage_path text not null,
   alt text not null,
   position int not null default 0
@@ -87,7 +89,7 @@ create table blocked_dates (local_date date primary key, reason text);
 create table capacity_overrides (local_date date primary key, capacity int not null check (capacity >= 0));
 
 create table contacts (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   name text not null,
   phone_e164 text unique,
   email citext unique,
@@ -96,11 +98,11 @@ create table contacts (
 );
 
 
-create table contact_tags (contact_id uuid references contacts(id) on delete cascade, tag text not null, primary key (contact_id, tag));
+create table contact_tags (contact_id text references contacts(id) on delete cascade, tag text not null, primary key (contact_id, tag));
 
 create table consent_events (
-  id uuid primary key default gen_random_uuid(),
-  contact_id uuid not null references contacts(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  contact_id text not null references contacts(id) on delete cascade,
   channel text not null check (channel in ('email','whatsapp')),
   status text not null check (status in ('granted','revoked')),
   source text not null,
@@ -110,14 +112,14 @@ create table consent_events (
 create index on consent_events (contact_id, channel, at desc);
 
 create table suppressions (
-  contact_id uuid references contacts(id) on delete cascade,
+  contact_id text references contacts(id) on delete cascade,
   channel text not null check (channel in ('email','whatsapp')),
   at timestamptz not null default now(),
   primary key (contact_id, channel)
 );
 
 create table promotions (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   name text not null,
   code citext unique,
   kind text not null check (kind in ('fixed','percent')),
@@ -125,7 +127,7 @@ create table promotions (
   starts_at timestamptz,
   ends_at timestamptz,
   min_spend_cents int not null default 0,
-  eligible_product_ids uuid[] not null default '{}',
+  eligible_product_ids text[] not null default '{}',
   usage_limit int,
   usage_count int not null default 0,
   active boolean not null default true,
@@ -135,11 +137,11 @@ create table promotions (
 create sequence order_number_seq start 1001;
 
 create table orders (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   number text not null unique default ('RCD-' || nextval('order_number_seq')),
   source text not null check (source in ('website','whatsapp','manual')),
   kind text not null check (kind in ('standard','custom','catering')),
-  contact_id uuid not null references contacts(id),
+  contact_id text not null references contacts(id),
   status text not null check (status in ('requested','quoted','awaiting_deposit','confirmed','in_production','ready','fulfilled','cancelled')),
   payment_status text not null default 'unpaid' check (payment_status in ('unpaid','partial','paid','refunded','disputed')),
   currency text not null default 'CAD' check (currency = 'CAD'),
@@ -152,7 +154,7 @@ create table orders (
   totals jsonb,                         -- immutable snapshot once priced
   deposit_due_at timestamptz,
   balance_due_date date,
-  promotion_id uuid references promotions(id),
+  promotion_id text references promotions(id),
   tracking_token_hash text not null unique,
   needs_reconciliation boolean not null default false,
   created_at timestamptz not null default now(),
@@ -162,10 +164,10 @@ create index on orders (status);
 create index on orders (requested_date);
 
 create table order_items (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references orders(id) on delete cascade,
-  product_id uuid references products(id),
-  variant_id uuid references variants(id),
+  id text primary key default gen_random_uuid()::text,
+  order_id text not null references orders(id) on delete cascade,
+  product_id text references products(id),
+  variant_id text references variants(id),
   name text not null,
   variant_label text,
   flavour text,
@@ -176,8 +178,8 @@ create table order_items (
 );
 
 create table order_media (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references orders(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  order_id text not null references orders(id) on delete cascade,
   storage_path text not null,           -- private bucket
   content_type text not null,
   bytes int not null,
@@ -186,15 +188,15 @@ create table order_media (
 
 create table order_history (
   id bigint generated always as identity primary key,
-  order_id uuid not null references orders(id) on delete cascade,
+  order_id text not null references orders(id) on delete cascade,
   at timestamptz not null default now(),
   actor text not null,
   event text not null
 );
 
 create table quotes (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references orders(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  order_id text not null references orders(id) on delete cascade,
   version int not null,
   lines jsonb not null,
   totals jsonb not null,
@@ -208,8 +210,8 @@ create table quotes (
 );
 
 create table reservations (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references orders(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  order_id text not null references orders(id) on delete cascade,
   local_date date not null,
   units int not null check (units > 0),
   expires_at timestamptz,               -- null = firm
@@ -218,8 +220,8 @@ create table reservations (
 create index on reservations (local_date) where not released;
 
 create table payments (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references orders(id),
+  id text primary key default gen_random_uuid()::text,
+  order_id text not null references orders(id),
   amount_cents int not null check (amount_cents > 0),
   method text not null check (method in ('stripe','interac','cash')),
   state text not null check (state in ('pending','succeeded','failed')),
@@ -231,9 +233,9 @@ create table payments (
 );
 
 create table refunds (
-  id uuid primary key default gen_random_uuid(),
-  order_id uuid not null references orders(id),
-  payment_id uuid not null references payments(id),
+  id text primary key default gen_random_uuid()::text,
+  order_id text not null references orders(id),
+  payment_id text not null references payments(id),
   amount_cents int not null check (amount_cents > 0),
   reason text not null,
   external_id text unique,
@@ -243,9 +245,9 @@ create table refunds (
 create table invoice_counters (year int primary key, last int not null default 0);
 
 create table invoices (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   number text not null unique,
-  order_id uuid not null references orders(id),
+  order_id text not null references orders(id),
   kind text not null check (kind in ('invoice','receipt')),
   snapshot jsonb not null,              -- immutable
   storage_path text,
@@ -253,9 +255,9 @@ create table invoices (
 );
 
 create table reminder_jobs (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   key text not null unique,             -- order:kind:due:offset:channel
-  order_id uuid not null references orders(id) on delete cascade,
+  order_id text not null references orders(id) on delete cascade,
   kind text not null check (kind in ('deposit','balance')),
   channel text not null check (channel in ('email','whatsapp')),
   due_date date not null,
@@ -274,8 +276,8 @@ create table webhook_events (
 );
 
 create table conversations (
-  id uuid primary key default gen_random_uuid(),
-  contact_id uuid not null references contacts(id),
+  id text primary key default gen_random_uuid()::text,
+  contact_id text not null references contacts(id),
   provider text not null default 'meta',
   mode text not null default 'auto' check (mode in ('auto','human')),
   last_inbound_at timestamptz,
@@ -283,8 +285,8 @@ create table conversations (
 );
 
 create table messages (
-  id uuid primary key default gen_random_uuid(),
-  conversation_id uuid not null references conversations(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  conversation_id text not null references conversations(id) on delete cascade,
   direction text not null check (direction in ('in','out')),
   provider_message_id text unique,
   origin text not null check (origin in ('customer','assistant','owner','system','unknown')),
@@ -295,7 +297,7 @@ create table messages (
 );
 
 create table campaigns (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   name text not null,
   channel text not null check (channel in ('email','whatsapp')),
   body text not null,
@@ -303,20 +305,20 @@ create table campaigns (
   created_at timestamptz not null default now()
 );
 create table campaign_recipients (
-  campaign_id uuid references campaigns(id) on delete cascade,
-  contact_id uuid references contacts(id),
+  campaign_id text references campaigns(id) on delete cascade,
+  contact_id text references contacts(id),
   status text not null default 'queued',
   provider_message_id text,
   primary key (campaign_id, contact_id)
 );
 create table promotion_redemptions (
-  promotion_id uuid references promotions(id),
-  order_id uuid references orders(id),
+  promotion_id text references promotions(id),
+  order_id text references orders(id),
   at timestamptz not null default now(),
   primary key (promotion_id, order_id)
 );
 create table outbox_jobs (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   key text not null unique,
   kind text not null,
   payload jsonb not null,
@@ -354,9 +356,9 @@ end $$;
 
 -- ---------------------------------------------------------------- RPCs (transactional invariants)
 -- Atomic capacity hold: serialises on the date with an advisory lock.
-create function reserve_capacity(p_order uuid, p_date date, p_units int, p_hold_minutes int, p_daily_capacity int)
-returns uuid language plpgsql security definer set search_path = public as $$
-declare booked int; cap int; rid uuid;
+create function reserve_capacity(p_order text, p_date date, p_units int, p_hold_minutes int, p_daily_capacity int)
+returns text language plpgsql security definer set search_path = public as $$
+declare booked int; cap int; rid text;
 begin
   perform pg_advisory_xact_lock(hashtext('capacity:' || p_date::text));
   select coalesce((select capacity from capacity_overrides where local_date = p_date), p_daily_capacity) into cap;
@@ -380,7 +382,7 @@ begin
 end $$;
 
 -- Atomic promotion redemption within its usage cap.
-create function redeem_promotion(p_promotion uuid, p_order uuid) returns boolean language plpgsql security definer set search_path = public as $$
+create function redeem_promotion(p_promotion text, p_order text) returns boolean language plpgsql security definer set search_path = public as $$
 begin
   update promotions set usage_count = usage_count + 1
     where id = p_promotion and active and (usage_limit is null or usage_count < usage_limit);
@@ -401,6 +403,4 @@ $$;
 
 revoke execute on function reserve_capacity, next_invoice_number, redeem_promotion, claim_reminder_jobs from public, anon, authenticated;
 
--- Private buckets for customer media and invoices (served with short-lived signed URLs).
-insert into storage.buckets (id, name, public) values ('order-media', 'order-media', false), ('invoices', 'invoices', false), ('product-media', 'product-media', true)
-  on conflict (id) do nothing;
+-- Storage buckets are created in 20261220130000_align_v2.sql ("private" and "catalogue", the names lib/storage uses).

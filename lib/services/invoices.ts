@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib";
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import type { Invoice } from "@/lib/db/types";
 import { documentLabels } from "@/lib/i18n/documents";
 import { fmt, formatMoney } from "@/lib/i18n/format";

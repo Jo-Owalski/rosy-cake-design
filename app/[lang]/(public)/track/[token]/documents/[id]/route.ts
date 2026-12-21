@@ -1,4 +1,4 @@
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import { hashToken } from "@/lib/domain/tokens";
 import { findOrderByTokenHash } from "@/lib/services/orders";
 import { renderInvoicePdf } from "@/lib/services/invoices";
@@ -9,8 +9,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const { token, id } = await params;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!rateLimit(`doc:${ip}`, 30, 60_000)) return new Response("Too many requests", { status: 429 });
-  const found = getStore().read((s) => {
-    const order = findOrderByTokenHash(s, hashToken(token));
+  const hash = hashToken(token);
+  const found = (await storeFor({ trackingHashes: [hash] })).read((s) => {
+    const order = findOrderByTokenHash(s, hash);
     const doc = order && s.invoices.find((i) => i.id === id && i.orderId === order.id);
     return doc ? { doc, demo: s.settings.isDemoData } : null;
   });

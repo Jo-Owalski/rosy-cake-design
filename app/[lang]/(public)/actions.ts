@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { getStore } from "@/lib/db";
+import { newOrderScope, storeFor } from "@/lib/db/repos";
 import { createStandardOrder, acceptQuote, findOrderByTokenHash } from "@/lib/services/orders";
 import { applyWebhookPayment, orderBalance } from "@/lib/services/payments";
 import { clearCart, getCart } from "@/lib/services/cart";
@@ -55,16 +55,17 @@ export async function placeCartOrder(_prev: FormState, form: FormData): Promise<
   if (!rateLimit(`order:${await clientKey()}`, 10, 60_000)) return { error: tr("Too many attempts. Please wait a minute."), values: keep(form) };
   const parsed = checkoutSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), tr(i.message)])), values: keep(form) };
-  const store = getStore();
   const cartId = await cartIdFromCookie();
-  const cart = store.read((s) => getCart(s, cartId));
+  const cartStore = await storeFor({ cartIds: cartId ? [cartId] : [] });
+  const cart = cartStore.read((s) => getCart(s, cartId));
   if (!cart || cart.lines.length === 0) return { error: tr("Your cart is empty.") };
   const d = parsed.data;
   let token: string;
   try {
-    const res = await createStandardOrder(store, {
+    const whatsapp = whatsappInput(d);
+    const res = await createStandardOrder(await storeFor(await newOrderScope({ ...d, whatsapp })), {
       ...d,
-      whatsapp: whatsappInput(d),
+      whatsapp,
       lines: cart.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity, flavour: l.flavour ?? undefined, inscription: l.inscription ?? undefined })),
       marketingEmail: d.marketingEmail === "on",
       marketingWhatsapp: d.marketingWhatsapp === "on",
@@ -75,21 +76,22 @@ export async function placeCartOrder(_prev: FormState, form: FormData): Promise<
     if (e instanceof DomainError) return { error: tr(e.message), values: keep(form) };
     throw e;
   }
-  await clearCart(store, cart.id);
+  await clearCart(cartStore, cart.id);
   await forgetCart();
   redirect(withLocale(locale, `/track/${token}?placed=1`));
 }
 
-function orderForToken(token: string) {
-  return getStore().read((s) => findOrderByTokenHash(s, hashToken(token)));
+async function orderForToken(token: string) {
+  const hash = hashToken(token);
+  return (await storeFor({ trackingHashes: [hash] })).read((s) => findOrderByTokenHash(s, hash));
 }
 
 export async function acceptQuoteAction(token: string, quoteId: string) {
   const locale = await requestLocale();
-  const order = orderForToken(token);
+  const order = await orderForToken(token);
   if (!order) redirect(withLocale(locale, "/track?missing=1"));
   try {
-    await acceptQuote(getStore(), { orderId: order.id, quoteId });
+    await acceptQuote(await storeFor({ orderIds: [order.id] }), { orderId: order.id, quoteId });
   } catch (e) {
     if (e instanceof DomainError) redirect(withLocale(locale, `/track/${token}?error=${encodeURIComponent(translateError(e.message, locale))}`));
     throw e;
@@ -99,15 +101,15 @@ export async function acceptQuoteAction(token: string, quoteId: string) {
 
 /** Hosted checkout for exactly what is due now. Never trusts amounts from the client. */
 export async function startCheckout(token: string) {
-  const store = getStore();
   const locale = await requestLocale();
-  const order = orderForToken(token);
+  const order = await orderForToken(token);
   if (!order) redirect(withLocale(locale, "/track?missing=1"));
+  const store = await storeFor({ orderIds: [order.id] });
   const { dueNowCents } = store.read((s) => orderBalance(s, order.id));
   if (dueNowCents <= 0) redirect(withLocale(locale, `/track/${token}`));
   const contact = store.read((s) => s.contacts.find((c) => c.id === order.contactId));
   const base = env().APP_URL;
-  const session = await getPaymentProvider().createCheckoutSession({
+  const session = await (await getPaymentProvider()).createCheckoutSession({
     orderId: order.id,
     orderNumber: order.number,
     amountCents: dueNowCents,
@@ -126,7 +128,7 @@ export async function completeMockCheckout(sessionId: string, returnUrl: string)
   const locale = await requestLocale();
   const data = verifyMockSession(env().MOCK_WEBHOOK_SECRET, sessionId);
   if (!data) redirect(withLocale(locale, "/track?expired=1"));
-  await applyWebhookPayment(getStore(), { provider: "mock", eventId: sessionId, orderId: data.orderId, amountCents: data.amountCents, currency: "cad", externalId: sessionId });
+  await applyWebhookPayment(await storeFor({ orderIds: [data.orderId], webhookKeys: [`mock:${sessionId}`] }), { provider: "mock", eventId: sessionId, orderId: data.orderId, amountCents: data.amountCents, currency: "cad", externalId: sessionId });
   const safeReturn = returnUrl.startsWith(env().APP_URL) ? returnUrl : withLocale(locale, "/track");
   redirect(safeReturn);
 }

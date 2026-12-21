@@ -1,9 +1,12 @@
 import { readState } from "@/lib/data";
+import { pageMetadata } from "@/lib/seo";
 import { localizeSettings } from "@/lib/i18n/content";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
-  return { title: (await getDictionary()).meta.policies };
+  const locale = await getLocale();
+  const t = await getDictionary(locale);
+  return pageMetadata(locale, "/policies", t.meta.policies, t.meta.policiesDescription);
 }
 
 export default async function Policies() {

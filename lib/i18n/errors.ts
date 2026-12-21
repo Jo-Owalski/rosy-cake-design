@@ -10,6 +10,7 @@ const exact: Record<string, string> = {
   "We are closed on that day.": "Nous sommes fermés ce jour-là.",
   "That date is unavailable.": "Cette date n'est pas disponible.",
   "That date is fully booked. Please choose another date.": "Cette date est complète. Veuillez en choisir une autre.",
+  "Someone else changed this at the same time. Please try again.": "Quelqu'un d'autre a modifié ces données au même moment. Veuillez réessayer.",
   "This promotion is not active.": "Cette promotion n'est pas active.",
   "This promotion has not started yet.": "Cette promotion n'a pas encore commencé.",
   "This promotion has expired.": "Cette promotion est expirée.",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import { credential } from "@/lib/providers";
 import { verifyStripeEvent } from "@/lib/providers/payments/stripe";
 import { applyWebhookPayment } from "@/lib/services/payments";
@@ -10,8 +10,8 @@ import { applyWebhookPayment } from "@/lib/services/payments";
  * Not tested against a real Stripe account yet (no credentials connected).
  */
 export async function POST(req: Request) {
-  const key = credential("STRIPE_SECRET_KEY");
-  const secret = credential("STRIPE_WEBHOOK_SECRET");
+  const key = await credential("STRIPE_SECRET_KEY");
+  const secret = await credential("STRIPE_WEBHOOK_SECRET");
   if (!key || !secret) return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
   const raw = await req.text();
   let event;
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object;
     if (session.payment_status === "paid" && session.metadata?.orderId && session.amount_total) {
-      await applyWebhookPayment(getStore(), {
+      await applyWebhookPayment(await storeFor({ orderIds: [session.metadata.orderId], webhookKeys: [`stripe:${event.id}`] }), {
         provider: "stripe",
         eventId: event.id,
         orderId: session.metadata.orderId,

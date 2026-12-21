@@ -1,4 +1,4 @@
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import type { Locale } from "@/lib/i18n/config";
 import type { DbState, Order, OrderMedia, Quote } from "@/lib/db/types";
 import { checkRequestedDate, addDays, localDate } from "@/lib/domain/dates";

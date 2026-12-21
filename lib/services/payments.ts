@@ -1,4 +1,4 @@
-import type { Store } from "@/lib/db/store";
+import type { DataStore as Store } from "@/lib/db/store";
 import type { DbState } from "@/lib/db/types";
 import { amountDueNow, paidTotal, outstanding, type PaymentMethod } from "@/lib/domain/payments";
 import { audit, DomainError, newId } from "./common";

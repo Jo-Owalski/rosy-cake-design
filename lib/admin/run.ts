@@ -1,9 +1,9 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/admin";
-import { readState } from "@/lib/data";
+import { pageStoreFor, type Scope } from "@/lib/db/repos";
 import { DomainError } from "@/lib/services/common";
 import type { DbState } from "@/lib/db/types";
 import { withLocale } from "@/lib/i18n/config";
@@ -16,7 +16,13 @@ const withParam = (url: string, k: string, v: string) => `${url}${url.includes("
  * Every admin mutation goes through here: re-check authorization, run, map expected
  * errors to a flash message (shown as a toast), revalidate, redirect back.
  */
-export async function runAdmin(back: string, fn: (actor: string) => Promise<unknown>, okMsg: string | ((r: unknown) => string)): Promise<never> {
+export async function runAdmin(
+  back: string,
+  fn: (actor: string) => Promise<unknown>,
+  okMsg: string | ((r: unknown) => string),
+  /** Cache tags to refresh after a successful change (e.g. the public catalogue). */
+  tags: string[] = [],
+): Promise<never> {
   const actor = await requireAdmin();
   const locale = await requestLocale();
   back = withLocale(locale, back);
@@ -32,12 +38,16 @@ export async function runAdmin(back: string, fn: (actor: string) => Promise<unkn
     }
     throw e;
   }
+  tags.forEach((t) => updateTag(t));
   revalidatePath("/[lang]/admin", "layout");
   redirect(withParam(back, "msg", translateAdmin(typeof okMsg === "function" ? okMsg(result) : okMsg, locale)));
 }
 
-/** Every admin page reads through here so authorization is checked per page, not only in the layout. */
-export async function readAdmin<T>(fn: (s: Readonly<DbState>) => T): Promise<T> {
+/**
+ * Every admin page reads through here so authorization is checked per page, not only in the
+ * layout. Only the rows the page needs are read (see lib/db/repos/unit-of-work.ts).
+ */
+export async function readAdminScope<T>(scope: Scope, fn: (s: Readonly<DbState>) => T): Promise<T> {
   await requireAdmin();
-  return readState(fn);
+  return (await pageStoreFor(scope)).read(fn);
 }

@@ -21,6 +21,38 @@ database: no destructive operations, migrations only with explicit owner approva
   `next_invoice_number`, `redeem_promotion`, `claim_reminder_jobs`, an invoice-immutability trigger,
   and three storage buckets (`order-media` private, `invoices` private, `product-media` public).
 
+## Schema audit result (2026-12-21, milestone 1)
+- **Ids are text**, not uuid: the app creates prefixed ids (`ord_…`, `con_…`) inside its services; the unapplied `init` and `align_v2` migrations were revised before the first apply (default `gen_random_uuid()::text`). `admin_profiles.user_id` stays uuid (Supabase Auth).
+- Unused storage buckets removed from `init` (the app uses `private` and `catalogue`, created in `align_v2`).
+- New additive `20261221100000_align_v3.sql`: `products.placeholder_tone`, `product_media.width/height`, `next_order_number()` (order numbers from the database sequence).
+- Everything else in `DbState` already has a home: settings in `business_settings.data` (jsonb, singleton), French overlays in `fr` jsonb columns, contacts with `whatsapp_e164`, quotes/items/history/media as child tables, `whatsapp_templates`. The mock-only `outbox` (recorded fake sends) has no table on purpose.
+- Supabase CLI 3.7.0 pinned as a dev dependency, `supabase/config.jsonc` from `supabase init`. It is used only to push migrations to the hosted project; the local stack is never started.
+
+## Decision and progress
+- 2026-12-21: method B chosen (repositories per business area; the owner asked Claude to decide, for maintainability). A whole-state snapshot adapter was considered and set aside.
+- Layer: `lib/db/repos/types.ts` (interfaces), `mock.ts` (demo JSON store), `supabase.ts` (targeted selects + SQL functions), `index.ts` (`getRepos()` by `APP_MODE`, `pageRepos()` for pages). Business rules move into services that take a repository (`lib/services/catalogue.ts`).
+- Contract tests: each repository suite is a function run against the demo store now and against Supabase once the schema exists (`RUN_SUPABASE_TESTS=1`).
+- ✅ Catalogue (categories, products, sizes, photos): pages, admin and actions use the repository; SQL functions `save_product`, `save_category` (`20261221110000_catalogue_functions.sql`).
+- ✅ Contacts (list, consent read, numbers, tags, import, export): repository + SQL function `save_contacts` (`20261221120000_contacts_functions.sql`). Creating contacts from orders and WhatsApp moves with those areas.
+- ✅ Orders, payments, refunds, documents, reminders (🧪 against an in-memory fake client; not yet against Supabase): a **unit of work** (`lib/db/repos/unit-of-work.ts`) instead of one SQL function per operation, so the tested business rules are not duplicated in SQL:
+  - `storeFor(scope)` loads only the rows an operation needs (the order and its lines, history, quotes, payments, refunds, documents, reminders; the customer and consent; the date's bookings; the promotion; the catalogue when pricing). Reads are paged (PostgREST returns at most 1000 rows) and long id lists are chunked.
+  - The services run unchanged on those rows (`DataStore` interface: `read`, `tx`); the demo store implements the same interface.
+  - `tx()` sends only the changed rows to **one** SQL function, `commit_changes` (`20261221130000_commit_changes.sql`), which writes them in one transaction and re-checks inside the database: order version (`updated_at` moves forward whenever the order or any of its rows changes → a stale write is refused and the operation is re-run on fresh data, up to 3 times), daily capacity per date (advisory lock per date, overrides respected), promotion limits (usage applied as increments), reminder claims (no double send), counters only forward, issued documents insert-only. Unique constraints (order and document numbers) also trigger a re-run.
+  - Pages and actions switched: checkout, quote acceptance, payment (mock and Stripe webhook), custom/catering request API, tracking page and document download, admin orders list and detail, quote, payment, refund, documents, status changes, manual entry, invoice and media routes, reminders cron.
+- ✅ WhatsApp, conversations, campaigns, promotions (🧪 fake client only), same unit of work:
+  - Meta webhook: per inbound message, the sender (by number), their conversation with its messages, their orders, the event key (idempotency) and any message with the same WhatsApp id (echo check). Delivery statuses load only the messages and campaign recipients they name.
+  - The assistant's tools load their own data per call (`LoadData`): catalogue, one date's bookings, the customer's own orders, and what a draft request needs. A tool still cannot reach another customer.
+  - Campaign sending claims each recipient only if it is still queued; the database refuses a claim whose status moved (`expect_recipients`), so two batches never send the same person twice (tested).
+  - A customer's language stays unknown (null) until they choose it or write clearly in one language (`preferred_locale` made nullable in `align_v3`; it was `not null default 'en'`, which would have stopped the assistant from learning it).
+  - Pages: conversations list and detail, campaigns, promotions. The conversations list loads every message to show the last one; a lighter query can come later if volume grows.
+- ✅ Settings, provider keys, WhatsApp templates, carts, dashboard, analytics (🧪 fake client only):
+  - Provider selection is async (`getPaymentProvider()`, `getEmailProvider()`, `getWhatsAppProvider()`, `getWhatsAppTemplateManager()`, `credential()`, `providerModes()`): keys are read once per call from `encrypted_credentials` (still encrypted with `ENCRYPTION_MASTER_KEY`; tested that the table never holds the clear value), then env as before.
+  - `readState()` now reads business settings only (typed so), and every admin page reads through `readAdminScope(scope, …)`. Nothing in the app reads the demo JSON store directly any more, except the demo reset (mock mode only).
+  - Settings are one row (`business_settings.data`): the last save wins if two people save at the same moment (one owner today).
+  - Consent events have no id in the app; their row id is now customer + channel + time + a counter, so two changes in the same millisecond are both kept (found by a flaky test run, fixed and tested).
+- ✅ 2026-12-21 CLI dry-run (owner linked the project) listed 9 migrations; applied the same day after the owner's go-ahead (`supabase db push --remote`, no seed). `supabase migration list --remote`: 9/9 local = remote.
+- ⬜ Owner invite + `admin_profiles` row · ⬜ rename env vars to the `NEXT_PUBLIC_` names · ⬜ live QA (`APP_MODE=live`, live sends off) and contract tests with `RUN_SUPABASE_TESTS=1`.
+
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL
    (the SQL predates i18n, phone/WhatsApp and template work; several later fields live in the
@@ -77,3 +109,9 @@ database: no destructive operations, migrations only with explicit owner approva
 owner, and the files are additive. Before pasting, I finish the schema audit so the alignment
 migration goes in the same session; afterwards I verify every table and policy with read-only REST
 calls. If a second (production) project is added later, switch to option 2 for repeatability.
+
+## Speed (2026-12-21, owner request « lazy loading »)
+- `loading.tsx` skeletons for the storefront and the admin: shown at once on navigation while data loads.
+- Settings read once per request (React `cache`).
+- Public catalogue cached across requests (`'use cache'`, tag `catalogue`, refreshed by `updateTag` on every admin catalogue save and on the demo reset). Display only: cart, checkout and orders always re-read prices and availability from the database.
+- The assistant test console (AI SDK chat client) is loaded only when shown (`next/dynamic`). Images: `next/image` is lazy by default; `priority` only on the hero, the custom-page header and the main product photo.

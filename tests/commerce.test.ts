@@ -1,3 +1,4 @@
+import { createMockRepos } from "@/lib/db/repos/mock";
 import { describe, expect, it } from "vitest";
 import { addToCart, cartView, clearCart, getCart, updateCartLine } from "@/lib/services/cart";
 import { createStandardOrder } from "@/lib/services/orders";
@@ -67,7 +68,7 @@ describe("campaigns respect consent", () => {
   it("contact import inserts only new rows and never grants marketing consent", async () => {
     const store = freshStore();
     const before = store.read((s) => s.consentEvents.length);
-    const n = await commitContactImport(store, "name,phone,email\nAva,403-555-0101,\nNew Person,(403) 262-1234,\n", ["fair"], "owner");
+    const n = await commitContactImport(createMockRepos(store).contacts, "name,phone,email\nAva,403-555-0101,\nNew Person,(403) 262-1234,\n", ["fair"], "owner");
     expect(n).toBe(1);
     expect(store.read((s) => s.contacts.find((c) => c.name === "New Person")!.tags)).toEqual(["fair"]);
     expect(store.read((s) => s.consentEvents.length)).toBe(before);

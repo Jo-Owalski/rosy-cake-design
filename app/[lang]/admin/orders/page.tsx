@@ -12,7 +12,8 @@ import { RowActions, type RowAction } from "@/components/admin/data-table/row-ac
 import { PhoneFields } from "@/components/forms/phone-fields";
 import { FormActions, SubmitButton } from "@/components/admin/fields";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
-import { readAdmin } from "@/lib/admin/run";
+import { requireAdmin } from "@/lib/auth/admin";
+import { pageStoreFor } from "@/lib/db/repos";
 import { addDays, localDate } from "@/lib/domain/dates";
 import { ORDER_STATUSES } from "@/lib/domain/orders";
 import { listOrders, type OrderRow } from "@/lib/services/admin-lists";
@@ -49,7 +50,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   const formatCAD = (c: number) => formatMoney(c, locale);
   const formatLocalDate = (d: string) => formatDay(d, locale);
   const sp = await searchParams;
-  const { list, booked, capacity } = await readAdmin((s) => ({
+  await requireAdmin();
+  const { list, booked, capacity } = (await pageStoreFor({ allOrders: true, contactConversations: true })).read((s) => ({
     list: listOrders(s, sp),
     booked: s.orders.filter((o) => o.status !== "cancelled").map((o) => o.requestedDate),
     capacity: s.settings.dailyCapacity,

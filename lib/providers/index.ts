@@ -1,6 +1,6 @@
 import "server-only";
 import { env, liveSendsAllowed } from "@/lib/config/env";
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import { newId } from "@/lib/services/common";
 import { readCredential } from "@/lib/services/credentials";
 import { mockPaymentProvider } from "./payments/mock";
@@ -17,39 +17,50 @@ import { metaTemplateManager, metaWhatsAppProvider } from "./whatsapp-meta";
  */
 export const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v26.0";
 
-export function credential(name: string): string | undefined {
-  return getStore().read((s) => readCredential(s, name, env().ENCRYPTION_MASTER_KEY));
+/** Reads stored credentials once (encrypted table, then env fallback inside readCredential). */
+async function credentialReader(): Promise<(name: string) => string | undefined> {
+  const store = await storeFor({ credentials: true });
+  const master = env().ENCRYPTION_MASTER_KEY;
+  return (name) => store.read((s) => readCredential(s, name, master));
+}
+
+export async function credential(name: string): Promise<string | undefined> {
+  return (await credentialReader())(name);
 }
 
 async function recordOutbox(channel: "email" | "whatsapp", to: string, subject: string | null, body: string, purpose: "transactional" | "marketing") {
   const id = newId(channel === "email" ? "mockmail" : "wamid.mock");
-  await getStore().tx((s) => {
+  await (await storeFor({})).tx((s) => {
     s.outbox.push({ id, channel, to, subject, body, purpose, provider: "mock", providerMessageId: id, status: "sent", createdAt: new Date().toISOString() });
   });
   return id;
 }
 
-export function getPaymentProvider(): PaymentProvider {
+export async function getPaymentProvider(): Promise<PaymentProvider> {
+  const credential = await credentialReader();
   const key = credential("STRIPE_SECRET_KEY");
   if (liveSendsAllowed() && key) return stripePaymentProvider(key);
   return mockPaymentProvider(env().MOCK_WEBHOOK_SECRET, env().APP_URL);
 }
 
-export function getEmailProvider(purpose: "transactional" | "marketing" = "transactional"): EmailProvider {
+export async function getEmailProvider(purpose: "transactional" | "marketing" = "transactional"): Promise<EmailProvider> {
+  const credential = await credentialReader();
   const key = credential("RESEND_API_KEY");
   const from = credential("EMAIL_FROM");
   if (liveSendsAllowed() && key && from) return resendEmailProvider(key, from);
   return mockEmailProvider((msg) => recordOutbox("email", msg.to, msg.subject, msg.body, purpose));
 }
 
-export function getWhatsAppProvider(): WhatsAppProvider {
+export async function getWhatsAppProvider(): Promise<WhatsAppProvider> {
+  const credential = await credentialReader();
   const token = credential("META_ACCESS_TOKEN");
   const phoneId = credential("META_PHONE_NUMBER_ID");
   if (liveSendsAllowed() && token && phoneId) return metaWhatsAppProvider({ accessToken: token, phoneNumberId: phoneId, graphVersion: META_GRAPH_VERSION });
   return mockWhatsAppProvider((to, body) => recordOutbox("whatsapp", to, null, body, body.startsWith("[marketing") ? "marketing" : "transactional"));
 }
 
-export function providerModes() {
+export async function providerModes() {
+  const credential = await credentialReader();
   const live = liveSendsAllowed();
   return {
     stripe: live && credential("STRIPE_SECRET_KEY") ? "live" : "mock",
@@ -69,7 +80,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message.slice(0, 160) : 
  */
 export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gateway", () => Promise<Health>> = {
   async stripe() {
-    const key = credential("STRIPE_SECRET_KEY");
+    const key = await credential("STRIPE_SECRET_KEY");
     if (!key) return missing("STRIPE_SECRET_KEY");
     try {
       const { default: Stripe } = await import("stripe");
@@ -80,7 +91,7 @@ export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gat
     }
   },
   async resend() {
-    const key = credential("RESEND_API_KEY");
+    const key = await credential("RESEND_API_KEY");
     if (!key) return missing("RESEND_API_KEY");
     try {
       const { Resend } = await import("resend");
@@ -91,8 +102,8 @@ export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gat
     }
   },
   async meta() {
-    const token = credential("META_ACCESS_TOKEN");
-    const phoneId = credential("META_PHONE_NUMBER_ID");
+    const token = await credential("META_ACCESS_TOKEN");
+    const phoneId = await credential("META_PHONE_NUMBER_ID");
     if (!token || !phoneId) return missing("META_ACCESS_TOKEN / META_PHONE_NUMBER_ID");
     try {
       return await metaWhatsAppProvider({ accessToken: token, phoneNumberId: phoneId, graphVersion: META_GRAPH_VERSION }).healthCheck();
@@ -101,7 +112,7 @@ export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gat
     }
   },
   async ai_gateway() {
-    const key = credential("AI_GATEWAY_API_KEY");
+    const key = await credential("AI_GATEWAY_API_KEY");
     if (!key) return missing("AI_GATEWAY_API_KEY");
     try {
       const { createGateway } = await import("ai");
@@ -118,7 +129,8 @@ export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gat
  * rule as sending (APP_MODE=live + LIVE_SENDS_ENABLED + credentials, including META_WABA_ID);
  * otherwise the mock, which contacts no one.
  */
-export function getWhatsAppTemplateManager(): WhatsAppTemplateManager {
+export async function getWhatsAppTemplateManager(): Promise<WhatsAppTemplateManager> {
+  const credential = await credentialReader();
   const token = credential("META_ACCESS_TOKEN");
   const wabaId = credential("META_WABA_ID");
   if (liveSendsAllowed() && token && wabaId) return metaTemplateManager({ accessToken: token, wabaId, graphVersion: META_GRAPH_VERSION });
