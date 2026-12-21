@@ -46,7 +46,7 @@ CHROME_PATH="C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" BASE_UR
 4. Optional fictional catalogue for the test project: run `supabase/seed.sql` in the SQL Editor.
 5. **Authentication → Users → Invite user** for the owner, then in SQL Editor:
    `insert into admin_profiles (user_id) values ('<the user's uuid>');`
-6. As soon as the two public Supabase values are set, `/admin` uses Supabase Auth (the demo password stops working). Keep `APP_MODE=mock` until the Supabase repository adapter lands (tracked in `TASKS.md`). The app refuses to start the data layer in live mode before that.
+6. As soon as the two public Supabase values are set, `/admin` uses Supabase Auth (the demo password stops working). Keep `APP_MODE=mock` until the migrations are applied (with the owner's go-ahead) and checked: every read and write goes through `lib/db/repos` (Supabase in live mode, the demo JSON store in mock mode); see `docs/SUPABASE-ADAPTER-PLAN.md`.
 
 ## Changing things without code
 

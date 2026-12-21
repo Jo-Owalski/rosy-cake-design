@@ -13,7 +13,7 @@ import { DataTableToolbar } from "@/components/admin/data-table/toolbar";
 import { Pagination, SortHeader, TableEmpty } from "@/components/admin/data-table/parts";
 import { RowActions, type RowAction } from "@/components/admin/data-table/row-actions";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { pageRepos } from "@/lib/db/repos";
 import { listContacts, previewContactImport, type ConsentInfo, type ContactRow, type ImportRow } from "@/lib/services/contacts";
 import { commitImportAction, contactNumbersAction, previewImportAction, tagsAction } from "../_actions/customers";
@@ -93,7 +93,7 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
   const a = await getAdminDictionary(locale);
   const t = a.contacts;
   // Contacts and consent come from the contacts repository; order counts and conversations from their areas.
-  const { orders, conversations } = await readAdmin((s) => ({ orders: s.orders, conversations: s.conversations }));
+  const { orders, conversations } = await readAdminScope({ allOrders: true, allConversations: "without-messages" }, (s) => ({ orders: s.orders, conversations: s.conversations }));
   const repo = (await pageRepos()).contacts;
   const [contacts, consent] = await Promise.all([repo.listContacts(), repo.listConsent()]);
   const source = { contacts, ...consent, orders, conversations };

@@ -109,7 +109,7 @@ export async function startCheckout(token: string) {
   if (dueNowCents <= 0) redirect(withLocale(locale, `/track/${token}`));
   const contact = store.read((s) => s.contacts.find((c) => c.id === order.contactId));
   const base = env().APP_URL;
-  const session = await getPaymentProvider().createCheckoutSession({
+  const session = await (await getPaymentProvider()).createCheckoutSession({
     orderId: order.id,
     orderNumber: order.number,
     amountCents: dueNowCents,

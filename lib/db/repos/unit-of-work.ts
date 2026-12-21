@@ -121,7 +121,8 @@ export type Scope = {
   allContacts?: boolean;
   // Conversations
   conversationIds?: string[];
-  allConversations?: boolean;
+  /** Every conversation, with its messages unless "without-messages". */
+  allConversations?: boolean | "without-messages";
   /** The conversation of each loaded contact; with messages only when "with-messages". */
   contactConversations?: boolean | "with-messages";
   /** Messages and campaign recipients with these WhatsApp message ids (delivery statuses, echoes). */
@@ -228,7 +229,7 @@ export async function loadScope(db: SupabaseClient, scope: Scope): Promise<DbSta
   // Conversations asked for directly (with their messages).
   if (scope.allConversations) {
     add("conversations", await run("conversations"));
-    add("messages", await run("messages"));
+    if (scope.allConversations !== "without-messages") add("messages", await run("messages"));
   } else if (scope.conversationIds?.length) {
     add("conversations", await where("conversations", "id", scope.conversationIds));
     add("messages", await where("messages", "conversation_id", scope.conversationIds));

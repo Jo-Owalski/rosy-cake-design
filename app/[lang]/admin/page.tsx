@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, PageHeader, StatusBadge } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { requireAdmin } from "@/lib/auth/admin";
 import { addDays, localDate } from "@/lib/domain/dates";
 import { orderBalance } from "@/lib/services/payments";
@@ -22,7 +22,7 @@ export default async function Overview() {
   const formatLocalDate = (d: string) => formatDay(d, locale);
   await requireAdmin(); // dynamic (cookies) before reading the clock
   const today = localDate();
-  const d = await readAdmin((s) => {
+  const d = await readAdminScope({ allOrders: true, allConversations: "without-messages" }, (s) => {
     const live = s.orders.filter((o) => o.status !== "cancelled");
     const withBal = live.map((o) => ({ o, b: orderBalance(s, o.id), c: s.contacts.find((c) => c.id === o.contactId)! }));
     const month = today.slice(0, 7);

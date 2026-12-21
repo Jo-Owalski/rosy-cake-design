@@ -12,7 +12,7 @@ import { putObject } from "@/lib/storage";
 /** Subscription challenge (GET). */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const verify = credential("META_VERIFY_TOKEN");
+  const verify = await credential("META_VERIFY_TOKEN");
   if (verify && url.searchParams.get("hub.mode") === "subscribe" && safeEqual(url.searchParams.get("hub.verify_token") ?? "", verify)) {
     return new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 });
   }
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
  * Not tested against Meta yet: needs a WhatsApp Business account and app secret.
  */
 export async function POST(req: Request) {
-  const appSecret = credential("META_APP_SECRET");
+  const appSecret = await credential("META_APP_SECRET");
   if (!appSecret) return NextResponse.json({ error: "WhatsApp not configured" }, { status: 503 });
   const raw = await req.text();
   if (!verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"), appSecret)) return new Response("Invalid signature", { status: 401 });
@@ -40,8 +40,8 @@ export async function POST(req: Request) {
   const statuses = normalizeMetaStatuses(payload);
 
   after(async () => {
-    const provider = getWhatsAppProvider();
-    const gatewayKey = credential("AI_GATEWAY_API_KEY");
+    const provider = await getWhatsAppProvider();
+    const gatewayKey = await credential("AI_GATEWAY_API_KEY");
     if (statuses.length) await applyStatuses(await storeFor({ providerMessageIds: statuses.map((st) => st.providerMessageId) }), statuses);
     for (const msg of inbound) {
       try {

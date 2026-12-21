@@ -1,6 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader, StatusBadge } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { analytics } from "@/lib/services/analytics";
 import { localeTag } from "@/lib/i18n/config";
 import { fmt, formatMoney } from "@/lib/i18n/format";
@@ -29,7 +29,7 @@ function Bars({ rows, format }: { rows: { label: string; value: number }[]; form
 }
 
 export default async function Analytics() {
-  const a = await readAdmin((s) => analytics(s));
+  const a = await readAdminScope({ allOrders: true }, (s) => analytics(s));
   const locale = await getLocale();
   const dict = await getAdminDictionary(locale);
   const t = dict.analytics;

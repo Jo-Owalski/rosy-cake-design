@@ -45,7 +45,12 @@ database: no destructive operations, migrations only with explicit owner approva
   - Campaign sending claims each recipient only if it is still queued; the database refuses a claim whose status moved (`expect_recipients`), so two batches never send the same person twice (tested).
   - A customer's language stays unknown (null) until they choose it or write clearly in one language (`preferred_locale` made nullable in `align_v3`; it was `not null default 'en'`, which would have stopped the assistant from learning it).
   - Pages: conversations list and detail, campaigns, promotions. The conversations list loads every message to show the last one; a lighter query can come later if volume grows.
-- ⬜ Settings, credentials, WhatsApp templates, carts, dashboard, analytics, demo reset · ⬜ CLI dry-run.
+- ✅ Settings, provider keys, WhatsApp templates, carts, dashboard, analytics (🧪 fake client only):
+  - Provider selection is async (`getPaymentProvider()`, `getEmailProvider()`, `getWhatsAppProvider()`, `getWhatsAppTemplateManager()`, `credential()`, `providerModes()`): keys are read once per call from `encrypted_credentials` (still encrypted with `ENCRYPTION_MASTER_KEY`; tested that the table never holds the clear value), then env as before.
+  - `readState()` now reads business settings only (typed so), and every admin page reads through `readAdminScope(scope, …)`. Nothing in the app reads the demo JSON store directly any more, except the demo reset (mock mode only).
+  - Settings are one row (`business_settings.data`): the last save wins if two people save at the same moment (one owner today).
+  - Consent events have no id in the app; their row id is now customer + channel + time + a counter, so two changes in the same millisecond are both kept (found by a flaky test run, fixed and tested).
+- ⬜ CLI dry-run (needs the owner to link the project in their own terminal), then the owner's go-ahead before any `db push`.
 
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL

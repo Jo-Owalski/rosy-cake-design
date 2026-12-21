@@ -8,7 +8,7 @@ import { ConfirmForm } from "@/components/admin/confirm-form";
 import { PhoneInput } from "@/components/forms/phone-input";
 import { FormActions, MoneyInput, PercentInput, SubmitButton, SwitchField } from "@/components/admin/fields";
 import { MockNote, PageHeader, selectClass } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { assistantModels } from "@/lib/ai/models";
 import { env } from "@/lib/config/env";
 import { CREDENTIAL_FIELDS } from "@/lib/services/credentials";
@@ -35,8 +35,8 @@ function F({ id, label, children, className }: { id: string; label: string; chil
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const { s, creds } = await readAdmin((st) => ({ s: st.settings, creds: st.credentials.map((c) => ({ provider: c.provider, name: c.name, last4: c.last4, rotatedAt: c.rotatedAt })) }));
-  const modes = providerModes();
+  const { s, creds } = await readAdminScope({ credentials: true }, (st) => ({ s: st.settings, creds: st.credentials.map((c) => ({ provider: c.provider, name: c.name, last4: c.last4, rotatedAt: c.rotatedAt })) }));
+  const modes = await providerModes();
   const active = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "business";
   const masterKeySet = Boolean(env().ENCRYPTION_MASTER_KEY);
   const locale = await getLocale();

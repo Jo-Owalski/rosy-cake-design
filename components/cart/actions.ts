@@ -5,7 +5,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import { addToCart, updateCartLine } from "@/lib/services/cart";
 import { DomainError } from "@/lib/services/common";
 import { requestLocale, translateError } from "@/lib/i18n/server";
@@ -26,7 +26,8 @@ export async function addItem(_prev: string | undefined, form: FormData): Promis
   if (!parsed.success) return translateError("Please choose a size.", locale);
   const jar = await cookies();
   try {
-    const id = await addToCart(getStore(), jar.get(CART_COOKIE)?.value, parsed.data);
+    const current = jar.get(CART_COOKIE)?.value;
+    const id = await addToCart(await storeFor({ cartIds: current ? [current] : [], catalogue: true }), current, parsed.data);
     jar.set(CART_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 });
   } catch (e) {
     return translateError(e instanceof DomainError ? e.message : "Could not add to cart.", locale);
@@ -38,7 +39,7 @@ export async function addItem(_prev: string | undefined, form: FormData): Promis
 export async function setLineQuantity(lineId: string, quantity: number) {
   const id = (await cookies()).get(CART_COOKIE)?.value;
   if (!id) return;
-  await updateCartLine(getStore(), id, lineId, quantity);
+  await updateCartLine(await storeFor({ cartIds: [id] }), id, lineId, quantity);
   revalidatePath("/", "layout");
 }
 

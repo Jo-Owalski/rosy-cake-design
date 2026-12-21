@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/admin";
-import { readState } from "@/lib/data";
 import { pageStoreFor, type Scope } from "@/lib/db/repos";
 import { DomainError } from "@/lib/services/common";
 import type { DbState } from "@/lib/db/types";
@@ -37,13 +36,10 @@ export async function runAdmin(back: string, fn: (actor: string) => Promise<unkn
   redirect(withParam(back, "msg", translateAdmin(typeof okMsg === "function" ? okMsg(result) : okMsg, locale)));
 }
 
-/** Every admin page reads through here so authorization is checked per page, not only in the layout. */
-export async function readAdmin<T>(fn: (s: Readonly<DbState>) => T): Promise<T> {
-  await requireAdmin();
-  return readState(fn);
-}
-
-/** Like readAdmin, but reads only the rows the page needs (see lib/db/repos/unit-of-work.ts). */
+/**
+ * Every admin page reads through here so authorization is checked per page, not only in the
+ * layout. Only the rows the page needs are read (see lib/db/repos/unit-of-work.ts).
+ */
 export async function readAdminScope<T>(scope: Scope, fn: (s: Readonly<DbState>) => T): Promise<T> {
   await requireAdmin();
   return (await pageStoreFor(scope)).read(fn);

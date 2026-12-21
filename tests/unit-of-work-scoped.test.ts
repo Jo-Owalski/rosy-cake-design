@@ -7,6 +7,8 @@ import { issueDocument } from "@/lib/services/invoices";
 import { handleInbound } from "@/lib/services/conversations";
 import { audience, queueCampaign, saveCampaign, sendCampaignBatch } from "@/lib/services/campaigns";
 import { mockWhatsAppProvider } from "@/lib/providers/whatsapp";
+import { readCredential, setCredential } from "@/lib/services/credentials";
+import { addToCart, getCart } from "@/lib/services/cart";
 import { fakeSupabase } from "./fake-supabase";
 import { freshStore, openDate, baseOrder, NOW } from "./helpers";
 
@@ -128,5 +130,26 @@ describe("scoped unit of work: WhatsApp and campaigns (fake client)", () => {
     await Promise.all([sendCampaignBatch(b1, senders), sendCampaignBatch(b2, senders)]);
     expect(sent.length).toBe(count);
     expect(new Set(sent).size).toBe(count);
+  });
+});
+
+describe("scoped unit of work: settings, keys, carts (fake client)", () => {
+  it("a stored key is encrypted in the table and reads back; settings and cart round-trip", async () => {
+    const { fake } = setup();
+    const master = Buffer.alloc(32, 7).toString("base64");
+    await (await scopedStore(fake.client, { credentials: true })).tx((s) => setCredential(s, "stripe", "STRIPE_SECRET_KEY", "sk_test_abcdef123456", master, "owner"));
+    expect(JSON.stringify(fake.tables.encrypted_credentials)).not.toContain("sk_test_abcdef123456");
+    const keys = await scopedStore(fake.client, { credentials: true });
+    expect(keys.read((s) => readCredential(s, "STRIPE_SECRET_KEY", master))).toBe("sk_test_abcdef123456");
+
+    await (await scopedStore(fake.client, {})).tx((s) => void (s.settings.dailyCapacity = 9));
+    expect((await scopedStore(fake.client, {})).read((s) => s.settings.dailyCapacity)).toBe(9);
+
+    const id = await addToCart(await scopedStore(fake.client, { catalogue: true }), undefined, { productId: "prd_vanilla", variantId: "var_vanilla_6", quantity: 2 });
+    await addToCart(await scopedStore(fake.client, { catalogue: true, cartIds: [id] }), id, { productId: "prd_vanilla", variantId: "var_vanilla_6", quantity: 1 });
+    const cart = (await scopedStore(fake.client, { cartIds: [id] })).read((s) => getCart(s, id))!;
+    expect(cart.lines).toHaveLength(1);
+    expect(cart.lines[0].quantity).toBe(3);
+    expect(fake.tables.carts).toHaveLength(1);
   });
 });

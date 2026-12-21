@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   if (!messages.length) return Response.json({ error: "No messages" }, { status: 400 });
   const settings = (await storeFor({})).read((s) => s.settings);
   const result = streamText({
-    model: getAssistantModel(settings.ai.model, credential("AI_GATEWAY_API_KEY")),
+    model: getAssistantModel(settings.ai.model, await credential("AI_GATEWAY_API_KEY")),
     instructions: assistantInstructions(settings),
     messages: await convertToModelMessages(messages),
     tools: assistantTools(storeFor, { contactId: "sandbox", conversationId: "sandbox", mode: "sandbox", onHumanReview: async () => {} }),

@@ -53,3 +53,17 @@ describe("unit of work: diff between before and after an operation", () => {
     expect(() => diffStates(store.read((s) => s), tampered, NOW)).toThrow("immutable");
   });
 });
+
+describe("unit of work: consent history", () => {
+  it("two consent changes in the same millisecond are both kept", async () => {
+    const store = freshStore();
+    const before = store.read((s) => s);
+    const at = NOW.toISOString();
+    await store.tx((s) => {
+      s.consentEvents.push({ contactId: "con_ava", channel: "email", status: "revoked", source: "a", evidence: "a", at });
+      s.consentEvents.push({ contactId: "con_ava", channel: "email", status: "granted", source: "b", evidence: "b", at });
+    });
+    const c = diffStates(before, store.read((s) => s), NOW);
+    expect(c.upserts.consent_events?.map((r) => r.status)).toEqual(["revoked", "granted"]);
+  });
+});

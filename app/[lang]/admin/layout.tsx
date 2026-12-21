@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 async function ModeLabel() {
   await connection();
   const a = await getAdminDictionary();
-  const modes = providerModes();
+  const modes = await providerModes();
   const live = env().APP_MODE === "live";
   return <span className="text-xs text-muted-foreground">{live ? a.layout.live : a.layout.mock} · {fmt(a.layout.modes, modes)}</span>;
 }

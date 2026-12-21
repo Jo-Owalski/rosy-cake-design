@@ -10,8 +10,8 @@ import { applyWebhookPayment } from "@/lib/services/payments";
  * Not tested against a real Stripe account yet (no credentials connected).
  */
 export async function POST(req: Request) {
-  const key = credential("STRIPE_SECRET_KEY");
-  const secret = credential("STRIPE_WEBHOOK_SECRET");
+  const key = await credential("STRIPE_SECRET_KEY");
+  const secret = await credential("STRIPE_WEBHOOK_SECRET");
   if (!key || !secret) return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
   const raw = await req.text();
   let event;

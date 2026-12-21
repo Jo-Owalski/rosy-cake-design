@@ -1,12 +1,15 @@
 import "server-only";
 import { connection } from "next/server";
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import type { DbState } from "@/lib/db/types";
 
-/** Per-request read of the store (opts the route into dynamic rendering). */
-export async function readState<T>(fn: (s: Readonly<DbState>) => T): Promise<T> {
+/**
+ * Per-request read of the business settings (opts the route into dynamic rendering). Only
+ * settings and counters are loaded: other data comes from the repositories or storeFor().
+ */
+export async function readState<T>(fn: (s: Readonly<Pick<DbState, "settings">>) => T): Promise<T> {
   await connection();
-  return getStore().read(fn);
+  return (await storeFor({})).read(fn);
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;

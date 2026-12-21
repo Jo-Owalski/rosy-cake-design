@@ -53,7 +53,15 @@ export function stateToRows(st: DbState): Tables {
     t.contacts.push({ id: c.id, name: c.name, phone_e164: c.phoneE164, whatsapp_e164: nul(c.whatsappE164), email: c.email, created_at: c.createdAt, preferred_locale: c.preferredLocale ?? null });
     for (const tag of c.tags) t.contact_tags.push({ contact_id: c.id, tag });
   }
-  st.consentEvents.forEach((e) => t.consent_events.push({ id: `ce:${e.contactId}:${e.channel}:${e.status}:${e.at}`, contact_id: e.contactId, channel: e.channel, status: e.status, source: e.source, evidence: e.evidence, at: e.at }));
+  // Consent events are append-only and have no id in the app: the id is the customer, channel and
+  // time, plus a counter for events recorded in the same millisecond (stable across loads).
+  const sameInstant = new Map<string, number>();
+  st.consentEvents.forEach((e) => {
+    const base = `ce:${e.contactId}:${e.channel}:${e.at}`;
+    const n = sameInstant.get(base) ?? 0;
+    sameInstant.set(base, n + 1);
+    t.consent_events.push({ id: `${base}:${String(n).padStart(3, "0")}`, contact_id: e.contactId, channel: e.channel, status: e.status, source: e.source, evidence: e.evidence, at: e.at });
+  });
   for (const x of st.suppressions) t.suppressions.push({ contact_id: x.contactId, channel: x.channel, at: x.at });
   for (const p of st.promotions) {
     t.promotions.push({ id: p.id, name: p.name, code: p.code, kind: p.kind, value: p.value, starts_at: p.startsAt, ends_at: p.endsAt, min_spend_cents: p.minSpendCents, eligible_product_ids: p.eligibleProductIds, usage_limit: p.usageLimit, usage_count: p.usageCount, active: p.active, show_on_storefront: p.showOnStorefront });

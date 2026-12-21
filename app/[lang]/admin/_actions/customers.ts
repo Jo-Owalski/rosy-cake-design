@@ -24,7 +24,7 @@ export async function takeoverAction(conversationId: string, mode: "auto" | "hum
 export async function ownerReplyAction(conversationId: string, form: FormData) {
   return runAdmin(
     `/admin/conversations/${conversationId}`,
-    async (actor) => sendOwnerMessage(await storeFor({ conversationIds: [conversationId] }), getWhatsAppProvider(), conversationId, String(form.get("body") ?? ""), actor),
+    async (actor) => sendOwnerMessage(await storeFor({ conversationIds: [conversationId] }), await getWhatsAppProvider(), conversationId, String(form.get("body") ?? ""), actor),
     (r) => ((r as { usedTemplate: boolean }).usedTemplate ? "Outside the 24-hour window: sent as your approved template." : "Message sent."),
   );
 }
@@ -80,7 +80,7 @@ export async function testCampaignAction(campaignId: string) {
     if (!c) throw new DomainError("Campaign not found");
     if (c.channel !== "email") throw new DomainError("Test sends are available for email campaigns. Test WhatsApp templates from Meta's template manager.");
     if (!to) throw new DomainError("Set the owner notification email in Settings first.");
-    await getEmailProvider("marketing").send({ to, subject: `[TEST] ${c.subject}`, body: c.body });
+    await (await getEmailProvider("marketing")).send({ to, subject: `[TEST] ${c.subject}`, body: c.body });
     await store.tx((s) => audit(s, actor, "campaign.test", c.id, {}));
   }, "Test sent to your notification email");
 }

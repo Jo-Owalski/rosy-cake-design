@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ConfirmForm } from "@/components/admin/confirm-form";
 import { FormDialog } from "@/components/admin/form-dialog";
 import { PageHeader } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { TEMPLATE_KEYS, TEMPLATE_LOCALES, templateVariables } from "@/lib/domain/whatsapp-templates";
 import type { WhatsappTemplateRecord, WhatsappTemplateStatus } from "@/lib/db/types";
 import { templateRecord } from "@/lib/services/whatsapp-templates";
@@ -87,7 +87,7 @@ export default async function WhatsappTemplates() {
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
   const t = a.templates;
-  const records = await readAdmin((s) => TEMPLATE_KEYS.map((k) => templateRecord(s, k)));
+  const records = await readAdminScope({ whatsappTemplates: true }, (s) => TEMPLATE_KEYS.map((k) => templateRecord(s, k)));
   const date = (iso: string | null) => (iso ? formatInstantDate(iso, locale) : t.never);
   return (
     <>

@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { runAdmin } from "@/lib/admin/run";
 import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
+import type { DbState } from "@/lib/db/types";
 import { env } from "@/lib/config/env";
 import { audit, DomainError } from "@/lib/services/common";
 import { CREDENTIAL_FIELDS, setCredential } from "@/lib/services/credentials";
@@ -16,8 +18,8 @@ import type { NotificationEvent, StoredCredential } from "@/lib/db/types";
 
 const back = (tab: string) => `/admin/settings?tab=${tab}`;
 const on = (form: FormData, k: string) => form.get(k) === "on";
-const save = (tab: string, actor: string, fn: Parameters<ReturnType<typeof getStore>["tx"]>[0]) =>
-  getStore().tx((s) => {
+const save = async (tab: string, actor: string, fn: (s: DbState) => void) =>
+  (await storeFor({})).tx((s) => {
     fn(s);
     audit(s, actor, "settings.update", tab, {});
   });
@@ -158,17 +160,17 @@ const checkKey = (key: string): TemplateKey => {
 export async function saveWhatsappTemplateAction(key: TemplateKey, form: FormData) {
   return runAdmin("/admin/whatsapp-templates", async (actor) => {
     const d = templateSchema.parse(Object.fromEntries(form));
-    await saveTemplate(getStore(), checkKey(key), { name: d.name, languages: { en: { body: d.en_body, examples: examples(form, "en") }, fr: { body: d.fr_body, examples: examples(form, "fr") } } }, actor);
+    await saveTemplate(await storeFor({ whatsappTemplates: true }), checkKey(key), { name: d.name, languages: { en: { body: d.en_body, examples: examples(form, "en") }, fr: { body: d.fr_body, examples: examples(form, "fr") } } }, actor);
   }, "Template saved");
 }
 
 /** Explicit owner click only. In mock mode nothing leaves the app. */
 export async function submitWhatsappTemplateAction(key: TemplateKey) {
-  return runAdmin("/admin/whatsapp-templates", (actor) => submitTemplate(getStore(), getWhatsAppTemplateManager(), checkKey(key), actor), "Template submitted for review");
+  return runAdmin("/admin/whatsapp-templates", async (actor) => submitTemplate(await storeFor({ whatsappTemplates: true }), await getWhatsAppTemplateManager(), checkKey(key), actor), "Template submitted for review");
 }
 
 export async function refreshWhatsappTemplateAction(key: TemplateKey) {
-  return runAdmin("/admin/whatsapp-templates", (actor) => refreshTemplateStatus(getStore(), getWhatsAppTemplateManager(), checkKey(key), actor), "Template status updated");
+  return runAdmin("/admin/whatsapp-templates", async (actor) => refreshTemplateStatus(await storeFor({ whatsappTemplates: true }), await getWhatsAppTemplateManager(), checkKey(key), actor), "Template status updated");
 }
 
 export async function saveAiAction(form: FormData) {
@@ -192,7 +194,7 @@ export async function saveCredentialAction(provider: StoredCredential["provider"
     const names = CREDENTIAL_FIELDS[provider] as readonly string[];
     const entries = names.map((n) => [n, String(form.get(n) ?? "").trim()] as const).filter(([, v]) => v);
     if (!entries.length) throw new DomainError("Enter at least one value to save.");
-    await getStore().tx((s) => entries.forEach(([n, v]) => setCredential(s, provider, n, v, master, actor)));
+    await (await storeFor({ credentials: true })).tx((s) => entries.forEach(([n, v]) => setCredential(s, provider, n, v, master, actor)));
   }, "Saved and encrypted. Values are masked from now on.");
 }
 
@@ -208,7 +210,7 @@ export async function testConnectionAction(provider: StoredCredential["provider"
 export async function resetDemoAction() {
   return runAdmin(back("business"), async (actor) => {
     if (env().APP_MODE !== "mock") throw new DomainError("Reset is only available in mock mode.");
-    getStore().reset(seedState());
+    getStore().reset(seedState()); // demo JSON store only (refused above outside mock mode)
     await getStore().tx((s) => audit(s, actor, "demo.reset", "store", {}));
   }, "Demo data reset");
 }
