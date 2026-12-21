@@ -10,7 +10,19 @@ export interface CheckoutRequest {
   locale?: "en" | "fr";
 }
 
+export interface RefundRequest {
+  /** Our payment's provider ids: the Checkout Session id and, when known, the PaymentIntent id. */
+  sessionId: string;
+  paymentIntentId?: string | null;
+  amountCents: number;
+  orderId: string;
+  /** Same key for the same refund attempt: a double click never refunds twice. */
+  idempotencyKey: string;
+}
+
 export interface PaymentProvider {
   readonly name: "mock" | "stripe";
   createCheckoutSession(req: CheckoutRequest): Promise<{ url: string; sessionId: string }>;
+  /** Sends a refund to the provider; the ledger is written only after it succeeds. */
+  refund(req: RefundRequest): Promise<{ id: string }>;
 }

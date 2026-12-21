@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { storeFor } from "@/lib/db/repos";
 import { credential } from "@/lib/providers";
-import { verifyStripeEvent } from "@/lib/providers/payments/stripe";
-import { applyWebhookPayment } from "@/lib/services/payments";
+import { getEmailProvider } from "@/lib/providers";
+import { orderIdForPaymentIntent, succeededRefunds, verifyStripeEvent } from "@/lib/providers/payments/stripe";
+import { applyStripeDispute, applyStripeRefunds, applyWebhookPayment } from "@/lib/services/payments";
+
+const piId = (v: unknown) => (typeof v === "string" ? v : (v as { id?: string } | null)?.id ?? null);
 
 /**
  * Stripe webhook: verify the signature on the raw body, then apply idempotently
@@ -30,7 +33,37 @@ export async function POST(req: Request) {
         amountCents: session.amount_total,
         currency: session.currency ?? "",
         externalId: session.id,
+        paymentIntentId: piId(session.payment_intent),
       });
+    }
+  }
+
+  // Refunds made in the Stripe dashboard: recorded once per Stripe refund id.
+  if (event.type === "charge.refunded") {
+    const charge = event.data.object;
+    const pi = piId(charge.payment_intent);
+    const orderId = pi ? await orderIdForPaymentIntent(key, pi) : null;
+    if (pi && orderId) {
+      await applyStripeRefunds(await storeFor({ orderIds: [orderId], webhookKeys: [`stripe:${event.id}`] }), { eventId: event.id, paymentIntentId: pi, refunds: await succeededRefunds(key, charge.id) });
+    }
+  }
+
+  // Card disputes: flag the order and tell the owner (they must answer in Stripe before the deadline).
+  if (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed") {
+    const dispute = event.data.object;
+    const pi = piId(dispute.payment_intent);
+    const orderId = pi ? await orderIdForPaymentIntent(key, pi) : null;
+    if (pi && orderId) {
+      const store = await storeFor({ orderIds: [orderId], webhookKeys: [`stripe:${event.id}`] });
+      const res = await applyStripeDispute(store, { eventId: event.id, paymentIntentId: pi, disputeId: dispute.id, status: dispute.status, amountCents: dispute.amount, closed: event.type === "charge.dispute.closed" });
+      const info = store.read((s) => ({ to: s.settings.ownerNotifyEmail, number: s.orders.find((o) => o.id === orderId)?.number ?? "" }));
+      if (!res.duplicate && res.orderId && info.to && event.type === "charge.dispute.created") {
+        await (await getEmailProvider()).send({
+          to: info.to,
+          subject: `Card dispute / Contestation de paiement: ${info.number}`,
+          body: `A customer disputed a card payment for order ${info.number} (${(dispute.amount / 100).toFixed(2)} CAD). Answer it in the Stripe dashboard before the deadline.\n\nUn client conteste un paiement par carte pour la commande ${info.number} (${(dispute.amount / 100).toFixed(2)} $). Répondez dans le tableau de bord Stripe avant la date limite.`,
+        });
+      }
     }
   }
   return NextResponse.json({ received: true });

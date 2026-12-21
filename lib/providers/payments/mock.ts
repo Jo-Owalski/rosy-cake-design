@@ -23,5 +23,9 @@ export function mockPaymentProvider(secret: string, appUrl: string): PaymentProv
       const url = `${appUrl}/${req.locale ?? "en"}/checkout/mock?session=${encodeURIComponent(sessionId)}&return=${encodeURIComponent(req.successUrl)}`;
       return { url, sessionId };
     },
+    // Nothing leaves the app: a deterministic id per attempt keeps the ledger idempotent.
+    async refund(req) {
+      return { id: `mock_re_${hmacHex(secret, req.idempotencyKey).slice(0, 16)}` };
+    },
   };
 }
