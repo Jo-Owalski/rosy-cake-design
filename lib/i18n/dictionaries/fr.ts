@@ -80,7 +80,7 @@ const fr: Dictionary = {
     bakedInCalgary: "Préparé sur commande à Calgary",
     shopByCategory: "Magasiner par catégorie",
     orderOnline: "Commander en ligne",
-    byQuote: "Sur soumission",
+    byQuote: "Sur commande",
     featuredTitle: "Nos favoris, prêts à commander",
     seeEverything: "Tout voir",
     customEyebrow: "Sur mesure et mariage",
@@ -116,7 +116,7 @@ const fr: Dictionary = {
     noMatch: "Aucun résultat pour « {query} ». Essayez un autre mot ou",
     noMatchLink: "demandez une création sur mesure",
     notice: "Délai de {days} jours",
-    byQuote: "Sur soumission",
+    byQuote: "Sur commande",
     requestQuote: "Demander une soumission",
   },
   product: {

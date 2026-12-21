@@ -116,8 +116,8 @@ export function seedCategories(): Category[] {
   return [
     { id: "cat_cakes", slug: "cakes", name: "Celebration cakes", description: "Order online with a deposit.", fr: { name: "Gâteaux de fête", description: "Commandez en ligne avec un acompte." }, service: "standard", position: 1, published: true },
     { id: "cat_cupcakes", slug: "cupcakes", name: "Cupcakes", description: "By the dozen.", fr: { name: "Cupcakes", description: "À la douzaine." }, service: "standard", position: 2, published: true },
-    { id: "cat_custom", slug: "custom", name: "Custom & wedding", description: "Designed with you, priced by quote.", fr: { name: "Sur mesure et mariage", description: "Conçus avec vous, prix sur soumission." }, service: "custom", position: 3, published: true },
-    { id: "cat_catering", slug: "catering", name: "Catering", description: "Dessert tables, priced by quote.", fr: { name: "Traiteur", description: "Tables de desserts, prix sur soumission." }, service: "catering", position: 4, published: true },
+    { id: "cat_custom", slug: "custom", name: "Custom & wedding", description: "Designed with you, priced by quote.", fr: { name: "Sur mesure et mariage", description: "Conçus avec vous, prix sur commande." }, service: "custom", position: 3, published: true },
+    { id: "cat_catering", slug: "catering", name: "Catering", description: "Dessert tables, priced by quote.", fr: { name: "Traiteur", description: "Tables de desserts, prix sur commande." }, service: "catering", position: 4, published: true },
   ];
 }
 
@@ -232,7 +232,7 @@ export function seedProducts(): Product[] {
       allergenNote: "Discussed during design.",
       fr: {
         name: "Gâteaux de mariage",
-        summary: "Créations à étages conçues avec vous, prix sur soumission.",
+        summary: "Créations à étages conçues avec vous, prix sur commande.",
         description: "Chaque gâteau de mariage est conçu ensemble : étages, saveurs, finition et fleurs. Donnez-nous votre date et vos idées, et nous vous enverrons une soumission.",
         allergenNote: "Discuté pendant la conception.",
       },
@@ -259,7 +259,7 @@ export function seedProducts(): Product[] {
       fr: {
         name: "Traiteur de desserts",
         summary: "Tables de desserts et plateaux de pâtisseries pour vos événements.",
-        description: "Des fêtes de bureau aux mariages, nous montons des tables de desserts selon le nombre d'invités et votre thème. Prix sur soumission.",
+        description: "Des fêtes de bureau aux mariages, nous montons des tables de desserts selon le nombre d'invités et votre thème. Prix sur commande.",
         allergenNote: "Discuté pendant la planification.",
       },
     },

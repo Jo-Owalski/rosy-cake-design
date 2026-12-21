@@ -195,6 +195,7 @@ describe("WhatsApp template specs", () => {
 
   it("French copy uses « retrait » for pickup, never « cueillette »", () => {
     expect(JSON.stringify([fr, adminFr]).toLowerCase()).not.toContain("cueillette");
+    expect(JSON.stringify([fr, adminFr]).toLowerCase()).not.toContain("sur soumission");
   });
 });
 
