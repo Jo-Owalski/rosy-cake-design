@@ -61,6 +61,7 @@ Installed versions are pinned in package.json (Next 16.5.3, React 19.3.1, @supab
 - **Not tested against any live provider** (Supabase, Stripe, Resend, Meta, AI Gateway). Supabase Auth path compiles and is unit-checked for configuration only.
 
 ## Decisions
+- 2026-12-21 — **Demo data stays until launch** (owner: "we shall use [fake data] until launch, we shall clear all"): the demo catalogue, settings, templates and test orders remain in the live database (DEMO banner on) for testing; all test data listed in the Progress log is removed just before opening, with the owner's approval, and the real catalogue is entered then.
 - 2026-12-20 — **Hosted Supabase online only** (owner): no local Postgres/Supabase CLI stack.
 - 2026-12-20 — Code lives at the root of `E:\DS Projects\Rosy Cake Design'\App` next to these seven files.
 - 2026-12-20 — **Mandatory foundations** (owner): with-supabase starter + Commerce + shadcn/ui + AI Chatbot patterns; no Shopify; no merging of whole apps.
