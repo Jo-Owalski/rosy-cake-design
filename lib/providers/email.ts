@@ -15,6 +15,17 @@ export function mockEmailProvider(record: (msg: EmailMessage) => Promise<string>
   return { name: "mock", send: async (msg) => ({ id: await record(msg) }) };
 }
 
+/**
+ * Sender as shown in the inbox. A bare address ("hello@rosycake.com") would display as "hello":
+ * it gets the business name in front ("Rosy Cake Design <hello@rosycake.com>").
+ */
+export function formatSender(from: string, name = "Rosy Cake Design"): string {
+  const f = from.trim();
+  if (/<[^>]+>/.test(f)) return f;
+  const safeName = name.replace(/["<>\r\n]/g, "").trim() || "Rosy Cake Design";
+  return `${/[,.;:()]/.test(safeName) ? `"${safeName}"` : safeName} <${f}>`;
+}
+
 export function resendEmailProvider(apiKey: string, from: string): EmailProvider {
   const client = new Resend(apiKey);
   return {

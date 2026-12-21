@@ -6,6 +6,8 @@ import { translateError } from "./errors";
  * runAdmin() translates them here for the owner's chosen dashboard language.
  */
 const fr: Record<string, string> = {
+  "Enter the sender as Name <address@domain>, e.g. Rosy Cake Design <bonjour@rosycake.com>.": "Indiquez l'expéditeur sous la forme Nom <adresse@domaine>, p. ex. Rosy Cake Design <bonjour@rosycake.com>.",
+  "This Meta id is a number (digits only).": "Cet identifiant Meta est un nombre (chiffres seulement).",
   "Your admin account has no email address.": "Votre compte admin n'a pas d'adresse courriel.",
   "Too many test emails. Please wait a few minutes.": "Trop de courriels de test. Patientez quelques minutes.",
   "Resend is not configured (RESEND_API_KEY and EMAIL_FROM).": "Resend n'est pas configuré (RESEND_API_KEY et EMAIL_FROM).",

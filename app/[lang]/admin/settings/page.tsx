@@ -11,8 +11,8 @@ import { MockNote, PageHeader, selectClass } from "@/components/admin/ui";
 import { readAdminScope } from "@/lib/admin/run";
 import { assistantModels } from "@/lib/ai/models";
 import { env } from "@/lib/config/env";
-import { CREDENTIAL_FIELDS } from "@/lib/services/credentials";
-import { providerModes } from "@/lib/providers";
+import { CREDENTIAL_FIELDS, PUBLIC_CREDENTIAL_FIELDS } from "@/lib/services/credentials";
+import { credential, providerModes } from "@/lib/providers";
 import type { NotificationEvent } from "@/lib/db/types";
 import {
   resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction, sendTestEmailAction,
@@ -37,6 +37,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { tab } = await searchParams;
   const { s, creds } = await readAdminScope({ credentials: true }, (st) => ({ s: st.settings, creds: st.credentials.map((c) => ({ provider: c.provider, name: c.name, last4: c.last4, rotatedAt: c.rotatedAt })) }));
   const modes = await providerModes();
+  // Non-secret settings (sender address, phone number id…) are shown as they are, not masked.
+  const publicValues = Object.fromEntries(await Promise.all(PUBLIC_CREDENTIAL_FIELDS.map(async (n) => [n, (await credential(n)) ?? ""] as const)));
   const active = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "business";
   const masterKeySet = Boolean(env().ENCRYPTION_MASTER_KEY);
   const locale = await getLocale();
@@ -179,6 +181,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <form action={saveCredentialAction.bind(null, p)} className="grid gap-3 md:grid-cols-2">
                   {CREDENTIAL_FIELDS[p].map((n) => {
                     const c = creds.find((x) => x.name === n);
+                    if (PUBLIC_CREDENTIAL_FIELDS.includes(n))
+                      return (
+                        <F key={n} id={n} label={n}>
+                          <Input id={n} name={n} type="text" autoComplete="off" defaultValue={publicValues[n]} placeholder={n === "EMAIL_FROM" ? "Rosy Cake Design <bonjour@rosycake.com>" : t.notSaved} disabled={!masterKeySet} />
+                          <span className="text-xs text-muted-foreground">{c ? t.sourceAdmin : publicValues[n] ? t.sourceEnv : t.sourceNone}</span>
+                        </F>
+                      );
                     return <F key={n} id={n} label={n}><Input id={n} name={n} type="password" autoComplete="off" placeholder={c ? fmt(t.saved, { last4: c.last4, date: c.rotatedAt.slice(0, 10) }) : t.notSaved} disabled={!masterKeySet} /></F>;
                   })}
                   <div className="flex gap-2 md:col-span-2"><SubmitButton size="sm" disabled={!masterKeySet}>{t.saveEncrypted}</SubmitButton></div>
