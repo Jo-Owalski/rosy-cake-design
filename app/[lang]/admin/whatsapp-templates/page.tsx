@@ -15,6 +15,8 @@ import { fillTemplate, promoCodeTemplateSuggestion, whatsappTemplateLanguage, wh
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 import { cn } from "@/lib/utils";
+import { siteUrl } from "@/lib/seo";
+import { withLocale } from "@/lib/i18n/config";
 import { createWhatsappTemplateAction, deleteWhatsappTemplateAction, refreshWhatsappTemplateAction, saveWhatsappTemplateAction, submitWhatsappTemplateAction } from "../_actions/settings";
 import { FormDialog } from "@/components/admin/form-dialog";
 import { TableEmpty } from "@/components/admin/data-table/parts";
@@ -49,6 +51,9 @@ function Preview({ r, t, a }: { r: WhatsappTemplateRecord; t: T; a: AdminDiction
           <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">{r.languages[l].body}</p>
         </div>
       ))}
+      {isSystemKey(r.key) && whatsappTemplateSpecs[r.key].button && (
+        <p className="text-xs text-muted-foreground">{TEMPLATE_LOCALES.map((l) => fmt(t.payButton, { text: whatsappTemplateSpecs[r.key as "paymentReminder"].button![l], url: `${siteUrl()}${withLocale(l, "/pay/")}` })).join(" · ")}</p>
+      )}
       <p className="text-xs text-muted-foreground">{t.parameters}: {isSystemKey(r.key) ? whatsappTemplateSpecs[r.key].params.map((p, i) => `{{${i + 1}}} ${t.params[p]}`).join(" · ") : t.customParams}</p>
     </div>
   );

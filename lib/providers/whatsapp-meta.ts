@@ -22,17 +22,24 @@ export function metaWhatsAppProvider(cfg: { accessToken: string; phoneNumberId: 
     }
     return { id: json.messages[0].id };
   }
-  const template = (to: string, name: string, lang: string, params: string[]) => ({
+  const template = (to: string, name: string, lang: string, params: string[], buttonUrlSuffix?: string) => ({
     messaging_product: "whatsapp",
     to: to.replace(/^\+/, ""),
     type: "template",
-    template: { name, language: { code: lang }, components: params.length ? [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }] : [] },
+    template: {
+      name,
+      language: { code: lang },
+      components: [
+        ...(params.length ? [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }] : []),
+        ...(buttonUrlSuffix ? [{ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: buttonUrlSuffix }] }] : []),
+      ],
+    },
   });
   return {
     name: "meta",
     capabilities: { templates: true, media: true, echoes: true },
     sendText: (to, body) => call("messages", { messaging_product: "whatsapp", to: to.replace(/^\+/, ""), type: "text", text: { body, preview_url: false } }),
-    sendTemplate: (to, name, lang, params) => call("messages", template(to, name, lang, params)),
+    sendTemplate: (to, name, lang, params, suffix) => call("messages", template(to, name, lang, params, suffix)),
     sendMarketingTemplate: (to, name, lang, params) => call("marketing_messages", template(to, name, lang, params)),
     sendMedia: (to, link, kind, caption, filename) =>
       call("messages", { messaging_product: "whatsapp", to: to.replace(/^\+/, ""), type: kind, [kind]: { link, caption, ...(filename ? { filename } : {}) } }),
@@ -72,7 +79,10 @@ export function metaTemplateManager(cfg: { accessToken: string; wabaId: string; 
           name: t.name,
           language: t.language,
           category: t.category,
-          components: [{ type: "BODY", text: t.bodyText, ...(t.examples.length ? { example: { body_text: [t.examples] } } : {}) }],
+          components: [
+            { type: "BODY", text: t.bodyText, ...(t.examples.length ? { example: { body_text: [t.examples] } } : {}) },
+            ...(t.button ? [{ type: "BUTTONS", buttons: [{ type: "URL", text: t.button.text, url: t.button.url, example: [t.button.example] }] }] : []),
+          ],
         }),
         signal: AbortSignal.timeout(15_000),
       });

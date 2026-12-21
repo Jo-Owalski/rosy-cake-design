@@ -578,6 +578,7 @@ const adminFr: AdminDictionary = {
     deleteTitle: "Supprimer « {name} » ?",
     deleteText: "Seuls les modèles qu'aucune campagne n'utilise peuvent être supprimés. Meta garde sa propre copie : supprimez-la dans WhatsApp Manager au besoin.",
     deleteConfirm: "Supprimer",
+    payButton: "Le bouton « {text} » ouvre {url}… (un lien signé qui paie exactement le montant dû, valable 30 jours).",
     statuses: { draft: "Brouillon", pending: "En examen", approved: "Approuvé", rejected: "Refusé", paused: "En pause", not_checked: "Non vérifié" },
     items: {
       paymentReminder: { label: "Rappel de paiement", usedFor: "Rappels d'acompte et de solde envoyés automatiquement avant l'échéance, quand WhatsApp est un canal de rappel dans Réglages → Notifications." },

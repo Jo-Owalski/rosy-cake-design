@@ -2,7 +2,9 @@ import type { DataStore as Store } from "@/lib/db/store";
 import type { DbState, WhatsappTemplateKey, WhatsappTemplateRecord } from "@/lib/db/types";
 import type { WhatsAppTemplateManager } from "@/lib/providers/whatsapp";
 import { defaultTemplate, isCustomKey, isSystemKey, TEMPLATE_KEYS, TEMPLATE_LOCALES, validateTemplate } from "@/lib/domain/whatsapp-templates";
-import { whatsappTemplateLanguage } from "@/lib/i18n/messages";
+import { whatsappTemplateLanguage, whatsappTemplateSpecs } from "@/lib/i18n/messages";
+import { withLocale } from "@/lib/i18n/config";
+import { siteUrl } from "@/lib/seo";
 import { audit, DomainError } from "./common";
 
 /** The record for a key (older data without records gets a draft from the settings name). */
@@ -78,7 +80,11 @@ export async function submitTemplate(store: Store, manager: WhatsAppTemplateMana
   for (const l of TEMPLATE_LOCALES) {
     const lang = r.languages[l];
     if (lang.status === "approved" || lang.status === "pending") continue; // already under review or live
-    const res = await providerCall(() => manager.submitTemplate({ name: r.name, language: whatsappTemplateLanguage[l], category: r.category, bodyText: lang.body, examples: lang.examples }));
+    // The payment reminder carries a "Pay now" URL button; Meta fixes the domain at review (APP_URL).
+    const label = isSystemKey(key) ? whatsappTemplateSpecs[key].button?.[l] : undefined;
+    const payBase = `${siteUrl()}${withLocale(l, "/pay/")}`;
+    const button = label ? { text: label, url: `${payBase}{{1}}`, example: `${payBase}ord_example.1767225600.0123456789abcdef0123456789abcdef` } : undefined;
+    const res = await providerCall(() => manager.submitTemplate({ name: r.name, language: whatsappTemplateLanguage[l], category: r.category, bodyText: lang.body, examples: lang.examples, ...(button ? { button } : {}) }));
     results.push({ locale: l, ...res });
   }
   if (!results.length) throw new DomainError("Both languages are already submitted or approved.");

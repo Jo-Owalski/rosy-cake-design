@@ -15,18 +15,18 @@ export function customerLocale(order?: { locale?: Locale } | null, contact?: { p
 
 const KIND = { en: { deposit: "deposit", balance: "balance" }, fr: { deposit: "acompte", balance: "solde" } } as const;
 
-export function reminderEmail(locale: Locale, p: { kind: "deposit" | "balance"; name: string; orderNumber: string; amountCents: number; dueDate: string; trackingUrl?: string }) {
+export function reminderEmail(locale: Locale, p: { kind: "deposit" | "balance"; name: string; orderNumber: string; amountCents: number; dueDate: string; payUrl?: string; interac?: boolean }) {
   const amount = formatMoney(p.amountCents, locale);
   const date = formatDay(p.dueDate, locale);
   if (locale === "fr") {
     return {
       subject: `Rappel : ${KIND.fr[p.kind]} pour la commande ${p.orderNumber}`,
-      body: `Bonjour ${p.name},\n\nUn ${KIND.fr[p.kind]} d'au plus ${amount} est dû le ${date} pour la commande ${p.orderNumber}.${p.trackingUrl ? `\n\nDétails et paiement : ${p.trackingUrl}` : ""}\n\nSi vous avez déjà payé par virement Interac, merci! Nous le confirmerons dès que nous le verrons dans notre compte.\n\nRosy Cake Design`,
+      body: `Bonjour ${p.name},\n\nUn ${KIND.fr[p.kind]} d'au plus ${amount} est dû le ${date} pour la commande ${p.orderNumber}.${p.payUrl ? `\n\nPayer maintenant : ${p.payUrl}` : ""}\n\n${p.interac ? "Si vous avez déjà payé par virement Interac, merci! Nous le confirmerons dès que nous le verrons dans notre compte." : "Si c'est déjà fait, merci! Nous le confirmerons sous peu."}\n\nRosy Cake Design`,
     };
   }
   return {
     subject: `Reminder: ${KIND.en[p.kind]} for order ${p.orderNumber}`,
-    body: `Hi ${p.name},\n\nA ${KIND.en[p.kind]} of up to ${amount} is due on ${date} for order ${p.orderNumber}.${p.trackingUrl ? `\n\nDetails and payment: ${p.trackingUrl}` : ""}\n\nIf you already paid by Interac e-Transfer, thank you! We confirm it as soon as we see it in our account.\n\nRosy Cake Design`,
+    body: `Hi ${p.name},\n\nA ${KIND.en[p.kind]} of up to ${amount} is due on ${date} for order ${p.orderNumber}.${p.payUrl ? `\n\nPay now: ${p.payUrl}` : ""}\n\n${p.interac ? "If you already paid by Interac e-Transfer, thank you! We confirm it as soon as we see it in our account." : "If you have already paid, thank you! We will confirm it shortly."}\n\nRosy Cake Design`,
   };
 }
 
@@ -44,10 +44,12 @@ import type { SystemTemplateKey } from "@/lib/db/types";
  * Parameter lists mirror reminderTemplateParams (reminders), sendTemplate in conversations
  * (one parameter: the owner's text) and campaigns (one parameter: first name).
  */
-export const whatsappTemplateSpecs: Record<SystemTemplateKey, { category: "utility" | "marketing"; params: ("name" | "order" | "amount" | "due" | "text")[]; body: Record<Locale, string> }> = {
+export const whatsappTemplateSpecs: Record<SystemTemplateKey, { category: "utility" | "marketing"; params: ("name" | "order" | "amount" | "due" | "text")[]; button?: Record<Locale, string>; body: Record<Locale, string> }> = {
   paymentReminder: {
     category: "utility",
     params: ["name", "order", "amount", "due"],
+    // URL button whose last part is the signed pay link token: {APP_URL}/{lang}/pay/{{1}}.
+    button: { en: "Pay now", fr: "Payer maintenant" },
     body: {
       en: "Hi {{1}}, a payment for order {{2}} is due: {{3}} by {{4}}. If you already paid by Interac e-Transfer, thank you, we will confirm it shortly. Rosy Cake Design",
       fr: "Bonjour {{1}}, un paiement pour la commande {{2}} est dû : {{3}} au plus tard le {{4}}. Si vous avez déjà payé par virement Interac, merci, nous le confirmerons sous peu. Rosy Cake Design",

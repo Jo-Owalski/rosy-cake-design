@@ -577,6 +577,7 @@ const adminEn = {
     deleteTitle: "Delete “{name}”?",
     deleteText: "Only templates no campaign uses can be deleted. Meta keeps its own copy; delete it in WhatsApp Manager if needed.",
     deleteConfirm: "Delete",
+    payButton: "Button “{text}” opens {url}… (a signed link that pays exactly what is due, valid 30 days).",
     items: {
       paymentReminder: { label: "Payment reminder", usedFor: "Deposit and balance reminders sent automatically before the due date, when WhatsApp is a reminder channel in Settings → Notifications." },
       orderUpdate: { label: "Order update", usedFor: "Your replies from Conversations when the customer has not written in the last 24 hours (Meta only allows free text inside that window)." },
