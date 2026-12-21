@@ -1,0 +1,15 @@
+# Files never uploaded by a CLI deploy (vercel deploy from this PC).
+# Secrets and local data stay on this machine; Vercel builds from the source only.
+.env
+.env.*
+!.env.example
+.data
+.next
+node_modules
+*.log
+supabase/.temp
+supabase/.branches
+.vercel
+coverage
+test-results
+playwright-report
