@@ -21,6 +21,13 @@ database: no destructive operations, migrations only with explicit owner approva
   `next_invoice_number`, `redeem_promotion`, `claim_reminder_jobs`, an invoice-immutability trigger,
   and three storage buckets (`order-media` private, `invoices` private, `product-media` public).
 
+## Schema audit result (2026-12-21, milestone 1)
+- **Ids are text**, not uuid: the app creates prefixed ids (`ord_…`, `con_…`) inside its services; the unapplied `init` and `align_v2` migrations were revised before the first apply (default `gen_random_uuid()::text`). `admin_profiles.user_id` stays uuid (Supabase Auth).
+- Unused storage buckets removed from `init` (the app uses `private` and `catalogue`, created in `align_v2`).
+- New additive `20261221100000_align_v3.sql`: `products.placeholder_tone`, `product_media.width/height`, `next_order_number()` (order numbers from the database sequence).
+- Everything else in `DbState` already has a home: settings in `business_settings.data` (jsonb, singleton), French overlays in `fr` jsonb columns, contacts with `whatsapp_e164`, quotes/items/history/media as child tables, `whatsapp_templates`. The mock-only `outbox` (recorded fake sends) has no table on purpose.
+- Supabase CLI 3.7.0 pinned as a dev dependency, `supabase/config.jsonc` from `supabase init`. It is used only to push migrations to the hosted project; the local stack is never started.
+
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL
    (the SQL predates i18n, phone/WhatsApp and template work; several later fields live in the
