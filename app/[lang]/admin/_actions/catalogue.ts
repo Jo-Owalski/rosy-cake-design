@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { runAdmin } from "@/lib/admin/run";
 import { getRepos } from "@/lib/db/repos";
+import { CATALOGUE_TAG } from "@/lib/db/repos/public-catalogue";
 import { DomainError, newId } from "@/lib/services/common";
 import { addProductImage, removeProductImage, saveCategory, saveProduct } from "@/lib/services/catalogue";
 import { dollarsToCents } from "@/lib/domain/money";
@@ -91,7 +92,7 @@ export async function saveProductAction(productId: string | null, form: FormData
       allergenNote: d.allergenNote,
       fr: frenchProduct(d),
     }, actor);
-  }, "Product saved");
+  }, "Product saved", [CATALOGUE_TAG]);
 }
 
 export async function uploadProductImageAction(productId: string, form: FormData) {
@@ -106,13 +107,13 @@ export async function uploadProductImageAction(productId: string, form: FormData
     const key = newId("img");
     await putObject("catalogue", key, data, check.type);
     await addProductImage(getRepos().catalogue, productId, { id: key, src: `/media/${key}`, alt, width: 1200, height: 1500 }, actor);
-  }, "Photo added");
+  }, "Photo added", [CATALOGUE_TAG]);
 }
 
 export async function removeProductImageAction(productId: string, imageId: string) {
   return runAdmin(back, async (actor) => {
     await removeProductImage(getRepos().catalogue, productId, imageId, actor);
-  }, "Photo removed from the product");
+  }, "Photo removed from the product", [CATALOGUE_TAG]);
 }
 
 const categorySchema = z.object({
@@ -129,5 +130,5 @@ export async function saveCategoryAction(categoryId: string | null, form: FormDa
     const { nameFr, descriptionFr, ...d } = categorySchema.parse(Object.fromEntries(form));
     const fr = nameFr || descriptionFr ? { name: opt(nameFr), description: opt(descriptionFr) } : undefined;
     await saveCategory(getRepos().catalogue, categoryId, { ...d, fr, published: form.get("published") === "on" }, actor);
-  }, "Category saved");
+  }, "Category saved", [CATALOGUE_TAG]);
 }

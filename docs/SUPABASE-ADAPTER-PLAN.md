@@ -109,3 +109,9 @@ database: no destructive operations, migrations only with explicit owner approva
 owner, and the files are additive. Before pasting, I finish the schema audit so the alignment
 migration goes in the same session; afterwards I verify every table and policy with read-only REST
 calls. If a second (production) project is added later, switch to option 2 for repeatability.
+
+## Speed (2026-12-21, owner request « lazy loading »)
+- `loading.tsx` skeletons for the storefront and the admin: shown at once on navigation while data loads.
+- Settings read once per request (React `cache`).
+- Public catalogue cached across requests (`'use cache'`, tag `catalogue`, refreshed by `updateTag` on every admin catalogue save and on the demo reset). Display only: cart, checkout and orders always re-read prices and availability from the database.
+- The assistant test console (AI SDK chat client) is loaded only when shown (`next/dynamic`). Images: `next/image` is lazy by default; `priority` only on the hero, the custom-page header and the main product photo.

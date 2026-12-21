@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Gallery } from "@/components/product/gallery";
 import { AddToCart } from "@/components/product/add-to-cart";
 import { readState } from "@/lib/data";
-import { pageRepos } from "@/lib/db/repos";
+import { publicCatalogue } from "@/lib/db/repos/public-catalogue";
 import { withLocale } from "@/lib/i18n/config";
 import { localizeProduct } from "@/lib/i18n/content";
 import { fmt, formatMoney, formatPercentBps } from "@/lib/i18n/format";
@@ -12,7 +12,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/server";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const locale = await getLocale();
-  const found = await (await pageRepos()).catalogue.getProductBySlug(slug);
+  const found = await publicCatalogue.getProductBySlug(slug);
   const raw = found?.published ? found : null;
   if (!raw) return {};
   const p = localizeProduct(raw, locale);
@@ -25,7 +25,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const locale = await getLocale();
   const t = await getDictionary(locale);
-  const catalogue = (await pageRepos()).catalogue;
+  const catalogue = publicCatalogue;
   const [found, categories, settings] = await Promise.all([catalogue.getProductBySlug(slug), catalogue.listCategories(), readState((s) => s.settings)]);
   const raw = found?.published ? found : null;
   const service = categories.find((c) => c.slug === raw?.category)?.service;

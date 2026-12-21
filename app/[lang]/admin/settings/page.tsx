@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AiPlayground } from "@/components/admin/ai-playground";
+import { AiPlaygroundLazy as AiPlayground } from "@/components/admin/ai-playground-lazy";
 import { ConfirmForm } from "@/components/admin/confirm-form";
 import { PhoneInput } from "@/components/forms/phone-input";
 import { FormActions, MoneyInput, PercentInput, SubmitButton, SwitchField } from "@/components/admin/fields";

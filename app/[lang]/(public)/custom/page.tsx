@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RequestForm } from "@/components/forms/request-form";
 import { readState } from "@/lib/data";
-import { pageRepos } from "@/lib/db/repos";
+import { publicCatalogue } from "@/lib/db/repos/public-catalogue";
 import { addDays, localDate } from "@/lib/domain/dates";
 import { fmt } from "@/lib/i18n/format";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
@@ -17,7 +17,7 @@ export default async function CustomPage({ searchParams }: { searchParams: Promi
   const kind = type === "catering" ? "catering" : "custom";
   const locale = await getLocale();
   const t = await getDictionary(locale);
-  const catalogue = (await pageRepos()).catalogue;
+  const catalogue = publicCatalogue;
   const [settings, categories, products] = await Promise.all([readState((s) => s.settings), catalogue.listCategories(), catalogue.listProducts()]);
   const cats = categories.filter((c) => c.service === kind).map((c) => c.slug);
   const leads = products.filter((p) => cats.includes(p.category)).map((p) => p.leadTimeDays ?? settings.defaultLeadTimeDays);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ProductImage } from "@/components/product-image";
 import { Input } from "@/components/ui/input";
-import { pageRepos } from "@/lib/db/repos";
+import { publicCatalogue } from "@/lib/db/repos/public-catalogue";
 import { withLocale } from "@/lib/i18n/config";
 import { localizeCategory, localizeProduct } from "@/lib/i18n/content";
 import { fmt, formatMoney } from "@/lib/i18n/format";
@@ -22,7 +22,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const t = await getDictionary(locale);
   const L = (path: string) => withLocale(locale, path);
   const query = (q ?? "").trim().toLowerCase().slice(0, 60);
-  const catalogue = (await pageRepos()).catalogue;
+  const catalogue = publicCatalogue;
   const [allProducts, allCategories] = await Promise.all([catalogue.listProducts(), catalogue.listCategories()]);
   const products = allProducts.filter((p) => p.published).map((p) => localizeProduct(p, locale));
   const categories = allCategories.filter((c) => c.published).map((c) => localizeCategory(c, locale));

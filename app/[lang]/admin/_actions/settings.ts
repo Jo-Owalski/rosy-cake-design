@@ -4,6 +4,7 @@ import { z } from "zod";
 import { runAdmin } from "@/lib/admin/run";
 import { getStore } from "@/lib/db";
 import { storeFor } from "@/lib/db/repos";
+import { CATALOGUE_TAG } from "@/lib/db/repos/public-catalogue";
 import type { DbState } from "@/lib/db/types";
 import { env } from "@/lib/config/env";
 import { audit, DomainError } from "@/lib/services/common";
@@ -212,5 +213,5 @@ export async function resetDemoAction() {
     if (env().APP_MODE !== "mock") throw new DomainError("Reset is only available in mock mode.");
     getStore().reset(seedState()); // demo JSON store only (refused above outside mock mode)
     await getStore().tx((s) => audit(s, actor, "demo.reset", "store", {}));
-  }, "Demo data reset");
+  }, "Demo data reset", [CATALOGUE_TAG]);
 }
