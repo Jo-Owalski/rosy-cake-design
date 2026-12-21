@@ -45,3 +45,7 @@ next-env.d.ts
 # mock data store and private uploads
 /.data/
 .sync-rosy-src.tgz
+
+# Owner source files kept on the PC only (not in the repository)
+/Calgary_Pastry_Development_Pack.zip
+/logo files/
