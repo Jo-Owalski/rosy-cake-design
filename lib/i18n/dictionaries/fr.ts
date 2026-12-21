@@ -16,6 +16,7 @@ const fr: Dictionary = {
     policies: "Politiques et allergènes",
   },
   common: {
+    loading: "Chargement…",
     demoBanner: "produits, prix et commandes fictifs. Aucun paiement ni message réel n'est envoyé.",
     demo: "DÉMO",
     from: "à partir de {price}",

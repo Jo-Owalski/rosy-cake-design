@@ -1,5 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
+import { cache } from "react";
 import { storeFor } from "@/lib/db/repos";
 import type { DbState } from "@/lib/db/types";
 
@@ -9,8 +10,11 @@ import type { DbState } from "@/lib/db/types";
  */
 export async function readState<T>(fn: (s: Readonly<Pick<DbState, "settings">>) => T): Promise<T> {
   await connection();
-  return (await storeFor({})).read(fn);
+  return (await settingsForRequest()).read(fn);
 }
+
+/** Layout, header and page all read the settings: one database read per request (React cache). */
+const settingsForRequest = cache(() => storeFor({}));
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 export function brandCss(colors: DbState["settings"]["brand"]["colors"]): string {

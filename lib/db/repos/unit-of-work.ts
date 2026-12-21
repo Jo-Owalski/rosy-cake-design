@@ -200,8 +200,9 @@ export async function loadScope(db: SupabaseClient, scope: Scope): Promise<DbSta
   };
 
   // Always: settings and counters (tiny).
-  add("business_settings", await run("business_settings"));
-  add("app_counters", await run("app_counters"));
+  const [settingsRows, counterRows] = await Promise.all([run("business_settings"), run("app_counters")]);
+  add("business_settings", settingsRows);
+  add("app_counters", counterRows);
 
   // Whole areas on request.
   if (scope.catalogue) for (const c of ["categories", "products", "variants", "product_media"] as TableName[]) add(c, await run(c));

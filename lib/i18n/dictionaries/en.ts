@@ -18,6 +18,7 @@ const en = {
     policies: "Policies & allergens",
   },
   common: {
+    loading: "Loading…",
     demoBanner: "fictional products, prices and orders. No real payments or messages are sent.",
     demo: "DEMO",
     from: "from {price}",
