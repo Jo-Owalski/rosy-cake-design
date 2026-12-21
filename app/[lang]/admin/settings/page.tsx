@@ -15,7 +15,7 @@ import { CREDENTIAL_FIELDS } from "@/lib/services/credentials";
 import { providerModes } from "@/lib/providers";
 import type { NotificationEvent } from "@/lib/db/types";
 import {
-  resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction,
+  resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction, sendTestEmailAction,
 } from "../_actions/settings";
 import { fmt } from "@/lib/i18n/format";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
@@ -183,7 +183,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   })}
                   <div className="flex gap-2 md:col-span-2"><SubmitButton size="sm" disabled={!masterKeySet}>{t.saveEncrypted}</SubmitButton></div>
                 </form>
-                <form action={testConnectionAction.bind(null, p)}><SubmitButton size="sm" variant="outline">{t.test}</SubmitButton></form>
+                <div className="flex flex-wrap gap-2">
+                  <form action={testConnectionAction.bind(null, p)}><SubmitButton size="sm" variant="outline">{t.test}</SubmitButton></form>
+                  {p === "resend" && <form action={sendTestEmailAction}><SubmitButton size="sm" variant="outline">{t.sendTestEmail}</SubmitButton></form>}
+                </div>
+                {p === "resend" && <p className="text-xs text-muted-foreground">{t.sendTestEmailHint}</p>}
               </CardContent>
             </Card>
           ))}

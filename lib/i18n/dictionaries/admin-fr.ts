@@ -464,6 +464,8 @@ const adminFr: AdminDictionary = {
     notSaved: "non enregistré ici",
     saveEncrypted: "Enregistrer chiffré",
     test: "Tester la connexion",
+    sendTestEmail: "M'envoyer un courriel de test",
+    sendTestEmailHint: "Envoie un vrai courriel par Resend, uniquement à votre adresse d'admin, même quand les envois réels sont coupés. Les clients ne reçoivent rien.",
   },
   playground: {
     examples: "Essayez : « Combien coûte un gâteau à la vanille? », « Êtes-vous disponibles le 2027-02-14? », « Où en est ma commande? », « Est-ce sans noix? » ou en anglais : “How much is a vanilla cake?”",

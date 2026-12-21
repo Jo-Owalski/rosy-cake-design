@@ -52,6 +52,17 @@ export async function getEmailProvider(purpose: "transactional" | "marketing" = 
   return mockEmailProvider((msg) => recordOutbox("email", msg.to, msg.subject, msg.body, purpose));
 }
 
+/**
+ * Real Resend sender for the owner's own test email only (Admin → Integrations), allowed even
+ * while LIVE_SENDS_ENABLED=false: it never writes to customers. null when Resend is not set up.
+ */
+export async function getOwnerTestEmailSender(): Promise<EmailProvider | null> {
+  const credential = await credentialReader();
+  const key = credential("RESEND_API_KEY");
+  const from = credential("EMAIL_FROM");
+  return key && from ? resendEmailProvider(key, from) : null;
+}
+
 export async function getWhatsAppProvider(): Promise<WhatsAppProvider> {
   const credential = await credentialReader();
   const token = credential("META_ACCESS_TOKEN");

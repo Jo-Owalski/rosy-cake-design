@@ -12,7 +12,9 @@ import { CREDENTIAL_FIELDS, setCredential } from "@/lib/services/credentials";
 import { aiSettingsSchema } from "@/lib/providers/ai";
 import { dollarsToCents } from "@/lib/domain/money";
 import { formatCanadianPhone, normalizeCanadianPhone } from "@/lib/domain/phone";
-import { getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
+import { getOwnerTestEmailSender, getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
+import { getAdmin } from "@/lib/auth/admin";
+import { rateLimit } from "@/lib/rate-limit";
 import { createCustomTemplate, deleteCustomTemplate, refreshTemplateStatus, saveTemplate, submitTemplate } from "@/lib/services/whatsapp-templates";
 import { isCustomKey, isSystemKey } from "@/lib/domain/whatsapp-templates";
 import { seedState } from "@/fixtures/seed";
@@ -209,6 +211,29 @@ export async function saveCredentialAction(provider: StoredCredential["provider"
     if (!entries.length) throw new DomainError("Enter at least one value to save.");
     await (await storeFor({ credentials: true })).tx((s) => entries.forEach(([n, v]) => setCredential(s, provider, n, v, master, actor)));
   }, "Saved and encrypted. Values are masked from now on.");
+}
+
+/** One real email through Resend, only to the signed-in admin's own address (never a customer). */
+export async function sendTestEmailAction() {
+  return runAdmin(back("integrations"), async (actor) => {
+    const me = await getAdmin();
+    const to = me?.email ?? "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new DomainError("Your admin account has no email address.");
+    if (!rateLimit(`test-email:${to}`, 3, 10 * 60_000)) throw new DomainError("Too many test emails. Please wait a few minutes.");
+    const sender = await getOwnerTestEmailSender();
+    if (!sender) throw new DomainError("Resend is not configured (RESEND_API_KEY and EMAIL_FROM).");
+    try {
+      await sender.send({
+        to,
+        subject: "Test email · Courriel de test — Rosy Cake Design",
+        body: "This test email was sent from Admin → Settings → Integrations. Resend works.\n\nCe courriel de test a été envoyé depuis Admin → Réglages → Intégrations. Resend fonctionne.\n\nRosy Cake Design",
+      });
+    } catch (e) {
+      throw new DomainError(`Resend: ${e instanceof Error ? e.message.slice(0, 160) : "send failed"}`);
+    }
+    await (await storeFor({})).tx((s) => audit(s, actor, "integration.test_email", "resend", { to }));
+    return to;
+  }, (to) => `Test email sent to ${String(to)}. Check your inbox (and spam folder).`);
 }
 
 /** Read-only connection test: never sends a message or creates a charge. */
