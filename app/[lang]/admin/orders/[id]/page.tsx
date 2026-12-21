@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfirmForm } from "@/components/admin/confirm-form";
 import { FormDialog } from "@/components/admin/form-dialog";
+import { translateHistoryEvent } from "@/lib/i18n/history";
 import { FormActions, MoneyInput, PercentInput, SubmitButton } from "@/components/admin/fields";
 import { MockNote, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -107,7 +108,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <Card>
             <CardHeader><CardTitle>{t.history}</CardTitle></CardHeader>
             <CardContent>
-              <ol className="space-y-1.5 text-sm">{[...order.history].reverse().map((h, i) => <li key={i}><span className="text-muted-foreground">{when(h.at)}</span> · {h.event} <span className="text-xs text-muted-foreground">({h.actor})</span></li>)}</ol>
+              <ol className="space-y-1.5 text-sm">{[...order.history].reverse().map((h, i) => <li key={i}><span className="text-muted-foreground">{when(h.at)}</span> · {translateHistoryEvent(h.event, locale, { status: a.status, methods: t.methods })} <span className="text-xs text-muted-foreground">({h.actor})</span></li>)}</ol>
             </CardContent>
           </Card>
         </div>
