@@ -4,8 +4,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { runAdmin } from "@/lib/admin/run";
-import { getStore } from "@/lib/db";
-import { getRepos } from "@/lib/db/repos";
+import { getRepos, storeFor } from "@/lib/db/repos";
 import { audit, DomainError, newId } from "@/lib/services/common";
 import { commitContactImport, parseTags, setContactNumbers, setContactTags } from "@/lib/services/contacts";
 import { phoneFormFields, refineWhatsapp, whatsappInput } from "@/lib/domain/phone";
@@ -19,13 +18,13 @@ import { requestLocale } from "@/lib/i18n/server";
 
 // Conversations ------------------------------------------------------------
 export async function takeoverAction(conversationId: string, mode: "auto" | "human") {
-  return runAdmin(`/admin/conversations/${conversationId}`, (actor) => setConversationMode(getStore(), conversationId, mode, actor), mode === "human" ? "You have taken over. The assistant will not reply." : "Assistant resumed for new messages.");
+  return runAdmin(`/admin/conversations/${conversationId}`, async (actor) => setConversationMode(await storeFor({ conversationIds: [conversationId] }), conversationId, mode, actor), mode === "human" ? "You have taken over. The assistant will not reply." : "Assistant resumed for new messages.");
 }
 
 export async function ownerReplyAction(conversationId: string, form: FormData) {
   return runAdmin(
     `/admin/conversations/${conversationId}`,
-    (actor) => sendOwnerMessage(getStore(), getWhatsAppProvider(), conversationId, String(form.get("body") ?? ""), actor),
+    async (actor) => sendOwnerMessage(await storeFor({ conversationIds: [conversationId] }), getWhatsAppProvider(), conversationId, String(form.get("body") ?? ""), actor),
     (r) => ((r as { usedTemplate: boolean }).usedTemplate ? "Outside the 24-hour window: sent as your approved template." : "Message sent."),
   );
 }
@@ -69,24 +68,25 @@ export async function saveCampaignAction(campaignId: string | null, form: FormDa
   return runAdmin("/admin/campaigns", async (actor) => {
     const d = campaignSchema.parse(Object.fromEntries(form));
     const tags = form.getAll("tags").map(String).join(",");
-    return saveCampaign(getStore(), { id: campaignId ?? undefined, name: d.name, channel: d.channel, subject: d.subject, body: d.body, templateName: d.channel === "whatsapp" ? d.templateName || null : null, segment: { tags: parseTags(tags) }, fr: { subject: String(form.get("subjectFr") ?? "").trim().slice(0, 150) || undefined, body: String(form.get("bodyFr") ?? "").trim().slice(0, 5000) || undefined } }, actor);
+    return saveCampaign(await storeFor({ allCampaigns: true, whatsappTemplates: true }), { id: campaignId ?? undefined, name: d.name, channel: d.channel, subject: d.subject, body: d.body, templateName: d.channel === "whatsapp" ? d.templateName || null : null, segment: { tags: parseTags(tags) }, fr: { subject: String(form.get("subjectFr") ?? "").trim().slice(0, 150) || undefined, body: String(form.get("bodyFr") ?? "").trim().slice(0, 5000) || undefined } }, actor);
   }, "Draft saved");
 }
 
 /** Test send goes only to the owner's own notification address. */
 export async function testCampaignAction(campaignId: string) {
   return runAdmin("/admin/campaigns", async (actor) => {
-    const { c, to } = getStore().read((s) => ({ c: s.campaigns.find((x) => x.id === campaignId), to: s.settings.ownerNotifyEmail }));
+    const store = await storeFor({ allCampaigns: true });
+    const { c, to } = store.read((s) => ({ c: s.campaigns.find((x) => x.id === campaignId), to: s.settings.ownerNotifyEmail }));
     if (!c) throw new DomainError("Campaign not found");
     if (c.channel !== "email") throw new DomainError("Test sends are available for email campaigns. Test WhatsApp templates from Meta's template manager.");
     if (!to) throw new DomainError("Set the owner notification email in Settings first.");
     await getEmailProvider("marketing").send({ to, subject: `[TEST] ${c.subject}`, body: c.body });
-    await getStore().tx((s) => audit(s, actor, "campaign.test", c.id, {}));
+    await store.tx((s) => audit(s, actor, "campaign.test", c.id, {}));
   }, "Test sent to your notification email");
 }
 
 export async function queueCampaignAction(campaignId: string, form: FormData) {
-  return runAdmin("/admin/campaigns", (actor) => queueCampaign(getStore(), campaignId, Number(form.get("confirmedCount")), actor), (n) => `Queued for ${n} recipient(s). Sending runs in small batches from the scheduled job.`);
+  return runAdmin("/admin/campaigns", async (actor) => queueCampaign(await storeFor({ allCampaigns: true, allContacts: true }), campaignId, Number(form.get("confirmedCount")), actor), (n) => `Queued for ${n} recipient(s). Sending runs in small batches from the scheduled job.`);
 }
 
 // Promotions -------------------------------------------------------------------
@@ -106,7 +106,7 @@ export async function createPromotionAction(form: FormData) {
     const d = promoSchema.parse(Object.fromEntries(form));
     const value = d.kind === "percent" ? Math.round(Number(d.value) * 100) : dollarsToCents(d.value);
     if (!Number.isInteger(value) || value <= 0 || (d.kind === "percent" && value > 10_000)) throw new DomainError("Enter a valid discount value.");
-    await getStore().tx((s) => {
+    await (await storeFor({ allPromotions: true })).tx((s) => {
       if (d.code && s.promotions.some((p) => p.code === d.code)) throw new DomainError("That code already exists.");
       const id = newId("promo");
       s.promotions.push({
@@ -122,7 +122,7 @@ export async function createPromotionAction(form: FormData) {
 
 export async function promotionToggleAction(promotionId: string) {
   return runAdmin("/admin/promotions", async (actor) => {
-    await getStore().tx((s) => {
+    await (await storeFor({ allPromotions: true })).tx((s) => {
       const p = s.promotions.find((x) => x.id === promotionId);
       if (!p) throw new DomainError("Promotion not found");
       p.active = !p.active;

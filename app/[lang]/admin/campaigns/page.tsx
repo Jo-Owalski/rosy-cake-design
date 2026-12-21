@@ -14,7 +14,8 @@ import { fillTemplate } from "@/lib/i18n/messages";
 import { withLocale } from "@/lib/i18n/config";
 import { FormDialog, StickyFormFooter } from "@/components/admin/form-dialog";
 import { MockNote, PageHeader, StatusBadge, selectClass } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { requireAdmin } from "@/lib/auth/admin";
+import { pageStoreFor } from "@/lib/db/repos";
 import { audience } from "@/lib/services/campaigns";
 import type { Campaign } from "@/lib/db/types";
 import { queueCampaignAction, saveCampaignAction, testCampaignAction } from "../_actions/customers";
@@ -69,7 +70,9 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
   const a = await getAdminDictionary(locale);
   const t = a.campaigns;
   const tb = a.table;
-  const ctx: FormCtx = await readAdmin((s) => ({
+  await requireAdmin();
+  const store = await pageStoreFor({ allCampaigns: true, allContacts: true, whatsappTemplates: true });
+  const ctx: FormCtx = store.read((s) => ({
     t,
     templatesHref: withLocale(locale, "/admin/whatsapp-templates"),
     allTags: [...new Set(s.contacts.flatMap((x) => x.tags))].sort(),
@@ -80,7 +83,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
       previews: (["en", "fr"] as const).map((l) => ({ lang: l, label: fmt(t.templatePreview, { language: a.languages[l] }), text: fillTemplate(x.languages[l].body, x.languages[l].examples) })),
     })),
   }));
-  const { list, stats } = await readAdmin((s) => {
+  const { list, stats } = store.read((s) => {
     const list = listCampaigns(s, sp);
     const count = (id: string, st: string) => s.campaignRecipients.filter((r) => r.campaignId === id && r.status === st).length;
     return { list, stats: Object.fromEntries(list.rows.map((c) => [c.id, { audience: audience(s, c).length, sent: count(c.id, "sent"), skipped: count(c.id, "skipped_no_consent"), failed: count(c.id, "failed") }])) };

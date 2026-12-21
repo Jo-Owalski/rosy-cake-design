@@ -5,7 +5,7 @@ import { PageHeader, StatusBadge } from "@/components/admin/ui";
 import { FormDialog } from "@/components/admin/form-dialog";
 import { DiscountFields, FormActions, MoneyInput, SubmitButton, SwitchField } from "@/components/admin/fields";
 import { localDate } from "@/lib/domain/dates";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { createPromotionAction, promotionToggleAction } from "../_actions/customers";
 import { fmt, formatDay, formatMoney, formatPercentBps } from "@/lib/i18n/format";
 import { DataTableToolbar } from "@/components/admin/data-table/toolbar";
@@ -22,7 +22,7 @@ export async function generateMetadata() {
 
 export default async function Promotions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const list = await readAdmin((s) => listPromotions(s, sp));
+  const list = await readAdminScope({ allPromotions: true }, (s) => listPromotions(s, sp));
   const locale = await getLocale();
   const a = await getAdminDictionary(locale);
   const t = a.promotions;

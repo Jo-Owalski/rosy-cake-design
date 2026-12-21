@@ -9,7 +9,6 @@ import { freshStore, openDate, baseOrder, NOW } from "./helpers";
 function normalise(st: DbState): DbState {
   const c = JSON.parse(JSON.stringify(addWhatsappNumbers(structuredClone(st)))) as DbState;
   for (const o of c.orders) o.locale ??= "en";
-  for (const ct of c.contacts) ct.preferredLocale ??= "en";
   c.categories.sort((a, b) => a.position - b.position);
   // Postgres stores instants in UTC: "2027-04-01T23:59:59-07:00" comes back as "…06:59:59.000Z" (same instant).
   for (const p of c.promotions) for (const k of ["startsAt", "endsAt"] as const) if (p[k]) p[k] = new Date(p[k]!).toISOString();

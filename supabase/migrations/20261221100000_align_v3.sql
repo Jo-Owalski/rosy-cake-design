@@ -51,3 +51,9 @@ alter table order_items drop constraint if exists order_items_variant_id_fkey;
 alter table order_items add constraint order_items_variant_id_fkey foreign key (variant_id) references variants(id) on delete set null;
 alter table cart_lines drop constraint if exists cart_lines_variant_id_fkey;
 alter table cart_lines add constraint cart_lines_variant_id_fkey foreign key (variant_id) references variants(id) on delete cascade;
+
+-- A customer's language stays unknown (null) until they choose it or write clearly in one language:
+-- the WhatsApp assistant learns it from the first clear message and never flips a saved choice.
+-- Messages to a customer with no saved language use English (as the app does today).
+alter table contacts alter column preferred_locale drop not null;
+alter table contacts alter column preferred_locale drop default;

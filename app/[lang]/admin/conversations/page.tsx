@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Empty, PageHeader, StatusBadge } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { withinServiceWindow } from "@/lib/services/conversations";
 import { cn } from "@/lib/utils";
 import { localeHref } from "@/lib/i18n/server";
@@ -15,7 +15,7 @@ export default async function Conversations({ searchParams }: { searchParams: Pr
   const L = await localeHref();
   const t = (await getAdminDictionary()).conversations;
   const { mode } = await searchParams;
-  const rows = await readAdmin((s) =>
+  const rows = await readAdminScope({ allConversations: true }, (s) =>
     s.conversations
       .filter((c) => !mode || c.mode === mode)
       .map((c) => ({ c, contact: s.contacts.find((x) => x.id === c.contactId), last: s.messages.filter((m) => m.conversationId === c.id).at(-1) }))

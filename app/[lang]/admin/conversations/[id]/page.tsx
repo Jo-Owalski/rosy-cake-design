@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { MockNote, PageHeader, StatusBadge } from "@/components/admin/ui";
-import { readAdmin } from "@/lib/admin/run";
+import { readAdminScope } from "@/lib/admin/run";
 import { withinServiceWindow } from "@/lib/services/conversations";
 import { cn } from "@/lib/utils";
 import { ownerReplyAction, takeoverAction } from "../../_actions/customers";
@@ -23,7 +23,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const a = await getAdminDictionary(locale);
   const t = a.conversations;
   const { id } = await params;
-  const d = await readAdmin((s) => {
+  const d = await readAdminScope({ conversationIds: [id], contactOrders: true }, (s) => {
     const c = s.conversations.find((x) => x.id === id);
     if (!c) return null;
     return { c, contact: s.contacts.find((x) => x.id === c.contactId), messages: s.messages.filter((m) => m.conversationId === id), orders: s.orders.filter((o) => o.contactId === c.contactId), template: s.settings.whatsappTemplates.orderUpdate, killSwitch: !s.settings.whatsappAutoReplyEnabled || !s.settings.ai.enabled };

@@ -80,8 +80,15 @@ export async function sendCampaignBatch(store: Store, senders: Senders, batch = 
       out.skipped++;
       continue;
     }
-    // Mark as sending first: an ambiguous provider result is never re-sent automatically.
-    await store.tx((s) => void (s.campaignRecipients.find((x) => x.campaignId === r.campaignId && x.contactId === r.contactId)!.status = "sent"));
+    // Claim first (only if still queued: another batch may have taken it), and mark as sent before
+    // calling the provider: an ambiguous provider result is never re-sent automatically.
+    const claimed = await store.tx((s) => {
+      const x = s.campaignRecipients.find((y) => y.campaignId === r.campaignId && y.contactId === r.contactId);
+      if (!x || x.status !== "queued") return false;
+      x.status = "sent";
+      return true;
+    });
+    if (!claimed) continue;
     try {
       // French contacts get the French text when the owner wrote one; English otherwise.
       const locale = ct.preferredLocale ?? "en";

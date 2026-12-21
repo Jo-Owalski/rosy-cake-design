@@ -28,6 +28,8 @@ export type Changes = {
   expect_orders: { id: string; updated_at: unknown }[];
   /** A reminder job claimed by another run in the meantime (attempts moved) → conflict, never a double send. */
   expect_jobs: { id: string; attempts: unknown }[];
+  /** A campaign recipient whose status moved since it was read (another batch sent it) → conflict. */
+  expect_recipients: { campaign_id: string; contact_id: string; status: unknown }[];
   promo_deltas: { id: string; delta: number }[];
   capacity: { dates: string[]; daily: number };
 };
@@ -39,7 +41,7 @@ const pick = (t: TableName, r: Row) => Object.fromEntries(PRIMARY_KEYS[t].map((k
 export function diffStates(before: DbState, after: DbState, now = new Date()): Changes {
   const b = stateToRows(before);
   const a = stateToRows(after);
-  const changes: Changes = { upserts: {}, deletes: {}, expect_orders: [], expect_jobs: [], promo_deltas: [], capacity: { dates: [], daily: after.settings?.dailyCapacity ?? 0 } };
+  const changes: Changes = { upserts: {}, deletes: {}, expect_orders: [], expect_jobs: [], expect_recipients: [], promo_deltas: [], capacity: { dates: [], daily: after.settings?.dailyCapacity ?? 0 } };
   for (const t of TABLES) {
     const old = new Map(b[t].map((r) => [keyOf(t, r), r]));
     const fresh = new Map(a[t].map((r) => [keyOf(t, r), r]));
@@ -60,6 +62,7 @@ export function diffStates(before: DbState, after: DbState, now = new Date()): C
       }
       if (t === "invoices" && prev) throw new Error("Issued documents are immutable");
       if (t === "reminder_jobs" && prev) changes.expect_jobs.push({ id: String(r.id), attempts: prev.attempts });
+      if (t === "campaign_recipients" && prev) changes.expect_recipients.push({ campaign_id: String(r.campaign_id), contact_id: String(r.contact_id), status: prev.status });
       ups.push(r);
     }
     const dels = [...old].filter(([k]) => !fresh.has(k)).map(([, r]) => pick(t, r));
@@ -97,31 +100,41 @@ const isEmpty = (c: Changes) => !Object.keys(c.upserts).length && !Object.keys(c
 
 /** What an operation needs to see. Everything else is left out of the loaded state. */
 export type Scope = {
+  // Orders (each with its lines, history, quotes, media, bookings, payments, refunds, documents, reminders, promotion use)
   orderIds?: string[];
   trackingHashes?: string[];
-  allOrders?: boolean;
-  /** Reservations on these dates are loaded so capacity can be checked. */
-  dates?: string[];
   paymentIds?: string[];
   invoiceIds?: string[];
+  allOrders?: boolean;
+  /** Orders of every loaded contact (e.g. "my orders" for the WhatsApp assistant). */
+  contactOrders?: boolean;
+  /** Reminder jobs due on or before this local date (cron), with their orders. */
+  dueRemindersOn?: string;
+  /** Bookings on these dates, so capacity can be checked. */
+  dates?: string[];
   promoCodes?: string[];
   allPromotions?: boolean;
+  // Customers (each with tags, consent and suppressions)
   contactIds?: string[];
   contactNumbers?: string[];
   contactEmails?: string[];
-  webhookKeys?: string[];
-  catalogue?: boolean;
   allContacts?: boolean;
+  // Conversations
   conversationIds?: string[];
   allConversations?: boolean;
-  /** The conversation of each loaded contact (without its messages), e.g. to link to it. */
-  contactConversations?: boolean;
+  /** The conversation of each loaded contact; with messages only when "with-messages". */
+  contactConversations?: boolean | "with-messages";
+  /** Messages and campaign recipients with these WhatsApp message ids (delivery statuses, echoes). */
+  providerMessageIds?: string[];
+  // Everything else
   allCampaigns?: boolean;
+  catalogue?: boolean;
   credentials?: boolean;
   whatsappTemplates?: boolean;
   cartIds?: string[];
-  /** Reminder jobs due on or before this local date (cron), with their orders. */
-  dueRemindersOn?: string;
+  webhookKeys?: string[];
+  audit?: boolean;
+  outbox?: boolean;
 };
 
 export type Query = PromiseLike<{ data: Row[] | null; error: { message: string } | null }> & {
@@ -162,7 +175,7 @@ export async function selectIn(db: SupabaseClient, table: TableName, column: str
 /** Loads the rows a scope needs into a DbState (with settings and counters always present). */
 export async function loadScope(db: SupabaseClient, scope: Scope): Promise<DbState> {
   const run = (table: TableName, refine?: (q: Query) => Query) => selectAll(db, table, refine);
-  const where = (table: TableName, column: string, values: unknown[]) => selectIn(db, table, column, values);
+  const where = (table: TableName, column: string, values: unknown[]) => (values.length ? selectIn(db, table, column, values) : Promise.resolve([]));
   const t: Tables = emptyTables();
   const add = (table: TableName, rows: Row[]) => {
     const seen = new Set(t[table].map((r) => keyOf(table, r)));
@@ -172,86 +185,90 @@ export async function loadScope(db: SupabaseClient, scope: Scope): Promise<DbSta
       seen.add(keyOf(table, r));
     }
   };
+  const ids = (table: TableName, col = "id") => t[table].map((r) => String(r[col]));
+  const ORDER_CHILDREN: TableName[] = ["order_items", "order_media", "order_history", "quotes", "reservations", "payments", "refunds", "invoices", "reminder_jobs", "promotion_redemptions"];
+  const loadedOrders = new Set<string>();
+  /** Orders with every row that belongs to them (whole tables when all orders are wanted). */
+  const addOrders = async (rows: Row[], all = false) => {
+    add("orders", rows);
+    const fresh = rows.map((o) => String(o.id)).filter((id) => !loadedOrders.has(id));
+    fresh.forEach((id) => loadedOrders.add(id));
+    if (!fresh.length) return;
+    const children = await Promise.all(ORDER_CHILDREN.map((c) => (all ? run(c) : where(c, "order_id", fresh))));
+    ORDER_CHILDREN.forEach((c, i) => add(c, children[i]));
+  };
 
+  // Always: settings and counters (tiny).
   add("business_settings", await run("business_settings"));
   add("app_counters", await run("app_counters"));
-  if (scope.catalogue) {
-    add("categories", await run("categories"));
-    add("products", await run("products"));
-    add("variants", await run("variants"));
-    add("product_media", await run("product_media"));
-  }
 
+  // Whole areas on request.
+  if (scope.catalogue) for (const c of ["categories", "products", "variants", "product_media"] as TableName[]) add(c, await run(c));
   if (scope.credentials) add("encrypted_credentials", await run("encrypted_credentials"));
   if (scope.whatsappTemplates) add("whatsapp_templates", await run("whatsapp_templates"));
-  if (scope.cartIds?.length) {
-    add("carts", await where("carts", "id", scope.cartIds));
-    add("cart_lines", await where("cart_lines", "cart_id", scope.cartIds));
-  }
+  if (scope.allPromotions) add("promotions", await run("promotions"));
   if (scope.allCampaigns) {
     add("campaigns", await run("campaigns"));
     add("campaign_recipients", await run("campaign_recipients"));
   }
-  const convs = scope.allConversations
-    ? await run("conversations")
-    : scope.conversationIds?.length ? await where("conversations", "id", scope.conversationIds) : [];
-  add("conversations", convs);
-  if (t.conversations.length) add("messages", await where("messages", "conversation_id", t.conversations.map((c) => String(c.id))));
-
-  // Orders: by id, tracking link, payment, due reminder, or all.
-  let orderIds = uniq(scope.orderIds ?? []);
-  if (scope.dueRemindersOn) {
-    const due = await run("reminder_jobs", (q) => q.lte("send_on", scope.dueRemindersOn).in("status", ["pending", "failed", "claimed"]));
-    orderIds = uniq([...orderIds, ...due.map((j) => String(j.order_id))]);
-  }
-  if (scope.invoiceIds?.length) orderIds = uniq([...orderIds, ...(await where("invoices", "id", scope.invoiceIds)).map((p) => String(p.order_id))]);
-  if (scope.paymentIds?.length) orderIds = uniq([...orderIds, ...(await where("payments", "id", scope.paymentIds)).map((p) => String(p.order_id))]);
-  const orders = scope.allOrders
-    ? await run("orders")
-    : [
-        ...(orderIds.length ? await where("orders", "id", orderIds) : []),
-        ...(scope.trackingHashes?.length ? await where("orders", "tracking_token_hash", scope.trackingHashes) : []),
-      ];
-  add("orders", orders);
-  const ids = t.orders.map((o) => String(o.id));
-  if (ids.length) {
-    const byOrder = (table: TableName) => (scope.allOrders ? run(table) : where(table, "order_id", ids));
-    const [items, media, history, quotes, res, pay, ref, inv, jobs, red] = await Promise.all(
-      (["order_items", "order_media", "order_history", "quotes", "reservations", "payments", "refunds", "invoices", "reminder_jobs", "promotion_redemptions"] as TableName[]).map(byOrder),
-    );
-    add("order_items", items); add("order_media", media); add("order_history", history); add("quotes", quotes); add("reservations", res);
-    add("payments", pay); add("refunds", ref); add("invoices", inv); add("reminder_jobs", jobs); add("promotion_redemptions", red);
-  }
-
-  // Capacity: every reservation on the dates the operation may book or re-book.
-  const dates = uniq([...(scope.dates ?? []), ...t.orders.map((o) => String(o.requested_date)), ...t.reservations.map((r) => String(r.local_date))]);
-  if (dates.length) add("reservations", await where("reservations", "local_date", dates));
-
-  // Promotions by code (case-insensitive) or by the orders that used them.
-  if (scope.allPromotions) add("promotions", await run("promotions"));
-  for (const code of uniq(scope.promoCodes ?? []).filter(Boolean)) add("promotions", await run("promotions", (q) => q.ilike("code", code.replace(/[%_\\]/g, "\\$&"))));
-  const promoIds = uniq(t.orders.map((o) => o.promotion_id).filter(Boolean) as string[]);
-  if (promoIds.length) add("promotions", await where("promotions", "id", promoIds));
-
-  // Contacts: of the loaded orders, by id, or by number / email (to find an existing customer).
-  if (scope.allContacts) add("contacts", await run("contacts"));
-  const contactIds = uniq([...(scope.contactIds ?? []), ...t.orders.map((o) => String(o.contact_id)), ...t.conversations.map((c) => String(c.contact_id)), ...t.campaign_recipients.map((r) => String(r.contact_id))]);
-  if (contactIds.length) add("contacts", await where("contacts", "id", contactIds));
-  const numbers = uniq(scope.contactNumbers ?? []).filter(Boolean);
-  if (numbers.length) {
-    add("contacts", await where("contacts", "phone_e164", numbers));
-    add("contacts", await where("contacts", "whatsapp_e164", numbers));
-  }
-  const emails = uniq(scope.contactEmails ?? []).filter(Boolean);
-  if (emails.length) add("contacts", await where("contacts", "email", emails));
-  const cids = t.contacts.map((c) => String(c.id));
-  if (cids.length) {
-    add("contact_tags", await where("contact_tags", "contact_id", cids));
-    add("consent_events", await where("consent_events", "contact_id", cids));
-    add("suppressions", await where("suppressions", "contact_id", cids));
-  }
-  if (scope.contactConversations && cids.length) add("conversations", await where("conversations", "contact_id", cids));
+  if (scope.audit) add("audit_events", await run("audit_events"));
+  if (scope.outbox) add("outbox_messages", await run("outbox_messages"));
   if (scope.webhookKeys?.length) add("webhook_events", await where("webhook_events", "key", scope.webhookKeys));
+  if (scope.cartIds?.length) {
+    add("carts", await where("carts", "id", scope.cartIds));
+    add("cart_lines", await where("cart_lines", "cart_id", scope.cartIds));
+  }
+
+  // Messages by WhatsApp id (statuses, echoes) and the campaign recipients they belong to.
+  if (scope.providerMessageIds?.length) {
+    add("messages", await where("messages", "provider_message_id", scope.providerMessageIds));
+    add("campaign_recipients", await where("campaign_recipients", "provider_message_id", scope.providerMessageIds));
+  }
+
+  // Conversations asked for directly (with their messages).
+  if (scope.allConversations) {
+    add("conversations", await run("conversations"));
+    add("messages", await run("messages"));
+  } else if (scope.conversationIds?.length) {
+    add("conversations", await where("conversations", "id", scope.conversationIds));
+    add("messages", await where("messages", "conversation_id", scope.conversationIds));
+  }
+
+  // Orders asked for directly.
+  if (scope.allOrders) await addOrders(await run("orders"), true);
+  let orderIds = [...(scope.orderIds ?? [])];
+  if (scope.dueRemindersOn) orderIds.push(...(await run("reminder_jobs", (q) => q.lte("send_on", scope.dueRemindersOn).in("status", ["pending", "failed", "claimed"]))).map((j) => String(j.order_id)));
+  if (scope.invoiceIds?.length) orderIds.push(...(await where("invoices", "id", scope.invoiceIds)).map((r) => String(r.order_id)));
+  if (scope.paymentIds?.length) orderIds.push(...(await where("payments", "id", scope.paymentIds)).map((r) => String(r.order_id)));
+  orderIds = uniq(orderIds).filter((id) => !loadedOrders.has(id));
+  if (orderIds.length) await addOrders(await where("orders", "id", orderIds));
+  if (scope.trackingHashes?.length) await addOrders(await where("orders", "tracking_token_hash", scope.trackingHashes));
+
+  // Customers: asked for, found by number or email, or linked to what is loaded.
+  if (scope.allContacts) add("contacts", await run("contacts"));
+  add("contacts", await where("contacts", "phone_e164", uniq(scope.contactNumbers ?? []).filter(Boolean)));
+  add("contacts", await where("contacts", "whatsapp_e164", uniq(scope.contactNumbers ?? []).filter(Boolean)));
+  add("contacts", await where("contacts", "email", uniq(scope.contactEmails ?? []).filter(Boolean)));
+  const linked = [...(scope.contactIds ?? []), ...ids("orders", "contact_id"), ...ids("conversations", "contact_id"), ...ids("campaign_recipients", "contact_id")];
+  add("contacts", await where("contacts", "id", uniq(linked).filter((id) => !ids("contacts").includes(id))));
+
+  // Second pass, from the customers: their orders and conversations.
+  if (scope.contactOrders) await addOrders((await where("orders", "contact_id", ids("contacts"))).filter((o) => !loadedOrders.has(String(o.id))));
+  if (scope.contactConversations) {
+    const convs = await where("conversations", "contact_id", ids("contacts"));
+    add("conversations", convs);
+    if (scope.contactConversations === "with-messages") add("messages", await where("messages", "conversation_id", convs.map((c) => String(c.id))));
+  }
+
+  // Tags, consent and suppressions of every loaded customer.
+  for (const c of ["contact_tags", "consent_events", "suppressions"] as TableName[]) add(c, scope.allContacts ? await run(c) : await where(c, "contact_id", ids("contacts")));
+
+  // Capacity: every booking on the dates the operation may book or re-book.
+  add("reservations", await where("reservations", "local_date", uniq([...(scope.dates ?? []), ...ids("orders", "requested_date"), ...ids("reservations", "local_date")])));
+
+  // Promotions by code (case-insensitive) or used by the loaded orders.
+  for (const code of uniq(scope.promoCodes ?? []).filter(Boolean)) add("promotions", await run("promotions", (q) => q.ilike("code", code.replace(/[%_\\]/g, "\\$&"))));
+  add("promotions", await where("promotions", "id", uniq(t.orders.map((o) => o.promotion_id).filter(Boolean) as string[])));
   return rowsToState(t);
 }
 

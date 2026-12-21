@@ -8,7 +8,7 @@ create or replace function save_contacts(contacts jsonb, tags jsonb, audit jsonb
 returns void language plpgsql security definer set search_path = public as $$
 begin
   insert into contacts (id, name, phone_e164, whatsapp_e164, email, created_at, preferred_locale)
-  select r.id, r.name, r.phone_e164, r.whatsapp_e164, r.email, coalesce(r.created_at, now()), coalesce(r.preferred_locale, 'en')
+  select r.id, r.name, r.phone_e164, r.whatsapp_e164, r.email, coalesce(r.created_at, now()), r.preferred_locale
   from jsonb_populate_recordset(null::contacts, contacts) r
   on conflict (id) do update set name = excluded.name, phone_e164 = excluded.phone_e164,
     whatsapp_e164 = excluded.whatsapp_e164, email = excluded.email, preferred_locale = excluded.preferred_locale;

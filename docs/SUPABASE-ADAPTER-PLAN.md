@@ -39,7 +39,13 @@ database: no destructive operations, migrations only with explicit owner approva
   - The services run unchanged on those rows (`DataStore` interface: `read`, `tx`); the demo store implements the same interface.
   - `tx()` sends only the changed rows to **one** SQL function, `commit_changes` (`20261221130000_commit_changes.sql`), which writes them in one transaction and re-checks inside the database: order version (`updated_at` moves forward whenever the order or any of its rows changes → a stale write is refused and the operation is re-run on fresh data, up to 3 times), daily capacity per date (advisory lock per date, overrides respected), promotion limits (usage applied as increments), reminder claims (no double send), counters only forward, issued documents insert-only. Unique constraints (order and document numbers) also trigger a re-run.
   - Pages and actions switched: checkout, quote acceptance, payment (mock and Stripe webhook), custom/catering request API, tracking page and document download, admin orders list and detail, quote, payment, refund, documents, status changes, manual entry, invoice and media routes, reminders cron.
-- ⬜ Messaging and campaigns · ⬜ Settings, carts, the rest (dashboard and analytics still read the demo store) · ⬜ CLI dry-run.
+- ✅ WhatsApp, conversations, campaigns, promotions (🧪 fake client only), same unit of work:
+  - Meta webhook: per inbound message, the sender (by number), their conversation with its messages, their orders, the event key (idempotency) and any message with the same WhatsApp id (echo check). Delivery statuses load only the messages and campaign recipients they name.
+  - The assistant's tools load their own data per call (`LoadData`): catalogue, one date's bookings, the customer's own orders, and what a draft request needs. A tool still cannot reach another customer.
+  - Campaign sending claims each recipient only if it is still queued; the database refuses a claim whose status moved (`expect_recipients`), so two batches never send the same person twice (tested).
+  - A customer's language stays unknown (null) until they choose it or write clearly in one language (`preferred_locale` made nullable in `align_v3`; it was `not null default 'en'`, which would have stopped the assistant from learning it).
+  - Pages: conversations list and detail, campaigns, promotions. The conversations list loads every message to show the last one; a lighter query can come later if volume grows.
+- ⬜ Settings, credentials, WhatsApp templates, carts, dashboard, analytics, demo reset · ⬜ CLI dry-run.
 
 ## Approach
 1. **Schema audit first (no apply):** compare every `DbState` collection and field with the SQL

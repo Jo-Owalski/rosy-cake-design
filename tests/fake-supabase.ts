@@ -47,6 +47,7 @@ export function fakeSupabase(initial: Tables) {
     const fail = (code: string, message: string) => (Object.assign(tables, snapshot), { error: { code, message } });
     for (const e of p.expect_orders) if (!tables.orders.some((o) => o.id === e.id && o.updated_at === e.updated_at)) return fail("40001", "conflict");
     for (const e of p.expect_jobs) if (!tables.reminder_jobs.some((j) => j.id === e.id && j.attempts === e.attempts)) return fail("40001", "conflict");
+    for (const e of p.expect_recipients) if (!tables.campaign_recipients.some((r) => r.campaign_id === e.campaign_id && r.contact_id === e.contact_id && r.status === e.status)) return fail("40001", "conflict");
     for (const d of p.promo_deltas) {
       const promo = tables.promotions.find((x) => x.id === d.id);
       if (!promo || (promo.usage_limit != null && Number(promo.usage_count) + d.delta > Number(promo.usage_limit))) return fail("P0001", "promotion_limit");

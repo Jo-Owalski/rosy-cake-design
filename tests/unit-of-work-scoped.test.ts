@@ -4,6 +4,9 @@ import { rowsToState, stateToRows } from "@/lib/db/supabase/mapping";
 import { createStandardOrder, transitionOrder } from "@/lib/services/orders";
 import { recordManualPayment, refundPayment } from "@/lib/services/payments";
 import { issueDocument } from "@/lib/services/invoices";
+import { handleInbound } from "@/lib/services/conversations";
+import { audience, queueCampaign, saveCampaign, sendCampaignBatch } from "@/lib/services/campaigns";
+import { mockWhatsAppProvider } from "@/lib/providers/whatsapp";
 import { fakeSupabase } from "./fake-supabase";
 import { freshStore, openDate, baseOrder, NOW } from "./helpers";
 
@@ -88,5 +91,42 @@ describe("scoped unit of work (live path, fake client)", () => {
     expect(db.invoices.find((i) => i.id === inv.id)!.number).toBe(inv.number);
     expect(db.invoiceSeq).toBe(seed.invoiceSeq + 1);
     expect(db.audit.length).toBeGreaterThan(seed.audit.length);
+  });
+});
+
+describe("scoped unit of work: WhatsApp and campaigns (fake client)", () => {
+  const inboundScope = (from: string, id: string): Scope => ({
+    contactNumbers: [from], contactConversations: "with-messages", contactOrders: true, providerMessageIds: [id], webhookKeys: [`meta-msg:${id}`],
+  });
+  const msg = (id: string, from = "+15875550199") => ({ providerMessageId: id, fromE164: from, timestamp: NOW.toISOString(), type: "text" as const, text: "Bonjour, combien pour un gâteau ?", mediaId: null, isEcho: false });
+
+  it("a first message from a new number creates the customer and the conversation; a redelivery is ignored", async () => {
+    const { fake } = setup();
+    const provider = mockWhatsAppProvider(async () => "wamid.out");
+    const reply = async () => "";
+    await handleInbound(await scopedStore(fake.client, inboundScope("+15875550199", "wamid.a")), msg("wamid.a"), { provider, reply }, NOW);
+    const again = await handleInbound(await scopedStore(fake.client, inboundScope("+15875550199", "wamid.a")), msg("wamid.a"), { provider, reply }, NOW);
+    expect(again.duplicate).toBe(true);
+    const db = rowsToState(fake.tables);
+    const contact = db.contacts.find((c) => c.whatsappE164 === "+15875550199")!;
+    expect(contact.preferredLocale).toBe("fr");
+    const conv = db.conversations.filter((c) => c.contactId === contact.id);
+    expect(conv).toHaveLength(1);
+    expect(db.messages.filter((m) => m.conversationId === conv[0].id)).toHaveLength(1);
+  });
+
+  it("two campaign batches started together never send the same person twice", async () => {
+    const { fake } = setup();
+    const admin = await scopedStore(fake.client, { allCampaigns: true, allContacts: true, whatsappTemplates: true });
+    const id = await saveCampaign(admin, { name: "Spring", channel: "email", subject: "Spring", body: "New flavours. Reply STOP to unsubscribe.", templateName: null, segment: { tags: [] } }, "owner");
+    const count = admin.read((s) => audience(s, s.campaigns.find((c) => c.id === id)!).length);
+    await queueCampaign(await scopedStore(fake.client, { allCampaigns: true, allContacts: true }), id, count, "owner");
+    const sent: string[] = [];
+    const senders = { email: async (m: { to: string }) => (sent.push(m.to), { id: `e${sent.length}` }), whatsappMarketing: async () => ({ id: "w" }) };
+    const b1 = await scopedStore(fake.client, { allCampaigns: true });
+    const b2 = await scopedStore(fake.client, { allCampaigns: true }); // both read the same queued list
+    await Promise.all([sendCampaignBatch(b1, senders), sendCampaignBatch(b2, senders)]);
+    expect(sent.length).toBe(count);
+    expect(new Set(sent).size).toBe(count);
   });
 });

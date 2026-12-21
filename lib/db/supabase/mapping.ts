@@ -50,7 +50,7 @@ export function stateToRows(st: DbState): Tables {
     p.images.forEach((m, i) => t.product_media.push({ id: m.id, product_id: p.id, storage_path: m.src, alt: m.alt, width: m.width, height: m.height, position: i }));
   }
   for (const c of st.contacts) {
-    t.contacts.push({ id: c.id, name: c.name, phone_e164: c.phoneE164, whatsapp_e164: nul(c.whatsappE164), email: c.email, created_at: c.createdAt, preferred_locale: c.preferredLocale ?? "en" });
+    t.contacts.push({ id: c.id, name: c.name, phone_e164: c.phoneE164, whatsapp_e164: nul(c.whatsappE164), email: c.email, created_at: c.createdAt, preferred_locale: c.preferredLocale ?? null });
     for (const tag of c.tags) t.contact_tags.push({ contact_id: c.id, tag });
   }
   st.consentEvents.forEach((e) => t.consent_events.push({ id: `ce:${e.contactId}:${e.channel}:${e.status}:${e.at}`, contact_id: e.contactId, channel: e.channel, status: e.status, source: e.source, evidence: e.evidence, at: e.at }));
@@ -133,7 +133,7 @@ export function rowsToState(t: Tables): DbState {
     campaigns: t.campaigns.map((c) => ({ id: s(c.id), name: s(c.name), channel: c.channel as "email" | "whatsapp", subject: s(c.subject), body: s(c.body), templateName: sn(c.template_name), segment: { tags: (c.segment_tags as string[]) ?? [] }, ...(c.fr ? { fr: c.fr as DbState["campaigns"][number]["fr"] } : {}), status: c.status as DbState["campaigns"][number]["status"], createdAt: isoS(c.created_at), queuedAt: iso(c.queued_at) })),
     campaignRecipients: t.campaign_recipients.map((r) => ({ campaignId: s(r.campaign_id), contactId: s(r.contact_id), status: r.status as DbState["campaignRecipients"][number]["status"], providerMessageId: sn(r.provider_message_id), error: sn(r.error) })),
     credentials: t.encrypted_credentials.map((c) => ({ provider: c.provider as DbState["credentials"][number]["provider"], name: s(c.name), ciphertext: s(c.ciphertext), keyVersion: n(c.key_version), last4: s(c.last4), rotatedAt: isoS(c.rotated_at) })),
-    contacts: t.contacts.map((c) => ({ id: s(c.id), name: s(c.name), phoneE164: sn(c.phone_e164), whatsappE164: sn(c.whatsapp_e164), email: sn(c.email), tags: by<Row>(t.contact_tags, "contact_id", c.id).map((x) => s(x.tag)), createdAt: isoS(c.created_at), preferredLocale: c.preferred_locale as "en" | "fr" })),
+    contacts: t.contacts.map((c) => ({ id: s(c.id), name: s(c.name), phoneE164: sn(c.phone_e164), whatsappE164: sn(c.whatsapp_e164), email: sn(c.email), tags: by<Row>(t.contact_tags, "contact_id", c.id).map((x) => s(x.tag)), createdAt: isoS(c.created_at), preferredLocale: (c.preferred_locale ?? undefined) as "en" | "fr" | undefined })),
     consentEvents: t.consent_events.sort((a, b) => isoS(a.at).localeCompare(isoS(b.at)) || s(a.id).localeCompare(s(b.id))).map((e) => ({ contactId: s(e.contact_id), channel: e.channel as "email" | "whatsapp", status: e.status as "granted" | "revoked", source: s(e.source), evidence: s(e.evidence), at: isoS(e.at) })),
     suppressions: t.suppressions.map((x) => ({ contactId: s(x.contact_id), channel: x.channel as "email" | "whatsapp", at: isoS(x.at) })),
     orders,

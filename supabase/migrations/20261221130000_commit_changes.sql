@@ -48,6 +48,13 @@ begin
     end if;
   end loop;
 
+  -- Campaign recipients: status moved since read (another batch handled it) → conflict (never sent twice).
+  for r in select * from jsonb_to_recordset(coalesce(p->'expect_recipients', '[]')) as x(campaign_id text, contact_id text, status text) loop
+    if not exists (select 1 from campaign_recipients c where c.campaign_id = r.campaign_id and c.contact_id = r.contact_id and c.status = r.status) then
+      raise exception 'conflict' using errcode = '40001';
+    end if;
+  end loop;
+
   -- Promotion usage as increments within the limit.
   for r in select * from jsonb_to_recordset(coalesce(p->'promo_deltas', '[]')) as x(id text, delta int) loop
     update promotions set usage_count = usage_count + r.delta

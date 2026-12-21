@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { getStore } from "@/lib/db";
+import { storeFor } from "@/lib/db/repos";
 import { safeEqual } from "@/lib/domain/tokens";
 import { sniffImage } from "@/lib/domain/uploads";
 import { credential, getWhatsAppProvider } from "@/lib/providers";
@@ -40,15 +40,22 @@ export async function POST(req: Request) {
   const statuses = normalizeMetaStatuses(payload);
 
   after(async () => {
-    const store = getStore();
     const provider = getWhatsAppProvider();
     const gatewayKey = credential("AI_GATEWAY_API_KEY");
-    if (statuses.length) await applyStatuses(store, statuses);
+    if (statuses.length) await applyStatuses(await storeFor({ providerMessageIds: statuses.map((st) => st.providerMessageId) }), statuses);
     for (const msg of inbound) {
       try {
+        // The sender, their conversation (with messages) and open requests; the event key for idempotency.
+        const store = await storeFor({
+          contactNumbers: [msg.fromE164],
+          contactConversations: "with-messages",
+          contactOrders: true,
+          providerMessageIds: [msg.providerMessageId],
+          webhookKeys: [`meta-msg:${msg.providerMessageId}`],
+        });
         await handleInbound(store, msg, {
           provider,
-          reply: (args) => generateAssistantReply(store, { ...args, gatewayKey }),
+          reply: (args) => generateAssistantReply(store, { ...args, gatewayKey, load: storeFor }),
           storeMedia: async (mediaId) => {
             const file = await provider.downloadMedia(mediaId);
             const type = sniffImage(file.bytes.subarray(0, 16));
