@@ -304,6 +304,8 @@ const fr: Dictionary = {
   },
   notFound: { eyebrow: "Introuvable", title: "Nous n'avons pas trouvé cette page.", back: "Retour à l'accueil" },
   auth: {
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
     ownerLogin: "Connexion propriétaire",
     backToShop: "Retour à la boutique",
     demoTitle: "Tableau de bord",

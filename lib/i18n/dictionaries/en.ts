@@ -306,6 +306,8 @@ const en = {
   },
   notFound: { eyebrow: "Not found", title: "We couldn't find that page.", back: "Back to home" },
   auth: {
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     ownerLogin: "Owner login",
     backToShop: "Back to the shop",
     demoTitle: "Owner dashboard",
