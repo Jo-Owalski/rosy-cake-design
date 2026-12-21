@@ -1,5 +1,9 @@
 # Going live at rosycake.com on Vercel
 
+**Canonical address: https://www.rosycake.com** (rosycake.com redirects to www; `APP_URL` uses the www form).
+
+**Status 2026-12-21:** deployed to production from the owner's PC with the Vercel CLI (`vercel deploy --prod`, owner's approval), project `rosy-cake-design`; `APP_MODE=live`, `SITE_OPEN=false` and `APP_URL=https://www.rosycake.com` set in Production. Live at https://www.rosycake.com and https://rosy-cake-design.vercel.app, closed (Opening soon, noindex, no orders). The GitHub link of the Vercel project could not see the private repository (Vercel GitHub app access); CLI deploys are used until that is fixed.
+
 Prepared 2026-12-21. Nothing here has been done yet: the owner creates the accounts, pastes the
 secret values and changes DNS. Claude never sees or handles the secret values.
 
@@ -30,7 +34,7 @@ Values come from the owner's `.env.local`, pasted by the owner. Never in chat, n
 | `APP_MODE` | no | `live` |
 | `LIVE_SENDS_ENABLED` | no | `false` for now (no real emails, WhatsApp or charges) |
 | `SITE_OPEN` | no | `false` until opening day, then `true` |
-| `APP_URL` | no | `https://rosycake.com` |
+| `APP_URL` | no | `https://www.rosycake.com` |
 | `NEXT_PUBLIC_SUPABASE_URL` | no (public) | from `.env.local` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | no (public) | from `.env.local` |
 | `SUPABASE_SECRET_KEY` | **yes** | from `.env.local` |
@@ -55,13 +59,13 @@ or as Vercel variables with the names in `.env.example`.
    DNS records to create at your domain registrar (usually an `A` record for `rosycake.com` and a
    `CNAME` for `www`). Create them at the registrar; HTTPS is automatic once they propagate.
 6. Supabase → Authentication → URL Configuration:
-   - Site URL: `https://rosycake.com`
-   - Redirect URLs: add `https://rosycake.com/**` (keep `http://localhost:3000/**` for local tests).
-7. Sign in at `https://rosycake.com/fr/auth/login` with your admin account to check.
+   - Site URL: `https://www.rosycake.com`
+   - Redirect URLs: add `https://www.rosycake.com/**` (keep `http://localhost:3000/**` for local tests).
+7. Sign in at `https://www.rosycake.com/fr/auth/login` with your admin account to check.
 
 ## Later (each when that service is set up)
 
-- Stripe (test mode first): webhook endpoint `https://rosycake.com/api/webhooks/stripe` with these
+- Stripe (test mode first): webhook endpoint `https://www.rosycake.com/api/webhooks/stripe` with these
   events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
   `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`. Enter `STRIPE_SECRET_KEY` and
   `STRIPE_WEBHOOK_SECRET` in Admin → Integrations (encrypted) or as Vercel variables. A **test** key
@@ -71,7 +75,7 @@ or as Vercel variables with the names in `.env.example`.
   back through the webhook (disputes flag the order and email the owner).
   No Stripe Invoicing and no Stripe Tax: the app issues its own invoices and computes tax (decision
   2026-12-21, to revisit with the accountant for per-product GST rules).
-- Meta WhatsApp: webhook `https://rosycake.com/api/webhooks/meta`; submit the 3 templates after
+- Meta WhatsApp: webhook `https://www.rosycake.com/api/webhooks/meta`; submit the 3 templates after
   `APP_URL` is the real domain (the payment reminder button points to it).
 - Resend: verify `rosycake.com` as sending domain (DNS records at the registrar); then admin
   invitations and password links can be emailed.
