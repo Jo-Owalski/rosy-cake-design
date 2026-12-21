@@ -9,7 +9,7 @@ import { applyWebhookPayment, orderBalance } from "@/lib/services/payments";
 import { clearCart, getCart } from "@/lib/services/cart";
 import { DomainError } from "@/lib/services/common";
 import { hashToken } from "@/lib/domain/tokens";
-import { env } from "@/lib/config/env";
+import { env, siteOpen } from "@/lib/config/env";
 import { getPaymentProvider } from "@/lib/providers";
 import { verifyMockSession } from "@/lib/providers/payments/mock";
 import { rateLimit } from "@/lib/rate-limit";
@@ -52,6 +52,7 @@ async function clientKey() {
 export async function placeCartOrder(_prev: FormState, form: FormData): Promise<FormState> {
   const locale = await requestLocale();
   const tr = (m: string) => translateError(m, locale);
+  if (!siteOpen()) return { error: tr("Our online shop opens soon. Orders and requests are not open yet. Thank you for your patience!"), values: keep(form) };
   if (!rateLimit(`order:${await clientKey()}`, 10, 60_000)) return { error: tr("Too many attempts. Please wait a minute."), values: keep(form) };
   const parsed = checkoutSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), tr(i.message)])), values: keep(form) };

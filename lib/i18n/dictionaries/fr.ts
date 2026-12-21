@@ -20,6 +20,8 @@ const fr: Dictionary = {
     loading: "Chargement…",
     demoBanner: "produits, prix et commandes fictifs. Aucun paiement ni message réel n'est envoyé.",
     demo: "DÉMO",
+    openingSoon: "Bientôt",
+    openingSoonBanner: "Notre boutique en ligne ouvre bientôt. Les commandes et les demandes ne sont pas encore ouvertes. Merci de votre patience!",
     from: "à partir de {price}",
     optional: "(facultatif)",
     approx: "(environ)",

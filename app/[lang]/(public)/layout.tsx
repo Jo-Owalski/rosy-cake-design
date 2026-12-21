@@ -6,12 +6,18 @@ import { brandCss, readState } from "@/lib/data";
 import { loadCart } from "@/lib/cart-server";
 import { localizeSettings } from "@/lib/i18n/content";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
+import { siteOpen } from "@/lib/config/env";
 
 async function BrandAndBanner() {
   const [s, t] = await Promise.all([readState((st) => st.settings), getDictionary()]);
   return (
     <>
       <style>{brandCss(s.brand.colors)}</style>
+      {!siteOpen() && (
+        <div role="note" className="bg-rose px-4 py-2 text-center text-sm text-white">
+          <strong className="font-semibold">{t.common.openingSoon}</strong> — {t.common.openingSoonBanner}
+        </div>
+      )}
       {s.isDemoData && (
         <div role="note" className="bg-ink px-4 py-2 text-center text-xs tracking-wide text-bone">
           <strong className="font-semibold">{t.common.demo}</strong> — {t.common.demoBanner}

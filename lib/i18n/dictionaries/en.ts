@@ -22,6 +22,8 @@ const en = {
     loading: "Loading…",
     demoBanner: "fictional products, prices and orders. No real payments or messages are sent.",
     demo: "DEMO",
+    openingSoon: "Opening soon",
+    openingSoonBanner: "Our online shop opens soon. Orders and requests are not open yet. Thank you for your patience!",
     from: "from {price}",
     optional: "(optional)",
     approx: "(approx.)",
