@@ -10,6 +10,10 @@ Meta docs used (read 2026-12-22): embedded-signup/implementation, onboarding-bus
 3. **WhatsApp → Configuration → Webhook fields**: subscribe `messages`, `account_update`, `history`, `smb_app_state_sync`, `smb_message_echoes` (the app's default callback stays the SaaS's; Rosy Cake's events are sent to this site by a per-account override set automatically when connecting).
 4. Permissions with Advanced access (already approved for the Tech Provider app): `whatsapp_business_management`, `whatsapp_business_messaging`.
 
+Configurations created by the owner on 2026-12-22 (IDs are not secret):
+- **1891178255565521**: "WhatsApp only" (Cloud API + Marketing Messages; WhatsApp accounts with develop, manage_templates, view_templates, view_phone_assets, manage_phone_assets, messaging; permissions whatsapp_business_management + whatsapp_business_messaging, both advanced access). **Use this one** (`META_ES_CONFIG_ID`): it works in production for people without a role in the app.
+- 1717613663231367: with Click to WhatsApp Ads (Pages, ad accounts with ANALYZE, catalogues). Ad and catalogue permissions are standard access only, so it works only for people with a role in the app; kept for later.
+
 ## 2. Site settings (owner, Admin → Settings → Integrations → Meta WhatsApp)
 Save `META_APP_ID` (App ID), `META_ES_CONFIG_ID` (Configuration ID) and `META_APP_SECRET` (App Secret, encrypted, never shown again). `META_VERIFY_TOKEN` is generated automatically when connecting; `META_ACCESS_TOKEN`, `META_WABA_ID` and `META_PHONE_NUMBER_ID` are filled by the connection.
 
