@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, MessageCircle } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { WhatsAppLogo } from "@/components/brand/whatsapp-logo";
 import { brandCss, readState } from "@/lib/data";
 import { pageMetadata } from "@/lib/seo";
 import { localizeSettings } from "@/lib/i18n/content";
@@ -43,7 +44,7 @@ async function LinksContent() {
   const items: Item[] = [
     { href: withLocale(locale, "/menu"), label: t.links.order, hint: t.nav.cakesHint, tone: "bg-candy-pink" },
     { href: withLocale(locale, "/custom"), label: t.nav.custom, hint: t.nav.customHint, tone: "bg-candy-lavender" },
-    ...(s.whatsappBusinessE164 ? [{ href: whatsappLink(s.whatsappBusinessE164), label: t.common.whatsappUs, tone: "bg-candy-mint", external: true, icon: <MessageCircle className="size-5" aria-hidden /> }] : []),
+    ...(s.whatsappBusinessE164 ? [{ href: whatsappLink(s.whatsappBusinessE164), label: t.common.whatsappUs, tone: "bg-candy-mint", external: true, icon: <WhatsAppLogo className="size-6" /> }] : []),
     { href: withLocale(locale, "/recipes"), label: t.nav.recipes, hint: t.nav.recipesHint, tone: "bg-white" },
     ...(bookForSale ? [{ href: withLocale(locale, "/book"), label: t.book.title, hint: t.book.description, tone: "bg-candy-lavender" }] : []),
     { href: withLocale(locale, "/track"), label: t.nav.track, hint: t.nav.trackHint, tone: "bg-candy-lemon" },

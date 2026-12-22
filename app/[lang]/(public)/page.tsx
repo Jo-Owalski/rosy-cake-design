@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WhatsAppLogo } from "@/components/brand/whatsapp-logo";
 import type { Metadata } from "next";
 import { bakeryJsonLd, pageMetadata } from "@/lib/seo";
 import { ProductImage } from "@/components/product-image";
@@ -143,7 +144,7 @@ export default async function HomePage() {
           <dl className="grid gap-4 self-center text-sm">
             <div><dt className="font-semibold">{t.common.email}</dt><dd><a className="underline underline-offset-4" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></dd></div>
             <div><dt className="font-semibold">{t.common.phoneContact}</dt><dd>{settings.contactPhone}</dd></div>
-            {settings.whatsappBusinessE164 && <div><dt className="font-semibold">WhatsApp</dt><dd><a className="underline underline-offset-4" href={whatsappLink(settings.whatsappBusinessE164)} target="_blank" rel="noopener noreferrer">{t.common.whatsappUs}</a></dd></div>}
+            {settings.whatsappBusinessE164 && <div><dt className="font-semibold">WhatsApp</dt><dd><a className="inline-flex items-center gap-2 underline underline-offset-4" href={whatsappLink(settings.whatsappBusinessE164)} target="_blank" rel="noopener noreferrer"><WhatsAppLogo className="size-5" />{t.common.whatsappUs}</a></dd></div>}
             <div><dt className="font-semibold">{t.home.serviceArea}</dt><dd>{settings.serviceArea}</dd></div>
           </dl>
         </div>
