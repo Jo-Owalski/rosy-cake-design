@@ -104,3 +104,26 @@ export function productJsonLd(locale: Locale, p: Product, brandName: string) {
       : {}),
   };
 }
+
+/** Recipe structured data (schema.org/Recipe) from the owner's own recipe, nothing invented. */
+export function recipeJsonLd(r: import("@/lib/db/types").Recipe, brand: string, url: string) {
+  const iso = (m: number | null) => (m == null ? undefined : `PT${m}M`);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    name: r.title,
+    ...(r.summary ? { description: r.summary } : {}),
+    ...(r.coverPath ? { image: [absolute(r.coverPath)] } : {}),
+    author: { "@type": "Organization", name: brand },
+    ...(r.publishedAt ? { datePublished: r.publishedAt.slice(0, 10) } : {}),
+    inLanguage: r.locale === "fr" ? "fr-CA" : "en-CA",
+    ...(r.prepMinutes != null ? { prepTime: iso(r.prepMinutes) } : {}),
+    ...(r.cookMinutes != null ? { cookTime: iso(r.cookMinutes) } : {}),
+    ...(r.prepMinutes != null || r.cookMinutes != null ? { totalTime: iso((r.prepMinutes ?? 0) + (r.cookMinutes ?? 0)) } : {}),
+    ...(r.servings ? { recipeYield: r.servings } : {}),
+    ...(r.tags.length ? { keywords: r.tags.join(", ") } : {}),
+    recipeIngredient: r.ingredients,
+    recipeInstructions: r.steps.map((text, i) => ({ "@type": "HowToStep", position: i + 1, text })),
+    url,
+  };
+}

@@ -14,8 +14,8 @@ import { absolute } from "@/lib/seo";
  */
 export async function GET() {
   await connection();
-  const [settings, products, categories] = await Promise.all([
-    (await storeFor({})).read((s) => s.settings),
+  const [{ settings, recipes }, products, categories] = await Promise.all([
+    (await storeFor({ recipes: true })).read((s) => ({ settings: s.settings, recipes: s.recipes ?? [] })),
     publicCatalogue.listProducts(),
     publicCatalogue.listCategories(),
   ]);
@@ -47,6 +47,10 @@ export async function GET() {
           return `- [${p.name}](${p.pricing === "fixed" ? L(`/menu/${p.slug}`) : L("/custom")})${from}: ${p.summary}`;
         }), ""];
       }),
+      ...(() => {
+        const own = recipes.filter((r) => r.locale === locale && r.status === "published");
+        return own.length ? [`### ${t.recipes.title}`, "", ...own.map((r) => `- [${r.title}](${L(`/recipes/${r.slug}`)})${r.summary ? `: ${r.summary}` : ""}`), ""] : [];
+      })(),
     ];
     return lines.join("\n");
   };

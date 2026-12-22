@@ -46,10 +46,10 @@ export function SwitchField({ name, label, hint, defaultChecked, className, idPr
 }
 
 /** Submit button that is disabled and shows a spinner only while its own form is submitting. */
-export function SubmitButton({ children, className, variant, size, disabled }: { children: React.ReactNode; className?: string; variant?: React.ComponentProps<typeof Button>["variant"]; size?: React.ComponentProps<typeof Button>["size"]; disabled?: boolean }) {
+export function SubmitButton({ children, className, variant, size, disabled, "aria-label": ariaLabel }: { children: React.ReactNode; className?: string; variant?: React.ComponentProps<typeof Button>["variant"]; size?: React.ComponentProps<typeof Button>["size"]; disabled?: boolean; "aria-label"?: string }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending || disabled} aria-busy={pending || undefined} className={className} variant={variant} size={size}>
+    <Button type="submit" disabled={pending || disabled} aria-busy={pending || undefined} aria-label={ariaLabel} className={className} variant={variant} size={size}>
       {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
       {children}
     </Button>

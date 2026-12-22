@@ -22,6 +22,8 @@ export async function runAdmin(
   okMsg: string | ((r: unknown) => string),
   /** Cache tags to refresh after a successful change (e.g. the public catalogue). */
   tags: string[] = [],
+  /** Where to go after success, when it differs from `back` (e.g. a newly created item's page). */
+  successPath?: (r: unknown) => string,
 ): Promise<never> {
   const actor = await requireAdmin();
   const locale = await requestLocale();
@@ -43,7 +45,8 @@ export async function runAdmin(
   }
   tags.forEach((t) => updateTag(t));
   revalidatePath("/[lang]/admin", "layout");
-  redirect(withParam(back, "msg", translateAdmin(typeof okMsg === "function" ? okMsg(result) : okMsg, locale)));
+  const done = successPath ? withLocale(locale, successPath(result)) : back;
+  redirect(withParam(done, "msg", translateAdmin(typeof okMsg === "function" ? okMsg(result) : okMsg, locale)));
 }
 
 /**
