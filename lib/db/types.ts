@@ -348,7 +348,7 @@ export interface CampaignRecipient {
 }
 
 export interface StoredCredential {
-  provider: "stripe" | "resend" | "meta" | "ai_gateway";
+  provider: "stripe" | "resend" | "meta" | "ai_gateway" | "webpush";
   name: string;
   ciphertext: string;
   keyVersion: number;

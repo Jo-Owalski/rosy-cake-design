@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notifyOwnerDevices } from "@/lib/notify/push";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { newOrderScope, storeFor } from "@/lib/db/repos";
@@ -73,6 +75,8 @@ export async function placeCartOrder(_prev: FormState, form: FormData): Promise<
       locale,
     });
     token = res.token;
+    // Owner's devices (admin app): after the response, never blocking or failing the order.
+    after(() => notifyOwnerDevices({ title: "Nouvelle commande · New order", body: `${res.number} · ${d.name}`, url: `/fr/admin/orders/${res.orderId}`, tag: res.orderId }).catch(() => undefined));
   } catch (e) {
     if (e instanceof DomainError) return { error: tr(e.message), values: keep(form) };
     throw e;

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifyOwnerDevices } from "@/lib/notify/push";
 import { siteOpen } from "@/lib/config/env";
 import { z } from "zod";
 import { newOrderScope, storeFor } from "@/lib/db/repos";
@@ -66,6 +67,7 @@ export async function POST(req: Request) {
       marketingEmail: d.marketingEmail === "on",
       media: uploads.map((u) => ({ storageKey: u.key, contentType: u.type, bytes: u.bytes, source: "website" as const })),
     });
+    after(() => notifyOwnerDevices({ title: "Nouvelle demande · New request", body: `${res.number} · ${rest.name}`, url: `/fr/admin/orders/${res.orderId}`, tag: res.orderId }).catch(() => undefined));
     return NextResponse.json({ trackingUrl: withLocale(locale, `/track/${res.token}?sent=1`) }, { status: 201 });
   } catch (e) {
     if (e instanceof DomainError) return NextResponse.json({ error: tr(e.message) }, { status: 400 });

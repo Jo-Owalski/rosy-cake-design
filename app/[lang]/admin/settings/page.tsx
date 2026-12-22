@@ -14,6 +14,7 @@ import { env } from "@/lib/config/env";
 import { CREDENTIAL_FIELDS, PUBLIC_CREDENTIAL_FIELDS } from "@/lib/services/credentials";
 import { credential, META_GRAPH_VERSION, providerModes } from "@/lib/providers";
 import { WhatsAppConnect } from "@/components/admin/whatsapp-connect";
+import { PushToggle } from "@/components/admin/push-toggle";
 import type { NotificationEvent, WhatsAppConnection } from "@/lib/db/types";
 import {
   resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction, sendTestEmailAction, connectWhatsAppAction, syncWhatsAppAction } from "../_actions/settings";
@@ -136,7 +137,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </CardContent></Card>
         </TabsContent>
 
-        <TabsContent value="notifications" className="mt-4">
+        <TabsContent value="notifications" className="mt-4 grid gap-4">
+          <Card><CardHeader><CardTitle>{t.push.title}</CardTitle><CardDescription>{t.push.description}</CardDescription></CardHeader><CardContent>
+            <PushToggle labels={t.push} />
+          </CardContent></Card>
           <Card><CardContent>
             <form action={saveNotificationsAction} className="grid gap-5">
               <table className="w-full max-w-xl text-sm">
@@ -178,7 +182,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         <TabsContent value="integrations" className="mt-4 grid gap-4">
           <MockNote>{fmt(t.integrationsNote, { mode: env().APP_MODE, masterKey: masterKeySet ? "" : t.masterKeyMissing })}</MockNote>
-          {(Object.keys(CREDENTIAL_FIELDS) as (keyof typeof CREDENTIAL_FIELDS)[]).map((p) => (
+          {(Object.keys(CREDENTIAL_FIELDS) as (keyof typeof CREDENTIAL_FIELDS)[]).filter((p): p is Exclude<typeof p, "webpush"> => p !== "webpush").map((p) => (
             <Card key={p}>
               <CardHeader><CardTitle>{t.providers[p]}</CardTitle><CardDescription>{fmt(t.statusLabel, { status: p === "stripe" ? modes.stripe : p === "resend" ? modes.resend : p === "meta" ? modes.meta : modes.ai })}</CardDescription></CardHeader>
               <CardContent className="grid gap-3">
