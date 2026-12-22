@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Clock, MessageCircle, Phone } from "lucide-react";
+import { Clock, Phone } from "lucide-react";
+import { WhatsAppLogo } from "@/components/brand/whatsapp-logo";
 import { whatsappLink } from "@/lib/domain/phone";
 import { socialLinkList } from "@/lib/domain/social";
 import { SocialLinksRow } from "./social-icons";
@@ -32,7 +33,7 @@ async function MenuContact({ locale, t }: { locale: Locale; t: Dictionary }) {
       <p className="font-display text-lg">{t.nav.contact}</p>
       <p className="mt-2 flex items-center gap-2"><Phone className="size-4 text-rose" aria-hidden /><a href={`tel:${s.contactPhone.replace(/[^+\d]/g, "")}`} className="underline">{s.contactPhone}</a></p>
       {s.whatsappBusinessE164 && (
-        <p className="mt-2 flex items-center gap-2"><MessageCircle className="size-4 text-rose" aria-hidden /><a href={whatsappLink(s.whatsappBusinessE164)} target="_blank" rel="noopener noreferrer" className="underline">{t.common.whatsappUs}</a></p>
+        <p className="mt-2 flex items-center gap-2"><WhatsAppLogo className="size-4" /><a href={whatsappLink(s.whatsappBusinessE164)} target="_blank" rel="noopener noreferrer" className="underline">{t.common.whatsappUs}</a></p>
       )}
       <SocialLinksRow links={socialLinkList(s.social)} label={t.footer.follow} className="mt-3" />
       {s.openingHours.length > 0 && (

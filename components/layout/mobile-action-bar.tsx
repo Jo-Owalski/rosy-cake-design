@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircle, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
+import { WhatsAppLogo } from "@/components/brand/whatsapp-logo";
 
 /**
  * Thumb-reach bar on phones: Order + WhatsApp, always visible. Hidden on pages that already have
@@ -22,7 +23,7 @@ export function MobileActionBar({ orderHref, orderLabel, whatsappHref, whatsappL
           </Link>
           {whatsappHref && (
             <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-rose/30 bg-candy-mint font-semibold text-ink active:brightness-95">
-              <MessageCircle className="size-5" aria-hidden />
+              <WhatsAppLogo className="size-6" />
               {whatsappLabel}
             </a>
           )}
