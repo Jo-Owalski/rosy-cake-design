@@ -3,7 +3,8 @@ import { storeFor } from "@/lib/db/repos";
 import { safeEqual } from "@/lib/domain/tokens";
 import { sniffImage } from "@/lib/domain/uploads";
 import { credential, getWhatsAppProvider } from "@/lib/providers";
-import { normalizeMetaStatuses, normalizeMetaWebhook, verifyMetaSignature } from "@/lib/providers/whatsapp";
+import { normalizeMetaContactSync, normalizeMetaHistory, normalizeMetaStatuses, normalizeMetaWebhook, verifyMetaSignature } from "@/lib/providers/whatsapp";
+import { importContacts, importHistory } from "@/lib/services/whatsapp-connection";
 import { applyStatuses, handleInbound } from "@/lib/services/conversations";
 import { newId } from "@/lib/services/common";
 import { generateAssistantReply } from "@/lib/ai/assistant";
@@ -38,8 +39,12 @@ export async function POST(req: Request) {
   }
   const inbound = normalizeMetaWebhook(payload);
   const statuses = normalizeMetaStatuses(payload);
+  // Coexistence (WhatsApp Business app kept on the phone): shared history and the app's contacts.
+  const history = normalizeMetaHistory(payload);
+  const contacts = normalizeMetaContactSync(payload);
 
   after(async () => {
+    await importCoexistence(history, contacts);
     const provider = await getWhatsAppProvider();
     const gatewayKey = await credential("AI_GATEWAY_API_KEY");
     if (statuses.length) await applyStatuses(await storeFor({ providerMessageIds: statuses.map((st) => st.providerMessageId) }), statuses);
@@ -71,4 +76,40 @@ export async function POST(req: Request) {
     }
   });
   return NextResponse.json({ received: inbound.length, statuses: statuses.length });
+}
+
+/** History and contacts, grouped per customer so each write stays small; retried once (parallel chunks). */
+async function importCoexistence(history: ReturnType<typeof normalizeMetaHistory>, contacts: ReturnType<typeof normalizeMetaContactSync>) {
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+    } catch {
+      try {
+        await fn();
+      } catch (e) {
+        console.error(`whatsapp ${label} import failed`, e instanceof Error ? e.message : "unknown");
+      }
+    }
+  };
+  if (contacts.length) {
+    await run("contacts", async () => {
+      const store = await storeFor({ contactNumbers: contacts.map((c) => c.e164) });
+      await store.tx((s) => importContacts(s, contacts));
+    });
+  }
+  const byCustomer = new Map<string, typeof history.messages>();
+  for (const m of history.messages) byCustomer.set(m.customerE164, [...(byCustomer.get(m.customerE164) ?? []), m]);
+  const info = { progress: history.progress, phase: history.phase, declined: history.declined };
+  if (!byCustomer.size && (history.progress !== null || history.declined)) {
+    await run("history status", async () => (await storeFor({})).tx((s) => importHistory(s, [], info)));
+  }
+  let first = true;
+  for (const [customer, messages] of byCustomer) {
+    const chunkInfo = first ? info : { progress: null, phase: null, declined: false };
+    first = false;
+    await run("history", async () => {
+      const store = await storeFor({ contactNumbers: [customer], contactConversations: true, providerMessageIds: messages.map((m) => m.providerMessageId) });
+      await store.tx((s) => importHistory(s, messages, chunkInfo));
+    });
+  }
 }

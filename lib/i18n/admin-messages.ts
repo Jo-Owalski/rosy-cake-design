@@ -6,6 +6,24 @@ import { translateError } from "./errors";
  * runAdmin() translates them here for the owner's chosen dashboard language.
  */
 const fr: Record<string, string> = {
+  "Meta did not return a sign-up code. Please try again and click Finish at the end.": "Meta n'a pas renvoyé de code. Réessayez et cliquez sur Terminer à la fin.",
+  "Meta did not return the WhatsApp account. Please try again.": "Meta n'a pas renvoyé le compte WhatsApp. Réessayez.",
+  "Meta returned an invalid phone number id.": "Meta a renvoyé un identifiant de numéro invalide.",
+  "WhatsApp can only be connected on the live site (https), not on a local copy.": "WhatsApp ne peut être connecté que sur le site en ligne (https), pas sur une copie locale.",
+  "The site address is too long for Meta's webhook setting.": "L'adresse du site est trop longue pour le réglage webhook de Meta.",
+  "This WhatsApp account has no phone number yet.": "Ce compte WhatsApp n'a pas encore de numéro.",
+  "This WhatsApp account has several numbers. Connect again and pick the bakery's number.": "Ce compte WhatsApp a plusieurs numéros. Reconnectez-vous et choisissez celui de la pâtisserie.",
+  "Only a number kept in the WhatsApp Business app (coexistence) has contacts and history to import.": "Seul un numéro gardé dans l'application WhatsApp Business (coexistence) a des contacts et un historique à importer.",
+  "Meta only allows the import within 24 hours of connecting. Disconnect and connect again to retry.": "Meta n'autorise l'import que dans les 24 heures suivant la connexion. Déconnectez puis reconnectez le numéro pour réessayer.",
+  "Set ENCRYPTION_MASTER_KEY in the deployment environment before connecting WhatsApp.": "Définissez ENCRYPTION_MASTER_KEY dans l'environnement de déploiement avant de connecter WhatsApp.",
+  "Too many attempts. Please wait a few minutes.": "Trop de tentatives. Patientez quelques minutes.",
+  "Save META_APP_ID and META_APP_SECRET first.": "Enregistrez d'abord META_APP_ID et META_APP_SECRET.",
+  "Meta did not accept the connection.": "Meta n'a pas accepté la connexion.",
+  "WhatsApp connected.": "WhatsApp connecté.",
+  "WhatsApp connected. Contacts and history are being imported.": "WhatsApp connecté. Import des contacts et de l'historique en cours.",
+  "WhatsApp connected, but the import could not be requested. Use “Import contacts and history” within 24 hours.": "WhatsApp connecté, mais l'import n'a pas pu être demandé. Utilisez « Importer les contacts et l'historique » dans les 24 heures.",
+  "WhatsApp is not connected.": "WhatsApp n'est pas connecté.",
+  "Contacts and history are being imported.": "Import des contacts et de l'historique en cours.",
   "Enter the sender as Name <address@domain>, e.g. Rosy Cake Design <bonjour@rosycake.com>.": "Indiquez l'expéditeur sous la forme Nom <adresse@domaine>, p. ex. Rosy Cake Design <bonjour@rosycake.com>.",
   "This Meta id is a number (digits only).": "Cet identifiant Meta est un nombre (chiffres seulement).",
   "Your admin account has no email address.": "Votre compte admin n'a pas d'adresse courriel.",
@@ -137,6 +155,8 @@ const patterns: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^(EN|FR): variables must be numbered in order from \{\{1\}\}\.$/, (m) => `${m[1]} : les variables doivent être numérotées dans l'ordre à partir de {{1}}.`],
   [/^(EN|FR): this template needs exactly (\d+) variable\(s\), the values the app sends\.$/, (m) => `${m[1]} : ce modèle doit avoir exactement ${m[2]} variable(s), les valeurs envoyées par l'application.`],
   [/^(EN|FR): give an example for each variable\.$/, (m) => `${m[1]} : donnez un exemple pour chaque variable.`],
+  [/^Meta refused the import: (.*)$/, (m) => `Meta a refusé l'import : ${m[1]}`],
+  [/^Meta (token exchange|phone number lookup|webhook subscription|phone status|history sync|contact sync) failed (.*)$/, (m) => `Échec Meta (${m[1]}) ${m[2]}`],
   [/^Meta template API error (.*)$/, (m) => `Erreur de l'API des modèles Meta ${m[1]}`],
 ];
 

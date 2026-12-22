@@ -110,13 +110,13 @@ describe("security helpers", () => {
     expect(aiSettingsSchema.safeParse({ ...base, model: "mock/assistant", maxStepsPerReply: 50 }).success).toBe(false);
   });
   it("verifies Meta signatures on the raw body and parses echoes", () => {
-    const body = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ id: "wamid.1", from: "14035550101", timestamp: "1700000000", type: "image", image: { id: "m1", caption: "like this" } }], message_echoes: [{ id: "wamid.2", from: "14035550000", timestamp: "1700000001", type: "text", text: { body: "hi" } }] } }] }] });
+    const body = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ id: "wamid.1", from: "14035550101", timestamp: "1700000000", type: "image", image: { id: "m1", caption: "like this" } }], message_echoes: [{ id: "wamid.2", from: "14035550000", to: "14035550101", timestamp: "1700000001", type: "text", text: { body: "hi" } }] } }] }] });
     const sig = "sha256=" + createHmac("sha256", "app-secret").update(body).digest("hex");
     expect(verifyMetaSignature(body, sig, "app-secret")).toBe(true);
     expect(verifyMetaSignature(body + " ", sig, "app-secret")).toBe(false);
     const msgs = normalizeMetaWebhook(JSON.parse(body));
     expect(msgs).toHaveLength(2);
     expect(msgs[0]).toMatchObject({ type: "image", mediaId: "m1", isEcho: false, fromE164: "+14035550101" });
-    expect(msgs[1].isEcho).toBe(true);
+    expect(msgs[1]).toMatchObject({ isEcho: true, fromE164: "+14035550101" }); // echo: the customer is the recipient
   });
 });
