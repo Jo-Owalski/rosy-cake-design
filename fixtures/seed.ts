@@ -404,6 +404,10 @@ export function seedState(now: Date = new Date()): DbState {
     redemptions: [],
     outbox: [],
     audit: [],
+    recipes: [],
+    digitalProducts: [],
+    digitalPurchases: [],
+    pushSubscriptions: [],
     whatsappTemplates: [
       defaultTemplate("paymentReminder", "payment_reminder_demo"),
       defaultTemplate("orderUpdate", "order_update_demo"),
