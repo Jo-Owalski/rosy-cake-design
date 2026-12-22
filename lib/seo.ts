@@ -127,3 +127,41 @@ export function recipeJsonLd(r: import("@/lib/db/types").Recipe, brand: string, 
     url,
   };
 }
+
+/**
+ * Search snippet for a product, from its own data only: summary, "from" price, notice and city.
+ * Kept within 155 characters; nothing is added that the product or Settings do not say.
+ */
+export function productDescription(p: { summary: string; pricing: "fixed" | "quote"; variants: { priceCents: number }[]; leadTimeDays: number | null }, parts: { from: (price: string) => string; notice: (days: number) => string; formatPrice: (c: number) => string; place: string }) {
+  const bits = [p.summary.trim().replace(/\.$/, "")];
+  if (p.pricing === "fixed" && p.variants.length) bits.push(parts.from(parts.formatPrice(Math.min(...p.variants.map((v) => v.priceCents)))));
+  if (p.leadTimeDays) bits.push(parts.notice(p.leadTimeDays));
+  if (parts.place) bits.push(parts.place);
+  let out = "";
+  for (const b of bits.filter(Boolean)) {
+    const next = out ? `${out} · ${b}` : b;
+    if (next.length > 155) break;
+    out = next;
+  }
+  return out || p.summary.slice(0, 155);
+}
+
+/** Menu page: the published products as an ItemList (names, links, images), no invented data. */
+export function menuItemListJsonLd(locale: Locale, items: { name: string; slug: string; image?: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: absolute(withLocale(locale, `/menu/${p.slug}`)), name: p.name, ...(p.image ? { image: absolute(p.image) } : {}) })),
+  };
+}
+
+/** FAQPage from the owner's own policies (title = question, body = answer). Never built from demo data. */
+export function policiesFaqJsonLd(policies: { title: string; body: string }[]) {
+  const qa = policies.filter((p) => p.title.trim() && p.body.trim());
+  if (!qa.length) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: qa.map((p) => ({ "@type": "Question", name: p.title, acceptedAnswer: { "@type": "Answer", text: p.body } })),
+  };
+}

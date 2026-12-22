@@ -18,7 +18,8 @@ import { bookOnSale, theBook } from "@/lib/services/digital";
 export async function generateMetadata() {
   const locale = await getLocale();
   const t = await getDictionary(locale);
-  return pageMetadata(locale, "/links", t.links.title, t.links.description);
+  // A navigation page for social bios: followed, but kept out of search results.
+  return { ...pageMetadata(locale, "/links", t.links.title, t.links.description), robots: { index: false, follow: true } };
 }
 
 type Item = { href: string; label: string; hint?: string; tone: string; external?: boolean; icon?: React.ReactNode };

@@ -7,7 +7,7 @@ import { storeFor } from "@/lib/db/repos";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.APP_URL ?? "http://localhost:3000";
   const products = (await publicCatalogue.listProducts()).filter((p) => p.published && p.pricing === "fixed").map((p) => p.slug);
-  const paths = ["/", "/menu", "/custom", "/custom?type=catering", "/policies", "/links", "/recipes", "/book", ...products.map((slug) => `/menu/${slug}`)];
+  const paths = ["/", "/menu", "/custom", "/custom?type=catering", "/policies", "/recipes", "/book", ...products.map((slug) => `/menu/${slug}`)];
   // Recipes are written per language: each lists only the other version it is linked to.
   const recipes = (await storeFor({ recipes: true })).read((st) => (st.recipes ?? []).filter((r) => r.status === "published"));
   const recipeEntries = recipes.map((r) => {

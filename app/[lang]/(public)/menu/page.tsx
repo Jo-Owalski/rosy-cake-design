@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { menuItemListJsonLd } from "@/lib/seo";
 import type { Metadata } from "next";
 import { ProductImage } from "@/components/product-image";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-12">
+      {!activeCat && !query && fixed.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(menuItemListJsonLd(locale, fixed.map((p) => ({ name: p.name, slug: p.slug, image: p.images[0]?.src })))).replace(/</g, "\u003c") }} />}
       <p className="eyebrow">{t.menu.eyebrow}</p>
       <h1 className="mt-2 font-display text-5xl md:text-6xl">{activeCat?.name ?? t.menu.title}</h1>
       <p className="mt-4 max-w-xl text-muted-foreground">{activeCat?.description || t.menu.intro}</p>
