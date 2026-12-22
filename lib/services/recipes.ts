@@ -37,7 +37,7 @@ export function isRecipeVideoUrl(raw: string) {
   }
 }
 
-const minutes = z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(1440).nullable());
+const minutes = z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(1440).nullable()).optional();
 
 export const recipeInput = z.object({
   locale: z.enum(["en", "fr"]),
@@ -83,7 +83,7 @@ export function saveRecipe(s: DbState, id: string | null, raw: RecipeInput, acto
   const tags = [...new Set(d.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12).map((t) => t.slice(0, 30));
   const stamp = now.toISOString();
   const fields = {
-    locale: d.locale, slug, title: d.title, summary: d.summary, prepMinutes: d.prepMinutes, cookMinutes: d.cookMinutes, servings: d.servings,
+    locale: d.locale, slug, title: d.title, summary: d.summary, prepMinutes: d.prepMinutes ?? null, cookMinutes: d.cookMinutes ?? null, servings: d.servings,
     ingredients, steps, tips: d.tips, tags, videoUrl: d.videoUrl || null, coverAlt: d.coverAlt, translationOf, status: d.publish,
   } as const;
   let r: Recipe;
