@@ -3,6 +3,8 @@ import type { BusinessSettings } from "@/lib/db/types";
 import { withLocale, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries/types";
 import { whatsappLink } from "@/lib/domain/phone";
+import { socialLinkList } from "@/lib/domain/social";
+import { SocialLinksRow } from "./social-icons";
 
 export function SiteFooter({ s, locale, t }: { s: BusinessSettings; locale: Locale; t: Dictionary["footer"] }) {
   return (
@@ -11,6 +13,7 @@ export function SiteFooter({ s, locale, t }: { s: BusinessSettings; locale: Loca
         <div className="md:col-span-2">
           <p className="font-display text-3xl uppercase tracking-[0.14em]">{s.brand.name}</p>
           <p className="mt-3 max-w-sm text-sm text-bone/75">{s.brand.tagline}. {t.pickupDelivery}</p>
+          <SocialLinksRow links={socialLinkList(s.social)} label={t.follow} tone="dark" className="mt-5" />
         </div>
         <div className="space-y-1.5 text-sm">
           <p className="eyebrow mb-2 !text-brass">{t.visit}</p>

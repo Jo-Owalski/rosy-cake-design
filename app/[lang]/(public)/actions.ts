@@ -1,6 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notifyOwnerDevices } from "@/lib/notify/push";
+import { fulfilBookPayment } from "@/lib/services/digital-fulfil";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { newOrderScope, storeFor } from "@/lib/db/repos";
@@ -73,6 +76,8 @@ export async function placeCartOrder(_prev: FormState, form: FormData): Promise<
       locale,
     });
     token = res.token;
+    // Owner's devices (admin app): after the response, never blocking or failing the order.
+    after(() => notifyOwnerDevices({ title: "Nouvelle commande · New order", body: `${res.number} · ${d.name}`, url: `/fr/admin/orders/${res.orderId}`, tag: res.orderId }).catch(() => undefined));
   } catch (e) {
     if (e instanceof DomainError) return { error: tr(e.message), values: keep(form) };
     throw e;
@@ -129,6 +134,12 @@ export async function completeMockCheckout(sessionId: string, returnUrl: string)
   const locale = await requestLocale();
   const data = verifyMockSession(env().MOCK_WEBHOOK_SECRET, sessionId);
   if (!data) redirect(withLocale(locale, "/track?expired=1"));
+  if (data.orderId.startsWith("dpu_")) {
+    await fulfilBookPayment({ eventId: sessionId, purchaseId: data.orderId, amountCents: data.amountCents, currency: "cad", sessionId });
+    // Stripe fills {CHECKOUT_SESSION_ID} in the success URL; the mock does the same here.
+    const back = returnUrl.replace(/\{CHECKOUT_SESSION_ID\}|%7BCHECKOUT_SESSION_ID%7D/g, encodeURIComponent(sessionId));
+    redirect(back.startsWith(env().APP_URL) ? back : withLocale(locale, "/book"));
+  }
   await applyWebhookPayment(await storeFor({ orderIds: [data.orderId], webhookKeys: [`mock:${sessionId}`] }), { provider: "mock", eventId: sessionId, orderId: data.orderId, amountCents: data.amountCents, currency: "cad", externalId: sessionId });
   const safeReturn = returnUrl.startsWith(env().APP_URL) ? returnUrl : withLocale(locale, "/track");
   redirect(safeReturn);

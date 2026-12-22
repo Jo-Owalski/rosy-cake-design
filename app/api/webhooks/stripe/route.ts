@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fulfilBookPayment } from "@/lib/services/digital-fulfil";
 import { storeFor } from "@/lib/db/repos";
 import { credential } from "@/lib/providers";
 import { getEmailProvider } from "@/lib/providers";
@@ -27,7 +28,10 @@ export async function POST(req: Request) {
   }
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const session = event.data.object;
-    if (session.payment_status === "paid" && session.metadata?.orderId && session.amount_total) {
+    // Recipe-book purchase (no order): paid → download link by email.
+    if (session.payment_status === "paid" && session.metadata?.kind === "digital" && session.metadata.purchaseId && session.amount_total) {
+      await fulfilBookPayment({ eventId: event.id, purchaseId: session.metadata.purchaseId, amountCents: session.amount_total, currency: session.currency ?? "", sessionId: session.id, paymentIntentId: piId(session.payment_intent) });
+    } else if (session.payment_status === "paid" && session.metadata?.orderId && session.amount_total) {
       await applyWebhookPayment(await storeFor({ orderIds: [session.metadata.orderId], webhookKeys: [`stripe:${event.id}`] }), {
         provider: "stripe",
         eventId: event.id,

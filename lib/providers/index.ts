@@ -103,7 +103,11 @@ const errText = (e: unknown) => (e instanceof Error ? e.message.slice(0, 160) : 
  * Read-only connection tests for Admin → Settings → Integrations. They call the real
  * provider when credentials exist (even in mock mode) but never send, charge or write.
  */
-export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gateway", () => Promise<Health>> = {
+export const providerHealthChecks: Record<"stripe" | "resend" | "meta" | "ai_gateway" | "webpush", () => Promise<Health>> = {
+  async webpush() {
+    const pub = await credential("VAPID_PUBLIC_KEY");
+    return pub ? { ok: true, detail: "Notification keys present" } : missing("VAPID keys");
+  },
   async stripe() {
     const key = await credential("STRIPE_SECRET_KEY");
     if (!key) return missing("STRIPE_SECRET_KEY");

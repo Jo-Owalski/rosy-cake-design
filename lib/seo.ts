@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialLinkList } from "@/lib/domain/social";
 import type { BusinessSettings, Product } from "@/lib/db/types";
 import { locales, localeTag, ogLocale, withLocale, type Locale } from "@/lib/i18n/config";
 
@@ -53,7 +54,7 @@ export function breadcrumbJsonLd(locale: Locale, crumbs: Crumb[]) {
 
 /** The bakery, from Settings only. Empty settings fields are simply left out. */
 export function bakeryJsonLd(locale: Locale, s: BusinessSettings, description: string) {
-  const sameAs = [s.googleReviewUrl].filter((u) => /^https?:\/\//.test(u ?? ""));
+  const sameAs = [...socialLinkList(s.social).map((l) => l.url), s.googleReviewUrl].filter((u) => /^https?:\/\//.test(u ?? ""));
   return {
     "@context": "https://schema.org",
     "@type": "Bakery",
@@ -101,5 +102,28 @@ export function productJsonLd(locale: Locale, p: Product, brandName: string) {
           },
         }
       : {}),
+  };
+}
+
+/** Recipe structured data (schema.org/Recipe) from the owner's own recipe, nothing invented. */
+export function recipeJsonLd(r: import("@/lib/db/types").Recipe, brand: string, url: string) {
+  const iso = (m: number | null) => (m == null ? undefined : `PT${m}M`);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    name: r.title,
+    ...(r.summary ? { description: r.summary } : {}),
+    ...(r.coverPath ? { image: [absolute(r.coverPath)] } : {}),
+    author: { "@type": "Organization", name: brand },
+    ...(r.publishedAt ? { datePublished: r.publishedAt.slice(0, 10) } : {}),
+    inLanguage: r.locale === "fr" ? "fr-CA" : "en-CA",
+    ...(r.prepMinutes != null ? { prepTime: iso(r.prepMinutes) } : {}),
+    ...(r.cookMinutes != null ? { cookTime: iso(r.cookMinutes) } : {}),
+    ...(r.prepMinutes != null || r.cookMinutes != null ? { totalTime: iso((r.prepMinutes ?? 0) + (r.cookMinutes ?? 0)) } : {}),
+    ...(r.servings ? { recipeYield: r.servings } : {}),
+    ...(r.tags.length ? { keywords: r.tags.join(", ") } : {}),
+    recipeIngredient: r.ingredients,
+    recipeInstructions: r.steps.map((text, i) => ({ "@type": "HowToStep", position: i + 1, text })),
+    url,
   };
 }

@@ -43,7 +43,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <div className="mx-auto grid max-w-6xl gap-10 px-5 py-10 md:grid-cols-2 md:py-14">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="self-start md:sticky md:top-28">
-        <Gallery images={product.images.map((i) => ({ src: i.src, alt: i.alt }))} tone={product.placeholderTone} label={product.name} tiers={product.category === "cupcakes" ? 1 : 3} t={{ photos: t.product.photos, showPhoto: t.product.showPhoto }} />
+        <Gallery images={product.images.map((i) => ({ src: i.src, alt: i.alt }))} tone={product.placeholderTone} label={product.name} tiers={product.category === "cupcakes" ? 1 : 3} t={{ photos: t.product.photos, showPhoto: t.product.showPhoto, enlarge: t.product.enlarge, close: t.product.closePhotos, previous: t.product.previousPhoto, next: t.product.nextPhoto, photoOf: t.product.photoOf }} />
       </div>
       <div>
         <p className="eyebrow">{product.category === "cupcakes" ? t.product.cupcakes : t.product.cake}</p>

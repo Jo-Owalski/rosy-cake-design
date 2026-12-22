@@ -10,7 +10,7 @@ export const TABLES = [
   "business_settings", "app_counters", "encrypted_credentials", "audit_events", "categories", "products", "variants", "product_media",
   "contacts", "contact_tags", "consent_events", "suppressions", "promotions", "promotion_redemptions", "orders", "order_items",
   "order_media", "order_history", "quotes", "reservations", "payments", "refunds", "invoices", "reminder_jobs", "webhook_events",
-  "conversations", "messages", "campaigns", "campaign_recipients", "carts", "cart_lines", "whatsapp_templates", "outbox_messages",
+  "conversations", "messages", "campaigns", "campaign_recipients", "carts", "cart_lines", "whatsapp_templates", "outbox_messages", "recipes", "digital_products", "digital_purchases", "push_subscriptions",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 export type Tables = Record<TableName, Row[]>;
@@ -93,6 +93,14 @@ export function stateToRows(st: DbState): Tables {
     t.carts.push({ id: c.id, updated_at: c.updatedAt });
     c.lines.forEach((l, i) => t.cart_lines.push({ id: l.id, cart_id: c.id, product_id: l.productId, variant_id: l.variantId, quantity: l.quantity, flavour: l.flavour, inscription: l.inscription, position: i }));
   }
+  for (const r of st.recipes ?? [])
+    t.recipes.push({ id: r.id, locale: r.locale, slug: r.slug, title: r.title, summary: r.summary, cover_path: r.coverPath, cover_alt: r.coverAlt, prep_minutes: r.prepMinutes, cook_minutes: r.cookMinutes, servings: r.servings, ingredients: r.ingredients, steps: r.steps, tips: r.tips, tags: r.tags, video_url: r.videoUrl, translation_of: r.translationOf, status: r.status, published_at: r.publishedAt, created_at: r.createdAt, updated_at: r.updatedAt });
+  for (const d of st.digitalProducts ?? [])
+    t.digital_products.push({ id: d.id, slug: d.slug, title: d.title, description: d.description, cover_path: d.coverPath, price_cents: d.priceCents, file_path_en: d.filePathEn, file_path_fr: d.filePathFr, published: d.published, fr: nul(d.fr), created_at: d.createdAt, updated_at: d.updatedAt });
+  for (const p of st.digitalPurchases ?? [])
+    t.digital_purchases.push({ id: p.id, product_id: p.productId, locale: p.locale, email: p.email, name: p.name, amount_cents: p.amountCents, tax_cents: p.taxCents, status: p.status, stripe_session_id: p.stripeSessionId, stripe_payment_intent_id: p.stripePaymentIntentId, paid_at: p.paidAt, download_token_hash: p.downloadTokenHash, download_expires_at: p.downloadExpiresAt, download_count: p.downloadCount, max_downloads: p.maxDownloads, created_at: p.createdAt });
+  for (const p of st.pushSubscriptions ?? [])
+    t.push_subscriptions.push({ id: p.id, admin_id: p.adminId, endpoint: p.endpoint, p256dh: p.p256dh, auth: p.auth, user_agent: p.userAgent, created_at: p.createdAt, last_success_at: p.lastSuccessAt, failures: p.failures });
   for (const w of st.whatsappTemplates ?? [])
     for (const locale of ["en", "fr"] as const) {
       const l = w.languages[locale];
@@ -158,5 +166,9 @@ export function rowsToState(t: Tables): DbState {
     outbox: t.outbox_messages.sort((a, b) => s(a.created_at).localeCompare(s(b.created_at))).map((m) => ({ id: s(m.id), channel: m.channel as "email" | "whatsapp", to: s(m.to_address), subject: sn(m.subject), body: s(m.body), purpose: m.purpose as "transactional" | "marketing", provider: m.provider as "mock" | "resend" | "meta", providerMessageId: sn(m.provider_message_id), status: m.status as "sent" | "failed", createdAt: isoS(m.created_at) })),
     audit: t.audit_events.sort((a, b) => s(a.at).localeCompare(s(b.at))).map((a) => ({ id: s(a.id), at: isoS(a.at), actor: s(a.actor), action: s(a.action), target: s(a.target), meta: (a.meta as DbState["audit"][number]["meta"]) ?? {} })),
     whatsappTemplates: [...templates.values()],
+    recipes: t.recipes.map((r) => ({ id: s(r.id), locale: r.locale as "en" | "fr", slug: s(r.slug), title: s(r.title), summary: s(r.summary ?? ""), coverPath: sn(r.cover_path), coverAlt: s(r.cover_alt ?? ""), prepMinutes: r.prep_minutes == null ? null : n(r.prep_minutes), cookMinutes: r.cook_minutes == null ? null : n(r.cook_minutes), servings: s(r.servings ?? ""), ingredients: (r.ingredients as string[]) ?? [], steps: (r.steps as string[]) ?? [], tips: s(r.tips ?? ""), tags: (r.tags as string[]) ?? [], videoUrl: sn(r.video_url), translationOf: sn(r.translation_of), status: r.status as "draft" | "published", publishedAt: iso(r.published_at), createdAt: isoS(r.created_at), updatedAt: isoS(r.updated_at) })),
+    digitalProducts: t.digital_products.map((d) => ({ id: s(d.id), slug: s(d.slug), title: s(d.title), description: s(d.description ?? ""), coverPath: sn(d.cover_path), priceCents: n(d.price_cents), filePathEn: sn(d.file_path_en), filePathFr: sn(d.file_path_fr), published: Boolean(d.published), ...(d.fr ? { fr: d.fr as { title?: string; description?: string } } : {}), createdAt: isoS(d.created_at), updatedAt: isoS(d.updated_at) })),
+    digitalPurchases: t.digital_purchases.map((p) => ({ id: s(p.id), productId: s(p.product_id), locale: p.locale as "en" | "fr", email: s(p.email), name: s(p.name ?? ""), amountCents: n(p.amount_cents), taxCents: n(p.tax_cents ?? 0), status: p.status as DbState["digitalPurchases"] extends (infer A)[] | undefined ? A extends { status: infer S } ? S : never : never, stripeSessionId: sn(p.stripe_session_id), stripePaymentIntentId: sn(p.stripe_payment_intent_id), paidAt: iso(p.paid_at), downloadTokenHash: sn(p.download_token_hash), downloadExpiresAt: iso(p.download_expires_at), downloadCount: n(p.download_count ?? 0), maxDownloads: n(p.max_downloads ?? 5), createdAt: isoS(p.created_at) })),
+    pushSubscriptions: t.push_subscriptions.map((p) => ({ id: s(p.id), adminId: s(p.admin_id), endpoint: s(p.endpoint), p256dh: s(p.p256dh), auth: s(p.auth), userAgent: s(p.user_agent ?? ""), createdAt: isoS(p.created_at), lastSuccessAt: iso(p.last_success_at), failures: n(p.failures ?? 0) })),
   };
 }

@@ -17,7 +17,7 @@ import { FormActions, PercentInput, SubmitButton, SwitchField } from "@/componen
 import { requireAdmin } from "@/lib/auth/admin";
 import { pageRepos } from "@/lib/db/repos";
 import type { Category, Product } from "@/lib/db/types";
-import { removeProductImageAction, saveCategoryAction, saveProductAction, uploadProductImageAction } from "../_actions/catalogue";
+import { removeProductImageAction, moveProductImageAction, saveProductImageAltAction, saveCategoryAction, saveProductAction, uploadProductImageAction } from "../_actions/catalogue";
 import { fmt, formatMoney } from "@/lib/i18n/format";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
@@ -73,18 +73,33 @@ function ProductForm({ p, categories, t }: { p?: Product; categories: Category[]
 function ProductPhotos({ p, t, cancel }: { p: Product; t: CatT; cancel: string }) {
   return (
     <div className="border-t border-line pt-4">
-      <p className="mb-2 text-sm font-medium">{t.photos}</p>
-      <div className="flex flex-wrap gap-3">
-        {p.images.map((img) => (
-          <div key={img.id} className="w-28 text-xs">
-            <div className="relative aspect-[4/5] overflow-hidden bg-shell"><Image src={img.src} alt={img.alt} fill sizes="112px" className="object-cover" /></div>
-            <div className="mt-1"><ConfirmForm action={removeProductImageAction.bind(null, p.id, img.id)} trigger={t.remove} triggerVariant="ghost" title={t.removePhotoTitle} description={t.removePhotoDescription} confirmLabel={t.remove} cancelLabel={cancel} destructive /></div>
+      <p className="text-sm font-medium">{t.photos}</p>
+      <p className="mb-2 text-xs text-muted-foreground">{t.photosHint}</p>
+      <div className="flex flex-wrap gap-4">
+        {p.images.map((img, i) => (
+          <div key={img.id} className="grid w-44 gap-1.5 text-xs">
+            <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-shell">
+              <Image src={img.src} alt={img.alt} fill sizes="176px" className="object-cover" />
+              {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-rose px-2 py-0.5 text-[11px] font-semibold text-white">{t.cover}</span>}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <form action={moveProductImageAction.bind(null, p.id, img.id, "up")}><SubmitButton size="sm" variant="outline" className="h-8 px-2" disabled={i === 0} aria-label={t.moveLeft}>←</SubmitButton></form>
+              <form action={moveProductImageAction.bind(null, p.id, img.id, "down")}><SubmitButton size="sm" variant="outline" className="h-8 px-2" disabled={i === p.images.length - 1} aria-label={t.moveRight}>→</SubmitButton></form>
+              {i > 0 && <form action={moveProductImageAction.bind(null, p.id, img.id, "first")}><SubmitButton size="sm" variant="outline" className="h-8 px-2">{t.makeCover}</SubmitButton></form>}
+            </div>
+            <form action={saveProductImageAltAction.bind(null, p.id, img.id)} className="grid gap-1">
+              <Input name="alt" defaultValue={img.alt} required aria-label={t.alt} className="h-8 text-xs" />
+              <Input name="altFr" lang="fr" defaultValue={p.fr?.imageAlts?.[img.id] ?? ""} aria-label={t.altFr} placeholder={t.altFr} className="h-8 text-xs" />
+              <SubmitButton size="sm" variant="ghost" className="h-7 justify-self-start px-2">{t.saveAlt}</SubmitButton>
+            </form>
+            <div><ConfirmForm action={removeProductImageAction.bind(null, p.id, img.id)} trigger={t.remove} triggerVariant="ghost" title={t.removePhotoTitle} description={t.removePhotoDescription} confirmLabel={t.remove} cancelLabel={cancel} destructive /></div>
           </div>
         ))}
       </div>
-      <form action={uploadProductImageAction.bind(null, p.id)} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <form action={uploadProductImageAction.bind(null, p.id)} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
         <div className="grid gap-1"><Label htmlFor={`${p.id}-img`} className="text-xs">{t.photoLabel}</Label><Input id={`${p.id}-img`} name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></div>
         <div className="grid gap-1"><Label htmlFor={`${p.id}-alt`} className="text-xs">{t.alt}</Label><Input id={`${p.id}-alt`} name="alt" required placeholder={t.altPlaceholder} /></div>
+        <div className="grid gap-1"><Label htmlFor={`${p.id}-altfr`} className="text-xs">{t.altFr}</Label><Input id={`${p.id}-altfr`} name="altFr" lang="fr" placeholder={t.altFrPlaceholder} /></div>
         <SubmitButton size="sm" variant="outline">{t.upload}</SubmitButton>
       </form>
     </div>

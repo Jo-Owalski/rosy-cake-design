@@ -5,7 +5,7 @@ import { runAdmin } from "@/lib/admin/run";
 import { getRepos } from "@/lib/db/repos";
 import { CATALOGUE_TAG } from "@/lib/db/repos/public-catalogue";
 import { DomainError, newId } from "@/lib/services/common";
-import { addProductImage, removeProductImage, saveCategory, saveProduct } from "@/lib/services/catalogue";
+import { addProductImage, removeProductImage, moveProductImage, setProductImageAlt, saveCategory, saveProduct } from "@/lib/services/catalogue";
 import { dollarsToCents } from "@/lib/domain/money";
 import { checkUpload } from "@/lib/domain/uploads";
 import { putObject } from "@/lib/storage";
@@ -107,7 +107,22 @@ export async function uploadProductImageAction(productId: string, form: FormData
     const key = newId("img");
     await putObject("catalogue", key, data, check.type);
     await addProductImage(getRepos().catalogue, productId, { id: key, src: `/media/${key}`, alt, width: 1200, height: 1500 }, actor);
+    const altFr = String(form.get("altFr") ?? "").trim();
+    if (altFr) await setProductImageAlt(getRepos().catalogue, productId, key, alt, altFr, actor);
   }, "Photo added", [CATALOGUE_TAG]);
+}
+
+export async function moveProductImageAction(productId: string, imageId: string, move: "first" | "up" | "down") {
+  return runAdmin(back, async (actor) => {
+    if (!["first", "up", "down"].includes(move)) throw new DomainError("Invalid move");
+    await moveProductImage(getRepos().catalogue, productId, imageId, move, actor);
+  }, move === "first" ? "Main photo updated" : "Photo order updated", [CATALOGUE_TAG]);
+}
+
+export async function saveProductImageAltAction(productId: string, imageId: string, form: FormData) {
+  return runAdmin(back, async (actor) => {
+    await setProductImageAlt(getRepos().catalogue, productId, imageId, String(form.get("alt") ?? ""), String(form.get("altFr") ?? ""), actor);
+  }, "Photo description saved", [CATALOGUE_TAG]);
 }
 
 export async function removeProductImageAction(productId: string, imageId: string) {

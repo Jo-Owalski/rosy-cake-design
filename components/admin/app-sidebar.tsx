@@ -5,7 +5,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Cake, ClipboardList, Contact, LayoutDashboard, Megaphone, MessageSquareText, MessagesSquare, Settings, ShieldCheck, Tag } from "lucide-react";
+import { BarChart3, BookHeart, BookOpen, Cake, ClipboardList, Contact, LayoutDashboard, Megaphone, MessageSquareText, MessagesSquare, Settings, ShieldCheck, Tag } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail,
@@ -19,6 +19,8 @@ const groups = (t: NavT, L: (p: string) => string) => [
     { href: L("/admin"), label: t.overview, icon: LayoutDashboard },
     { href: L("/admin/orders"), label: t.orders, icon: ClipboardList },
     { href: L("/admin/catalogue"), label: t.catalogue, icon: Cake },
+    { href: L("/admin/recipes"), label: t.recipes, icon: BookOpen },
+    { href: L("/admin/book"), label: t.book, icon: BookHeart },
     { href: L("/admin/promotions"), label: t.promotions, icon: Tag },
     { href: L("/admin/analytics"), label: t.analytics, icon: BarChart3 },
   ] },

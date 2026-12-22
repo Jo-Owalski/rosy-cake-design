@@ -109,6 +109,7 @@ export function defaultSettings(): BusinessSettings {
     taxValidated: false,
     whatsappAutoReplyEnabled: false,
     googleReviewUrl: "",
+    social: { tiktok: "https://www.tiktok.com/@rosycakedesign_yyc", facebook: "https://www.facebook.com/share/1Fei4oF3kb/", instagram: "https://www.instagram.com/rosy.cakedesign", youtube: "" },
   };
 }
 
@@ -403,6 +404,10 @@ export function seedState(now: Date = new Date()): DbState {
     redemptions: [],
     outbox: [],
     audit: [],
+    recipes: [],
+    digitalProducts: [],
+    digitalPurchases: [],
+    pushSubscriptions: [],
     whatsappTemplates: [
       defaultTemplate("paymentReminder", "payment_reminder_demo"),
       defaultTemplate("orderUpdate", "order_update_demo"),

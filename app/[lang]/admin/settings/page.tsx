@@ -14,10 +14,12 @@ import { env } from "@/lib/config/env";
 import { CREDENTIAL_FIELDS, PUBLIC_CREDENTIAL_FIELDS } from "@/lib/services/credentials";
 import { credential, META_GRAPH_VERSION, providerModes } from "@/lib/providers";
 import { WhatsAppConnect } from "@/components/admin/whatsapp-connect";
+import { PushToggle } from "@/components/admin/push-toggle";
 import type { NotificationEvent, WhatsAppConnection } from "@/lib/db/types";
 import {
   resetDemoAction, saveAiAction, saveBrandAction, saveBusinessAction, saveCredentialAction, saveNotificationsAction, saveOrdersAction, testConnectionAction, sendTestEmailAction, connectWhatsAppAction, syncWhatsAppAction } from "../_actions/settings";
 import { fmt } from "@/lib/i18n/format";
+import { SOCIAL_LABELS, SOCIAL_NETWORKS } from "@/lib/domain/social";
 import type { AdminDictionary } from "@/lib/i18n/dictionaries/types";
 import { getAdminDictionary, getLocale } from "@/lib/i18n/server";
 import { withLocale } from "@/lib/i18n/config";
@@ -65,6 +67,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <F id="contactEmail" label={t.contactEmail}><Input id="contactEmail" name="contactEmail" type="email" defaultValue={s.contactEmail} /></F>
               <F id="contactPhone" label={t.phone}><PhoneInput id="contactPhone" name="contactPhone" required defaultValue={s.contactPhone} prefixLabel={a.common.phonePrefix} /></F>
               <F id="whatsappBusiness" label={t.whatsappBusiness}><PhoneInput id="whatsappBusiness" name="whatsappBusiness" defaultValue={s.whatsappBusinessE164 ?? ""} prefixLabel={a.common.phonePrefix} aria-describedby="whatsappBusiness-hint" /><p id="whatsappBusiness-hint" className="text-xs text-muted-foreground">{t.whatsappBusinessHint}</p></F>
+              {SOCIAL_NETWORKS.map((n) => <F key={n} id={`social_${n}`} label={SOCIAL_LABELS[n]}><Input id={`social_${n}`} name={`social_${n}`} type="url" inputMode="url" defaultValue={s.social?.[n] ?? ""} placeholder={t.socialPlaceholder} /></F>)}
               <F id="address" label={t.address}><Input id="address" name="address" defaultValue={s.address} /></F>
               <F id="serviceArea" label={t.serviceArea}><Input id="serviceArea" name="serviceArea" defaultValue={s.serviceArea} /></F>
               <F id="openingHours" label={t.hours}><Textarea id="openingHours" name="openingHours" defaultValue={s.openingHours.map((h) => `${h.day} | ${h.hours}`).join("\n")} /></F>
@@ -134,7 +137,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </CardContent></Card>
         </TabsContent>
 
-        <TabsContent value="notifications" className="mt-4">
+        <TabsContent value="notifications" className="mt-4 grid gap-4">
+          <Card><CardHeader><CardTitle>{t.push.title}</CardTitle><CardDescription>{t.push.description}</CardDescription></CardHeader><CardContent>
+            <PushToggle labels={t.push} />
+          </CardContent></Card>
           <Card><CardContent>
             <form action={saveNotificationsAction} className="grid gap-5">
               <table className="w-full max-w-xl text-sm">
@@ -176,7 +182,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         <TabsContent value="integrations" className="mt-4 grid gap-4">
           <MockNote>{fmt(t.integrationsNote, { mode: env().APP_MODE, masterKey: masterKeySet ? "" : t.masterKeyMissing })}</MockNote>
-          {(Object.keys(CREDENTIAL_FIELDS) as (keyof typeof CREDENTIAL_FIELDS)[]).map((p) => (
+          {(Object.keys(CREDENTIAL_FIELDS) as (keyof typeof CREDENTIAL_FIELDS)[]).filter((p): p is Exclude<typeof p, "webpush"> => p !== "webpush").map((p) => (
             <Card key={p}>
               <CardHeader><CardTitle>{t.providers[p]}</CardTitle><CardDescription>{fmt(t.statusLabel, { status: p === "stripe" ? modes.stripe : p === "resend" ? modes.resend : p === "meta" ? modes.meta : modes.ai })}</CardDescription></CardHeader>
               <CardContent className="grid gap-3">

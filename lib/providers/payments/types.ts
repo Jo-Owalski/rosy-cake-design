@@ -8,6 +8,8 @@ export interface CheckoutRequest {
   customerEmail?: string | null;
   /** Customer language for the hosted page. */
   locale?: "en" | "fr";
+  /** "digital": a recipe-book purchase (orderId is then the purchase id). */
+  kind?: "order" | "digital";
 }
 
 export interface RefundRequest {
