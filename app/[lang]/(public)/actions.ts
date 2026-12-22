@@ -136,7 +136,9 @@ export async function completeMockCheckout(sessionId: string, returnUrl: string)
   if (!data) redirect(withLocale(locale, "/track?expired=1"));
   if (data.orderId.startsWith("dpu_")) {
     await fulfilBookPayment({ eventId: sessionId, purchaseId: data.orderId, amountCents: data.amountCents, currency: "cad", sessionId });
-    redirect(returnUrl.startsWith(env().APP_URL) ? returnUrl : withLocale(locale, "/book"));
+    // Stripe fills {CHECKOUT_SESSION_ID} in the success URL; the mock does the same here.
+    const back = returnUrl.replace(/\{CHECKOUT_SESSION_ID\}|%7BCHECKOUT_SESSION_ID%7D/g, encodeURIComponent(sessionId));
+    redirect(back.startsWith(env().APP_URL) ? back : withLocale(locale, "/book"));
   }
   await applyWebhookPayment(await storeFor({ orderIds: [data.orderId], webhookKeys: [`mock:${sessionId}`] }), { provider: "mock", eventId: sessionId, orderId: data.orderId, amountCents: data.amountCents, currency: "cad", externalId: sessionId });
   const safeReturn = returnUrl.startsWith(env().APP_URL) ? returnUrl : withLocale(locale, "/track");

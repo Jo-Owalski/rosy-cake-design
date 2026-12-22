@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: a.layout.dashboard, template: `%s · ${a.layout.ownerDashboard}` },
     robots: { index: false, follow: false },
     // Separate installable app for the owner (own name, icon and start page).
-    manifest: "/admin.webmanifest",
+    manifest: "/manifest-admin.webmanifest",
     appleWebApp: { capable: true, title: "RC Admin", statusBarStyle: "default" },
   };
 }
