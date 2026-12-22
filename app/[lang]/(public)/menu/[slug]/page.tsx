@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { breadcrumbJsonLd, pageMetadata, productJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, pageMetadata, productDescription, productJsonLd } from "@/lib/seo";
+import { localizeSettings } from "@/lib/i18n/content";
 import type { Metadata } from "next";
 import { Gallery } from "@/components/product/gallery";
 import { AddToCart } from "@/components/product/add-to-cart";
@@ -17,7 +18,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const raw = found?.published ? found : null;
   if (!raw) return {};
   const p = localizeProduct(raw, locale);
-  return pageMetadata(locale, `/menu/${p.slug}`, p.name, p.summary, p.images[0] ? [{ url: p.images[0].src, alt: p.images[0].alt }] : undefined);
+  const [t, place] = await Promise.all([getDictionary(locale), readState((s) => localizeSettings(s.settings, locale).serviceArea)]);
+  const description = productDescription(p, { from: (price) => fmt(t.common.from, { price }), notice: (days) => fmt(t.menu.notice, { days }), formatPrice: (c) => formatMoney(c, locale), place });
+  return pageMetadata(locale, `/menu/${p.slug}`, p.name, description, p.images[0] ? [{ url: p.images[0].src, alt: p.images[0].alt }] : undefined);
 }
 
 // Product detail page pattern from vercel/commerce app/product/[handle] (MIT):
