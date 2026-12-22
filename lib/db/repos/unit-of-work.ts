@@ -18,7 +18,7 @@ export const PRIMARY_KEYS: Record<TableName, string[]> = {
   suppressions: ["contact_id", "channel"], promotions: ["id"], promotion_redemptions: ["promotion_id", "order_id"], orders: ["id"],
   order_items: ["id"], order_media: ["id"], order_history: ["order_id", "seq"], quotes: ["id"], reservations: ["id"], payments: ["id"],
   refunds: ["id"], invoices: ["id"], reminder_jobs: ["id"], webhook_events: ["key"], conversations: ["id"], messages: ["id"],
-  campaigns: ["id"], campaign_recipients: ["campaign_id", "contact_id"], carts: ["id"], cart_lines: ["id"], whatsapp_templates: ["key", "locale"],
+  campaigns: ["id"], campaign_recipients: ["campaign_id", "contact_id"], carts: ["id"], cart_lines: ["id"], whatsapp_templates: ["key", "locale"], recipes: ["id"], digital_products: ["id"], digital_purchases: ["id"], push_subscriptions: ["id"],
   outbox_messages: ["id"],
 };
 
@@ -138,6 +138,9 @@ export type Scope = {
   catalogue?: boolean;
   credentials?: boolean;
   whatsappTemplates?: boolean;
+  recipes?: boolean;
+  digital?: boolean;
+  pushSubscriptions?: boolean;
   cartIds?: string[];
   webhookKeys?: string[];
   audit?: boolean;
@@ -214,6 +217,9 @@ export async function loadScope(db: SupabaseClient, scope: Scope): Promise<DbSta
   if (scope.catalogue) for (const c of ["categories", "products", "variants", "product_media"] as TableName[]) add(c, await run(c));
   if (scope.credentials) add("encrypted_credentials", await run("encrypted_credentials"));
   if (scope.whatsappTemplates) add("whatsapp_templates", await run("whatsapp_templates"));
+  if (scope.recipes) add("recipes", await run("recipes"));
+  if (scope.digital) for (const c of ["digital_products", "digital_purchases"] as TableName[]) add(c, await run(c));
+  if (scope.pushSubscriptions) add("push_subscriptions", await run("push_subscriptions"));
   if (scope.allPromotions) add("promotions", await run("promotions"));
   if (scope.allCampaigns) {
     add("campaigns", await run("campaigns"));

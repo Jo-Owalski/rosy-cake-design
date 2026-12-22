@@ -5,6 +5,7 @@ import { locales, localeTag, ogLocale } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/seo";
 import { siteOpen } from "@/lib/config/env";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import "../globals.css";
 
 const display = Fredoka({ variable: "--font-cormorant", subsets: ["latin"], weight: ["500", "600"], display: "swap" });
@@ -24,7 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl()),
     title: { default: t.meta.title, template: "%s · Rosy Cake Design" },
     description: t.meta.description,
-    icons: { icon: "/brand/logo.svg" },
+    icons: { icon: "/brand/logo.svg", apple: "/icons/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: "Rosy Cake", statusBarStyle: "default" },
     openGraph: { type: "website", siteName: "Rosy Cake Design", locale: ogLocale[locale], alternateLocale: locales.filter((l) => l !== locale).map((l) => ogLocale[l]) },
     twitter: { card: "summary_large_image" },
     ...(siteOpen() ? {} : { robots: { index: false, follow: false } }),
@@ -41,6 +43,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="flex min-h-dvh flex-col font-sans antialiased">
         {children}
         <Toaster position="top-center" richColors />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

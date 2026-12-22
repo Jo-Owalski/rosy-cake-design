@@ -385,6 +385,86 @@ export interface DbState {
   audit: AuditEvent[];
   /** WhatsApp template definitions and their Meta review state. Optional for older data (filled on load). */
   whatsappTemplates?: WhatsappTemplateRecord[];
+  /** Recipes & ideas: one post per language (FR and EN written separately). */
+  recipes?: Recipe[];
+  /** The digital recipe book and its purchases. */
+  digitalProducts?: DigitalProduct[];
+  digitalPurchases?: DigitalPurchase[];
+  /** Owner devices subscribed to order notifications (admin app, Web Push). */
+  pushSubscriptions?: PushSubscriptionRecord[];
+}
+
+export interface Recipe {
+  id: string;
+  locale: "en" | "fr";
+  slug: string;
+  title: string;
+  summary: string;
+  coverPath: string | null;
+  coverAlt: string;
+  prepMinutes: number | null;
+  cookMinutes: number | null;
+  servings: string;
+  ingredients: string[];
+  steps: string[];
+  tips: string;
+  tags: string[];
+  videoUrl: string | null;
+  /** Optional link to the same recipe written in the other language (hreflang). */
+  translationOf: string | null;
+  status: "draft" | "published";
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DigitalProduct {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  coverPath: string | null;
+  priceCents: Cents;
+  /** Private-bucket keys; a language without a file cannot be bought. */
+  filePathEn: string | null;
+  filePathFr: string | null;
+  published: boolean;
+  fr?: { title?: string; description?: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DigitalPurchase {
+  id: string;
+  productId: string;
+  locale: "en" | "fr";
+  email: string;
+  name: string;
+  amountCents: Cents;
+  taxCents: Cents;
+  status: "pending" | "paid" | "refunded" | "failed";
+  stripeSessionId: string | null;
+  stripePaymentIntentId: string | null;
+  paidAt: string | null;
+  /** SHA-256 of the opaque download token (the token itself is never stored). */
+  downloadTokenHash: string | null;
+  downloadExpiresAt: string | null;
+  downloadCount: number;
+  maxDownloads: number;
+  createdAt: string;
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  /** Admin who subscribed (Supabase user id or demo id). */
+  adminId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string;
+  createdAt: string;
+  lastSuccessAt: string | null;
+  failures: number;
 }
 
 /** The three templates the app sends on its own (fixed purpose, edit only). */
