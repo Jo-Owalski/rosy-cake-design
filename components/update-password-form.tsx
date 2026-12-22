@@ -13,7 +13,6 @@ import {
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { withLocale, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries/types";
@@ -57,7 +56,6 @@ export function UpdatePasswordForm({
   const [isLoading, setIsLoading] = useState(false);
   const [status, setStatus] = useState<Status>("checking");
   const [email, setEmail] = useState<string | null>(null);
-  const router = useRouter();
 
   useEffect(() => {
     let cancelled = false;
@@ -94,8 +92,9 @@ export function UpdatePasswordForm({
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setStatus("saved");
-      router.push(withLocale(locale, "/admin"));
-      router.refresh();
+      // Full page load: the client router may still hold the earlier redirect of /admin to the
+      // login page (visited before signing in) and would show the login page again.
+      window.location.assign(withLocale(locale, "/admin"));
     } catch (err: unknown) {
       setError(passwordErrorMessage(err, t));
     } finally {
