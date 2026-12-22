@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { readState } from "@/lib/data";
 import { menuItemListJsonLd } from "@/lib/seo";
 import type { Metadata } from "next";
 import { ProductImage } from "@/components/product-image";
@@ -26,7 +27,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const L = (path: string) => withLocale(locale, path);
   const query = (q ?? "").trim().toLowerCase().slice(0, 60);
   const catalogue = publicCatalogue;
-  const [allProducts, allCategories] = await Promise.all([catalogue.listProducts(), catalogue.listCategories()]);
+  const [allProducts, allCategories, defaultLead] = await Promise.all([catalogue.listProducts(), catalogue.listCategories(), readState((s) => s.settings.defaultLeadTimeDays)]);
   const products = allProducts.filter((p) => p.published).map((p) => localizeProduct(p, locale));
   const categories = allCategories.filter((c) => c.published).map((c) => localizeCategory(c, locale));
   const standard = categories.filter((c) => c.service === "standard");
@@ -76,7 +77,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                 <span className="whitespace-nowrap text-sm font-semibold text-rose-deep sm:font-normal sm:text-ink">{fmt(t.common.from, { price: formatMoney(Math.min(...p.variants.map((v) => v.priceCents)), locale) })}</span>
               </div>
               <p className="mt-1 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-none sm:text-sm">{p.summary}</p>
-              <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:mt-2">{fmt(t.menu.notice, { days: p.leadTimeDays ?? 3 })}</p>
+              <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:mt-2">{(p.leadTimeDays ?? defaultLead) === 1 ? t.menu.noticeOne : fmt(t.menu.notice, { days: p.leadTimeDays ?? defaultLead })}</p>
             </Link>
           </li>
         ))}
