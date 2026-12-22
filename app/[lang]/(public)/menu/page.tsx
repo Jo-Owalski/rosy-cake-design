@@ -76,7 +76,6 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                 <span className="whitespace-nowrap text-sm font-semibold text-rose-deep sm:font-normal sm:text-ink">{fmt(t.common.from, { price: formatMoney(Math.min(...p.variants.map((v) => v.priceCents)), locale) })}</span>
               </div>
               <p className="mt-1 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-none sm:text-sm">{p.summary}</p>
-              <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:mt-2">{fmt(t.menu.notice, { days: p.leadTimeDays ?? 3 })}</p>
             </Link>
           </li>
         ))}

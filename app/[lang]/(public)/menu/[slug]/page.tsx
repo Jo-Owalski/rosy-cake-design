@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!raw) return {};
   const p = localizeProduct(raw, locale);
   const [t, place] = await Promise.all([getDictionary(locale), readState((s) => localizeSettings(s.settings, locale).serviceArea)]);
-  const description = productDescription(p, { from: (price) => fmt(t.common.from, { price }), notice: (days) => fmt(t.menu.notice, { days }), formatPrice: (c) => formatMoney(c, locale), place });
+  const description = productDescription(p, { from: (price) => fmt(t.common.from, { price }), notice: (days) => (days === 1 ? t.menu.noticeOne : fmt(t.menu.notice, { days })), formatPrice: (c) => formatMoney(c, locale), place });
   return pageMetadata(locale, `/menu/${p.slug}`, p.name, description, p.images[0] ? [{ url: p.images[0].src, alt: p.images[0].alt }] : undefined);
 }
 
@@ -54,7 +54,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <p className="mt-3 text-xl">{fmt(t.common.from, { price: formatMoney(Math.min(...prices), locale) })}</p>
         <p className="mt-5 text-muted-foreground">{product.description}</p>
         <p className="mt-4 text-sm"><span className="font-semibold">{t.product.allergens}</span> {product.allergenNote} {t.product.noGuarantee}</p>
-        <p className="mt-1 text-sm"><span className="font-semibold">{t.product.notice}</span> {fmt(t.product.noticeBody, { days: lead })}</p>
+        <p className="mt-1 text-sm font-semibold">{lead === 1 ? t.product.noticeBodyOne : fmt(t.product.noticeBody, { days: lead })}</p>
         <div className="mt-8 border border-line bg-ivory p-5 sm:p-7">
           <AddToCart locale={locale} t={t.product} product={{ id: product.id, name: product.name, variants: product.variants, flavours: product.flavours, flavourLabels: product.flavourLabels, allowsInscription: product.allowsInscription }} />
           <p className="mt-3 text-center text-xs text-muted-foreground">{fmt(t.product.depositNote, { pct: formatPercentBps(product.depositBps ?? settings.defaultDepositBps, locale) })}</p>
