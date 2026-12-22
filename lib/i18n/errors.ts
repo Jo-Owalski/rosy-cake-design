@@ -5,6 +5,10 @@ import type { Locale } from "./config";
  * This maps them to French for display. Unknown messages are returned unchanged (English), never dropped.
  */
 const exact: Record<string, string> = {
+  "Choose the book's language.": "Choisissez la langue du livre.",
+  "The recipe book is not available yet.": "Le livre de recettes n'est pas encore disponible.",
+  "This language is not available yet.": "Cette langue n'est pas encore disponible.",
+  "Enter a valid email address.": "Entrez une adresse courriel valide.",
   "Choose a valid date.": "Choisissez une date valide.",
   "That date is too far ahead to book online.": "Cette date est trop éloignée pour être réservée en ligne.",
   "We are closed on that day.": "Nous sommes fermés ce jour-là.",

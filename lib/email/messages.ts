@@ -92,6 +92,26 @@ export function testEmail(locale: Locale, footer: EmailFooter): BuiltEmail {
   return { subject: fr ? "Courriel de test — Rosy Cake Design" : "Test email — Rosy Cake Design", body: text, html };
 }
 
+/** After a paid recipe-book purchase: the download link (expires, limited downloads). */
+export function bookDownloadEmail(locale: Locale, b: { name: string; title: string; url: string; days: number; max: number; amountCents: number }, footer: EmailFooter): BuiltEmail {
+  const fr = locale === "fr";
+  const { html, text } = renderEmail(
+    {
+      locale,
+      preheader: fr ? "Votre livre de recettes est prêt à télécharger." : "Your recipe book is ready to download.",
+      title: fr ? "Merci pour votre achat!" : "Thank you for your purchase!",
+      paragraphs: [
+        b.name ? (fr ? `Bonjour ${b.name},` : `Hi ${b.name},`) : fr ? "Bonjour," : "Hello,",
+        fr ? `Votre livre « ${b.title} » est prêt. Le lien est personnel : il fonctionne pendant ${b.days} jours, pour ${b.max} téléchargements.` : `Your book “${b.title}” is ready. The link is personal: it works for ${b.days} days, for ${b.max} downloads.`,
+      ],
+      info: [{ label: fr ? "Total payé" : "Total paid", value: formatMoney(b.amountCents, locale) }],
+      button: { label: fr ? "Télécharger le livre (PDF)" : "Download the book (PDF)", url: b.url },
+    },
+    footer,
+  );
+  return { subject: fr ? `Votre livre de recettes — ${b.title}` : `Your recipe book — ${b.title}`, body: text, html };
+}
+
 /** Samples for the admin preview page (fictional values). */
 export function emailSamples(locale: Locale, footer: EmailFooter, siteUrl: string): { key: string; label: string; email: BuiltEmail }[] {
   const fr = locale === "fr";
@@ -100,5 +120,6 @@ export function emailSamples(locale: Locale, footer: EmailFooter, siteUrl: strin
     { key: "campaign", label: fr ? "Campagne (client, marketing)" : "Campaign (customer, marketing)", email: campaignEmail(locale, { subject: fr ? "Nouveautés de saison" : "New this season", body: fr ? "Bonjour Marie,\n\nDe nouvelles saveurs arrivent ce mois-ci.\n\nÀ bientôt!" : "Hi Marie,\n\nNew flavours arrive this month.\n\nSee you soon!" }, footer) },
     { key: "dispute", label: fr ? "Contestation de paiement (vous)" : "Card dispute (you)", email: disputeAlertEmail(locale, { orderNumber: "RCD-1042", amountCents: 4500 }, footer) },
     { key: "test", label: fr ? "Courriel de test (vous)" : "Test email (you)", email: testEmail(locale, footer) },
+    { key: "book", label: fr ? "Livre de recettes (client)" : "Recipe book (customer)", email: bookDownloadEmail(locale, { name: "Marie", title: fr ? "Mes recettes" : "My recipes", url: `${siteUrl}/api/book/download/example`, days: 30, max: 5, amountCents: 1574 }, footer) },
   ];
 }

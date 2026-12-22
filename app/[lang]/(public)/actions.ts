@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { notifyOwnerDevices } from "@/lib/notify/push";
+import { fulfilBookPayment } from "@/lib/services/digital-fulfil";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { newOrderScope, storeFor } from "@/lib/db/repos";
@@ -133,6 +134,10 @@ export async function completeMockCheckout(sessionId: string, returnUrl: string)
   const locale = await requestLocale();
   const data = verifyMockSession(env().MOCK_WEBHOOK_SECRET, sessionId);
   if (!data) redirect(withLocale(locale, "/track?expired=1"));
+  if (data.orderId.startsWith("dpu_")) {
+    await fulfilBookPayment({ eventId: sessionId, purchaseId: data.orderId, amountCents: data.amountCents, currency: "cad", sessionId });
+    redirect(returnUrl.startsWith(env().APP_URL) ? returnUrl : withLocale(locale, "/book"));
+  }
   await applyWebhookPayment(await storeFor({ orderIds: [data.orderId], webhookKeys: [`mock:${sessionId}`] }), { provider: "mock", eventId: sessionId, orderId: data.orderId, amountCents: data.amountCents, currency: "cad", externalId: sessionId });
   const safeReturn = returnUrl.startsWith(env().APP_URL) ? returnUrl : withLocale(locale, "/track");
   redirect(safeReturn);

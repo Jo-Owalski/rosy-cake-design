@@ -11,6 +11,8 @@ import { socialLinkList } from "@/lib/domain/social";
 import { SocialIcon } from "@/components/layout/social-icons";
 import { siteOpen } from "@/lib/config/env";
 import { cn } from "@/lib/utils";
+import { storeFor } from "@/lib/db/repos";
+import { bookOnSale, theBook } from "@/lib/services/digital";
 
 export async function generateMetadata() {
   const locale = await getLocale();
@@ -36,12 +38,14 @@ async function LinksContent() {
   const locale = await getLocale();
   const t = await getDictionary(locale);
   const s = await readState((st) => localizeSettings(st.settings, locale));
+  const bookForSale = (await storeFor({ digital: true })).read((st) => bookOnSale(theBook(st)));
   const social = socialLinkList(s.social);
   const items: Item[] = [
     { href: withLocale(locale, "/menu"), label: t.links.order, hint: t.nav.cakesHint, tone: "bg-candy-pink" },
     { href: withLocale(locale, "/custom"), label: t.nav.custom, hint: t.nav.customHint, tone: "bg-candy-lavender" },
     ...(s.whatsappBusinessE164 ? [{ href: whatsappLink(s.whatsappBusinessE164), label: t.common.whatsappUs, tone: "bg-candy-mint", external: true, icon: <MessageCircle className="size-5" aria-hidden /> }] : []),
     { href: withLocale(locale, "/recipes"), label: t.nav.recipes, hint: t.nav.recipesHint, tone: "bg-white" },
+    ...(bookForSale ? [{ href: withLocale(locale, "/book"), label: t.book.title, hint: t.book.description, tone: "bg-candy-lavender" }] : []),
     { href: withLocale(locale, "/track"), label: t.nav.track, hint: t.nav.trackHint, tone: "bg-candy-lemon" },
     ...social.map((l) => ({ href: l.url, label: l.label, tone: "bg-white", external: true, icon: <SocialIcon network={l.network} /> })),
   ];

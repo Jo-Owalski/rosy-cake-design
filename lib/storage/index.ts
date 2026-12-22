@@ -50,3 +50,33 @@ export async function getObject(bucket: Bucket, key: string): Promise<Uint8Array
     return null;
   }
 }
+
+/** A short-lived download link for a private file (live: Supabase signed URL; mock: null → stream it). */
+export async function signedDownloadUrl(bucket: Bucket, key: string, seconds: number, filename: string): Promise<string | null> {
+  if (!isSafeKey(key) || !supabaseStorageEnabled()) return null;
+  const { data, error } = await createAdminClient().storage.from(bucket).createSignedUrl(key, seconds, { download: filename });
+  if (error || !data?.signedUrl) throw new Error("Storage link failed");
+  return data.signedUrl;
+}
+
+/** Live only: a one-time upload URL so a large file goes straight to storage (not through the server). */
+export async function signedUploadUrl(bucket: Bucket, key: string): Promise<{ url: string; token: string } | null> {
+  if (!isSafeKey(key) || !supabaseStorageEnabled()) return null;
+  const { data, error } = await createAdminClient().storage.from(bucket).createSignedUploadUrl(key);
+  if (error || !data) throw new Error("Storage upload link failed");
+  return { url: data.signedUrl, token: data.token };
+}
+
+/** First bytes of a stored file (to check its type after a direct upload). */
+export async function objectHead(bucket: Bucket, key: string, bytes = 8): Promise<Uint8Array | null> {
+  if (!isSafeKey(key)) return null;
+  if (supabaseStorageEnabled()) {
+    const { data } = await createAdminClient().storage.from(bucket).createSignedUrl(key, 60);
+    if (!data?.signedUrl) return null;
+    const res = await fetch(data.signedUrl, { headers: { Range: `bytes=0-${bytes - 1}` }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) return null;
+    return new Uint8Array(await res.arrayBuffer()).subarray(0, bytes);
+  }
+  const all = await getObject(bucket, key);
+  return all ? all.subarray(0, bytes) : null;
+}
