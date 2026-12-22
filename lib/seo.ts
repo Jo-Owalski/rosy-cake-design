@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialLinkList } from "@/lib/domain/social";
 import type { BusinessSettings, Product } from "@/lib/db/types";
 import { locales, localeTag, ogLocale, withLocale, type Locale } from "@/lib/i18n/config";
 
@@ -53,7 +54,7 @@ export function breadcrumbJsonLd(locale: Locale, crumbs: Crumb[]) {
 
 /** The bakery, from Settings only. Empty settings fields are simply left out. */
 export function bakeryJsonLd(locale: Locale, s: BusinessSettings, description: string) {
-  const sameAs = [s.googleReviewUrl].filter((u) => /^https?:\/\//.test(u ?? ""));
+  const sameAs = [...socialLinkList(s.social).map((l) => l.url), s.googleReviewUrl].filter((u) => /^https?:\/\//.test(u ?? ""));
   return {
     "@context": "https://schema.org",
     "@type": "Bakery",

@@ -7,6 +7,9 @@ import { loadCart } from "@/lib/cart-server";
 import { localizeSettings } from "@/lib/i18n/content";
 import { getDictionary, getLocale } from "@/lib/i18n/server";
 import { siteOpen } from "@/lib/config/env";
+import { MobileActionBar } from "@/components/layout/mobile-action-bar";
+import { whatsappLink } from "@/lib/domain/phone";
+import { withLocale } from "@/lib/i18n/config";
 
 async function BrandAndBanner() {
   const [s, t] = await Promise.all([readState((st) => st.settings), getDictionary()]);
@@ -30,7 +33,12 @@ async function BrandAndBanner() {
 async function Footer() {
   const locale = await getLocale();
   const [s, t] = await Promise.all([readState((st) => localizeSettings(st.settings, locale)), getDictionary(locale)]);
-  return <SiteFooter s={s} locale={locale} t={t.footer} />;
+  return (
+    <>
+      <SiteFooter s={s} locale={locale} t={t.footer} />
+      <MobileActionBar orderHref={withLocale(locale, "/menu")} orderLabel={t.nav.orderShort} whatsappHref={s.whatsappBusinessE164 ? whatsappLink(s.whatsappBusinessE164) : null} whatsappLabel="WhatsApp" label={t.nav.quickActions} />
+    </>
+  );
 }
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {

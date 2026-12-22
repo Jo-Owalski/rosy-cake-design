@@ -16,7 +16,7 @@ describe("SEO metadata", () => {
     expect(bakeryJsonLd("en", s, "d").url).toBe("https://rosycake.com/en");
   });
   it("structured data only uses facts from Settings: empty fields are left out", () => {
-    const s = { ...freshStore().read((x) => x.settings), contactPhone: "", address: "", openingHours: [], googleReviewUrl: "" };
+    const s = { ...freshStore().read((x) => x.settings), contactPhone: "", address: "", openingHours: [], googleReviewUrl: "", social: {} };
     const ld = bakeryJsonLd("fr", s, "d") as Record<string, unknown>;
     expect(ld.telephone).toBeUndefined();
     expect(ld.openingHours).toBeUndefined();

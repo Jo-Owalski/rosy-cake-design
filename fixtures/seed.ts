@@ -109,6 +109,7 @@ export function defaultSettings(): BusinessSettings {
     taxValidated: false,
     whatsappAutoReplyEnabled: false,
     googleReviewUrl: "",
+    social: { tiktok: "https://www.tiktok.com/@rosycakedesign_yyc", facebook: "https://www.facebook.com/share/1Fei4oF3kb/", instagram: "https://www.instagram.com/rosy.cakedesign", youtube: "" },
   };
 }
 

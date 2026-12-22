@@ -12,6 +12,7 @@ import { CREDENTIAL_FIELDS, setCredential } from "@/lib/services/credentials";
 import { aiSettingsSchema } from "@/lib/providers/ai";
 import { dollarsToCents } from "@/lib/domain/money";
 import { formatCanadianPhone, normalizeCanadianPhone } from "@/lib/domain/phone";
+import { isSocialUrl, SOCIAL_LABELS, SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/domain/social";
 import { credential, getMetaOnboardingApi, getOwnerTestEmailSender, getWhatsAppTemplateManager, providerHealthChecks } from "@/lib/providers";
 import { connectWhatsApp, parseSignupResult, requestCoexistenceSync } from "@/lib/services/whatsapp-connection";
 import { getAdmin } from "@/lib/auth/admin";
@@ -52,6 +53,7 @@ const businessSchema = z.object({
   serviceAreaFr: z.string().max(200).default(""),
   openingHoursFr: z.string().max(600).default(""),
   policiesFr: z.string().max(12_000).default(""),
+  ...Object.fromEntries(SOCIAL_NETWORKS.map((n) => [`social_${n}`, z.string().trim().max(300).default("").refine((v) => !v || isSocialUrl(n, v), `Enter the full ${SOCIAL_LABELS[n]} link (https://…${n === "facebook" ? "facebook.com" : n === "youtube" ? "youtube.com" : `${n}.com`}/…).`)])) as Record<`social_${SocialNetwork}`, z.ZodDefault<z.ZodString>>,
 });
 
 const parseHours = (raw: string) => raw.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter(([day, h]) => day && h).map(([day, hours]) => ({ day, hours }));
@@ -78,6 +80,7 @@ export async function saveBusinessAction(form: FormData) {
       Object.assign(s.settings.brand, { name: d.name, tagline: d.tagline });
       s.settings.hero = { eyebrow: d.heroEyebrow, title: d.heroTitle, body: d.heroBody };
       Object.assign(s.settings, { contactEmail: d.contactEmail, contactPhone: `+1 ${formatCanadianPhone(normalizeCanadianPhone(d.contactPhone))}`, whatsappBusinessE164: d.whatsappBusiness ? normalizeCanadianPhone(d.whatsappBusiness) : null, address: d.address, serviceArea: d.serviceArea, openingHours: hours, policies });
+      s.settings.social = Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n, (d as Record<string, string>)[`social_${n}`] ?? ""]));
       s.settings.fr = { ...s.settings.fr, ...frFields };
     });
   }, "Business details saved. Live on the storefront now.");

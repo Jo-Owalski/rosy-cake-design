@@ -64,17 +64,17 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
       {fixed.length === 0 && quoted.length === 0 && <p className="mt-10 text-muted-foreground">{fmt(t.menu.noMatch, { query })} <Link className="underline" href={L("/custom")}>{t.menu.noMatchLink}</Link>.</p>}
 
-      <ul className="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:mt-10 sm:gap-x-8 sm:gap-y-12 lg:grid-cols-3">
         {fixed.map((p) => (
           <li key={p.id}>
             <Link href={L(`/menu/${p.slug}`)} className="group block">
-              <ProductImage image={p.images[0]} tone={p.placeholderTone} label={p.name} tiers={p.category === "cupcakes" ? 1 : 3} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="aspect-[4/5]" />
-              <div className="mt-3 flex items-baseline justify-between gap-3">
-                <h2 className="font-display text-2xl transition-colors group-hover:text-rose">{p.name}</h2>
-                <span className="whitespace-nowrap text-sm">{fmt(t.common.from, { price: formatMoney(Math.min(...p.variants.map((v) => v.priceCents)), locale) })}</span>
+              <ProductImage image={p.images[0]} tone={p.placeholderTone} label={p.name} tiers={p.category === "cupcakes" ? 1 : 3} sizes="(min-width: 1024px) 33vw, 50vw" className="aspect-[4/5] rounded-2xl sm:rounded-none" />
+              <div className="mt-2 flex flex-col gap-0.5 sm:mt-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                <h2 className="font-display text-lg leading-tight transition-colors group-hover:text-rose sm:text-2xl">{p.name}</h2>
+                <span className="whitespace-nowrap text-sm font-semibold text-rose-deep sm:font-normal sm:text-ink">{fmt(t.common.from, { price: formatMoney(Math.min(...p.variants.map((v) => v.priceCents)), locale) })}</span>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{p.summary}</p>
-              <p className="mt-2 text-xs text-muted-foreground">{fmt(t.menu.notice, { days: p.leadTimeDays ?? 3 })}</p>
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-none sm:text-sm">{p.summary}</p>
+              <p className="mt-1 hidden text-xs text-muted-foreground sm:block sm:mt-2">{fmt(t.menu.notice, { days: p.leadTimeDays ?? 3 })}</p>
             </Link>
           </li>
         ))}

@@ -45,6 +45,8 @@ export interface BusinessSettings {
   whatsappBusinessE164?: string | null;
   /** Result of the owner's "Connect WhatsApp" (Meta Embedded Signup). No secrets here: the token is an encrypted credential. */
   whatsappConnection?: WhatsAppConnection | null;
+  /** Social profile links (https, on each network's own domain). Empty = hidden. */
+  social?: Partial<Record<"instagram" | "tiktok" | "facebook" | "youtube", string>>;
   address: string;
   serviceArea: string;
   openingHours: { day: string; hours: string }[];
@@ -136,7 +138,7 @@ export interface Product {
   images: ProductImage[];
   allergenNote: string;
   /** French text; flavours are parallel to the English list (same order). */
-  fr?: { name?: string; summary?: string; description?: string; allergenNote?: string; flavours?: string[] };
+  fr?: { name?: string; summary?: string; description?: string; allergenNote?: string; flavours?: string[]; /** French alt text per image id. */ imageAlts?: Record<string, string> };
 }
 
 export interface Contact {

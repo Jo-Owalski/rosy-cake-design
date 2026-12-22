@@ -56,11 +56,12 @@ export default async function HomePage() {
 
       {/* Category index: a typographic list rather than another grid of cards. */}
       <nav aria-label={t.home.shopByCategory} className="border-y border-line bg-ivory">
-        <ul className="mx-auto flex max-w-6xl flex-wrap divide-x divide-line px-5">
+        {/* Equal tiles that fill the whole band: 2 per row on phones (an odd last tile spans the row), one row from md. */}
+        <ul className="grid grid-cols-2 gap-px bg-line md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
           {categories.map((c, i) => (
-            <li key={c.id} className="flex-1 basis-1/2 md:basis-0">
-              <Link href={L(c.service === "standard" ? `/menu?category=${c.slug}` : `/custom${c.service === "catering" ? "?type=catering" : ""}`)} className={`group block px-4 py-6 transition-colors hover:brightness-95 ${CANDY[i % CANDY.length]}`}>
-                <span className="font-display text-2xl group-hover:text-rose">{c.name}</span>
+            <li key={c.id} className="flex [&:last-child:nth-child(odd)]:col-span-2 md:[&:last-child:nth-child(odd)]:col-span-1">
+              <Link href={L(c.service === "standard" ? `/menu?category=${c.slug}` : `/custom${c.service === "catering" ? "?type=catering" : ""}`)} className={`group flex min-h-24 w-full flex-col justify-center px-4 py-5 transition-colors hover:brightness-95 md:min-h-28 md:px-6 ${CANDY[i % CANDY.length]}`}>
+                <span className="font-display text-xl leading-tight group-hover:text-rose md:text-2xl">{c.name}</span>
                 <span className="mt-1 block text-sm text-muted-foreground">{c.service === "standard" ? t.home.orderOnline : t.home.byQuote}</span>
               </Link>
             </li>
@@ -77,15 +78,15 @@ export default async function HomePage() {
             </div>
             <Link href={L("/menu")} className="hidden text-sm underline underline-offset-4 sm:inline">{t.home.seeEverything}</Link>
           </div>
-          <div className="mt-10 grid gap-8 md:grid-cols-12">
+          <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-8 md:mt-10 md:grid-cols-12 md:gap-8">
             {featured.map((p, i) => (
-              <Link key={p.id} href={L(`/menu/${p.slug}`)} className={`group block ${i === 0 ? "md:col-span-6 md:row-span-2" : "md:col-span-6 lg:col-span-3"}`}>
-                <ProductImage image={p.images[0]} tone={p.placeholderTone} label={p.name} sizes="(min-width: 768px) 50vw, 100vw" priority={i === 0} className={i === 0 ? "aspect-[4/5] md:aspect-auto md:h-[520px]" : "aspect-[4/5]"} />
-                <div className="mt-3 flex items-baseline justify-between gap-3">
-                  <h3 className="font-display text-2xl transition-colors group-hover:text-rose">{p.name}</h3>
+              <Link key={p.id} href={L(`/menu/${p.slug}`)} className={`group block ${i === 0 ? "col-span-2 md:col-span-6 md:row-span-2" : "md:col-span-6 lg:col-span-3"}`}>
+                <ProductImage image={p.images[0]} tone={p.placeholderTone} label={p.name} sizes={i === 0 ? "(min-width: 768px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"} priority={i === 0} className={i === 0 ? "aspect-[4/5] md:aspect-auto md:h-[520px]" : "aspect-[4/5]"} />
+                <div className="mt-2 flex flex-col gap-0.5 sm:mt-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                  <h3 className="font-display text-lg leading-tight transition-colors group-hover:text-rose sm:text-2xl">{p.name}</h3>
                   <span className="whitespace-nowrap text-sm text-muted-foreground">{fmt(t.common.from, { price: formatMoney(Math.min(...p.variants.map((v) => v.priceCents)), locale) })}</span>
                 </div>
-                <p className="mt-1 text-base text-muted-foreground">{p.summary}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-none sm:text-base">{p.summary}</p>
               </Link>
             ))}
           </div>

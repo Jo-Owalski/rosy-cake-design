@@ -23,6 +23,7 @@ export function localizeProduct(p: Product, locale: Locale): Product & { flavour
     description: pick(p.fr.description, p.description),
     allergenNote: pick(p.fr.allergenNote, p.allergenNote),
     variants: p.variants.map((v) => localizeVariant(v, locale)),
+    images: p.images.map((i) => ({ ...i, alt: pick(p.fr?.imageAlts?.[i.id], i.alt) })),
     flavourLabels,
   };
 }

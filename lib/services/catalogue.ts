@@ -58,7 +58,39 @@ export async function addProductImage(repo: CatalogueRepo, productId: string, im
 export async function removeProductImage(repo: CatalogueRepo, productId: string, imageId: string, actor: string) {
   const p = await repo.getProduct(productId);
   if (!p) throw new DomainError("Product not found");
-  await repo.saveProduct({ ...p, images: p.images.filter((i) => i.id !== imageId) }, { actor, action: "product.image.remove", target: p.id });
+  const imageAlts = { ...p.fr?.imageAlts };
+  delete imageAlts[imageId];
+  await repo.saveProduct({ ...p, images: p.images.filter((i) => i.id !== imageId), ...(p.fr ? { fr: { ...p.fr, imageAlts } } : {}) }, { actor, action: "product.image.remove", target: p.id });
+}
+
+/** New photo order: the first photo is the cover (product cards, sharing previews). */
+export function movedImages(images: ProductImage[], imageId: string, move: "first" | "up" | "down"): ProductImage[] {
+  const from = images.findIndex((i) => i.id === imageId);
+  if (from < 0) throw new DomainError("Photo not found");
+  const to = move === "first" ? 0 : move === "up" ? Math.max(0, from - 1) : Math.min(images.length - 1, from + 1);
+  const next = [...images];
+  const [img] = next.splice(from, 1);
+  next.splice(to, 0, img);
+  return next;
+}
+
+export async function moveProductImage(repo: CatalogueRepo, productId: string, imageId: string, move: "first" | "up" | "down", actor: string) {
+  const p = await repo.getProduct(productId);
+  if (!p) throw new DomainError("Product not found");
+  await repo.saveProduct({ ...p, images: movedImages(p.images, imageId, move) }, { actor, action: move === "first" ? "product.image.cover" : "product.image.move", target: p.id });
+}
+
+/** Alt text in English and French (French falls back to English when empty). */
+export async function setProductImageAlt(repo: CatalogueRepo, productId: string, imageId: string, alt: string, altFr: string, actor: string) {
+  const p = await repo.getProduct(productId);
+  if (!p) throw new DomainError("Product not found");
+  if (!p.images.some((i) => i.id === imageId)) throw new DomainError("Photo not found");
+  const en = alt.trim().slice(0, 160);
+  if (!en) throw new DomainError("Describe the photo (alt text) for accessibility.");
+  const imageAlts = { ...p.fr?.imageAlts };
+  if (altFr.trim()) imageAlts[imageId] = altFr.trim().slice(0, 160);
+  else delete imageAlts[imageId];
+  await repo.saveProduct({ ...p, images: p.images.map((i) => (i.id === imageId ? { ...i, alt: en } : i)), fr: { ...p.fr, imageAlts } }, { actor, action: "product.image.alt", target: p.id });
 }
 
 export type CategoryInput = Pick<Category, "name" | "description" | "service" | "position" | "published" | "fr">;
